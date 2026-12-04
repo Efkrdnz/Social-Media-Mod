@@ -3,65 +3,57 @@ package io.github.efkrdnz.blockphone.client.browser.cef;
 import com.cinemamod.mcef.MCEFBrowser;
 import io.github.efkrdnz.blockphone.client.api.HandheldView;
 import io.github.efkrdnz.blockphone.client.api.PhoneNav;
-import io.github.efkrdnz.blockphone.client.browser.BrowserData;
+import io.github.efkrdnz.blockphone.client.api.ScreenImage;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.text.OrderedText;
 import net.minecraft.text.Text;
+import net.minecraft.util.Identifier;
+import org.jetbrains.annotations.Nullable;
 
 /**
- * The open page on the phone in your hand, to read while you walk: Up and Down scroll, Left
- * and Right go back and forward. Searching needs the full screen (right-click).
+ * The open page on the phone in your hand, held sideways like a phone playing a video, which
+ * keeps playing as you walk. Enter plays or pauses, Up and Down scroll, Left and Right go back
+ * and forward; right-click opens the Browser full screen again.
  */
 public class BrowserHandheldView implements HandheldView {
-    private static final int HEADER = 10;
     private static final int SCROLL = 3;
 
     public BrowserHandheldView() {
-        PhoneBrowser.shown();
         PhoneBrowser.restore();
     }
 
     @Override
+    public boolean landscape() {
+        return true;
+    }
+
+    @Override
+    public @Nullable ScreenImage screenImage() {
+        Identifier texture = PhoneBrowser.texture();
+        return texture == null || PhoneBrowser.error() != null ? null
+                : new ScreenImage(texture, PhoneBrowser.pixelWidth(), PhoneBrowser.pixelHeight());
+    }
+
+    @Override
+    public @Nullable Screen openFullScreen(Screen home) {
+        return new BrowserScreen(home);
+    }
+
+    /** Shown when there is no page to show. */
+    @Override
     public void render(DrawContext ctx, int width, int height) {
         TextRenderer font = MinecraftClient.getInstance().textRenderer;
         ctx.fill(0, 0, width, height, 0xFF15151C);
-        ctx.fill(0, 0, width, HEADER, BrowserScreen.CHROME);
-        String search = BrowserData.searchText(PhoneBrowser.url());
-        String label = search != null ? search : BrowserData.shortUrl(PhoneBrowser.url());
-        ctx.drawText(font, font.trimToWidth(label, width - 4), 2, 1, 0xFFD0D0D8, false);
-        if (PhoneBrowser.loading()) {
-            int seg = width / 3;
-            int x = (int) ((System.currentTimeMillis() / 4) % (width + seg)) - seg;
-            ctx.fill(Math.max(0, x), HEADER - 1, Math.min(width, x + seg), HEADER, BrowserScreen.ACCENT);
-        }
-        int pageHeight = height - HEADER;
-        MCEFBrowser browser = PhoneBrowser.browser();
-        if (browser != null) {
-            // Show the page at full width; it is cut at the bottom if this screen is shorter.
-            int texWidth = Math.max(1, widthOf());
-            int texHeight = Math.max(1, heightOf());
-            int drawnHeight = Math.min(pageHeight, width * texHeight / texWidth);
-            float v = drawnHeight / (float) (width * texHeight / texWidth);
-            if (PhoneBrowser.draw(ctx, 0, HEADER, width, drawnHeight, Math.min(1f, v))) {
-                return;
-            }
-        }
-        Text message = Text.translatable(PhoneBrowser.ready() ? "browser.blockphone.hand_empty" : "browser.blockphone.engine_loading");
-        int y = HEADER + 12;
-        for (OrderedText line : font.wrapLines(message, width - 8)) {
+        String key = !PhoneBrowser.ready() ? "browser.blockphone.engine_loading"
+                : PhoneBrowser.error() != null ? "browser.blockphone.error" : "browser.blockphone.hand_empty";
+        int y = height / 2 - 10;
+        for (OrderedText line : font.wrapLines(Text.translatable(key), width - 12)) {
             ctx.drawText(font, line, (width - font.getWidth(line)) / 2, y, 0xFF9090A0, false);
             y += 10;
         }
-    }
-
-    private static int widthOf() {
-        return PhoneBrowser.pixelWidth();
-    }
-
-    private static int heightOf() {
-        return PhoneBrowser.pixelHeight();
     }
 
     @Override
@@ -77,15 +69,11 @@ public class BrowserHandheldView implements HandheldView {
             case DOWN -> browser.sendMouseWheel(x, y, -SCROLL, 0);
             case LEFT -> PhoneBrowser.goBack();
             case RIGHT -> PhoneBrowser.goForward();
+            case SELECT -> PhoneBrowser.togglePlay();
             default -> {
                 return false;
             }
         }
         return true;
-    }
-
-    @Override
-    public void onClose() {
-        PhoneBrowser.hidden();
     }
 }

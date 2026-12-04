@@ -45,6 +45,8 @@ Use `frame` (`PhoneFrame`) for the screen's bounds. Keep everything inside the p
 
 A `HandheldView` is drawn 20 times a second into a small texture (90×140 below the status bar) on the 3D phone. Draw at 1:1 pixels and keep it readable. Scissor does not work there. `onNavigate` gets the arrow keys (`UP`, `DOWN`, `LEFT`, `RIGHT`), Enter (`SELECT`) and Backspace (`BACK`). Return `false` for `BACK` to let the phone close the app.
 
+A view can also turn the phone sideways (`landscape()`: `render` then gets a wide area and the status bar is hidden), show a texture at its own resolution over the whole screen instead of drawing (`screenImage()`, as the Browser does for videos), and name the screen that right-click opens while it shows (`openFullScreen`). Show a view from code with `HandheldPhone.show(view)`.
+
 ## Notifications
 
 ```java

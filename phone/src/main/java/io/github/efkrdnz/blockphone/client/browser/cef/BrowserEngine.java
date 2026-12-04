@@ -1,7 +1,7 @@
 package io.github.efkrdnz.blockphone.client.browser.cef;
 
 import io.github.efkrdnz.blockphone.client.api.HandheldView;
-import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.minecraft.client.gui.screen.Screen;
 
 /**
@@ -13,7 +13,8 @@ public final class BrowserEngine {
     }
 
     public static void init() {
-        ClientTickEvents.END_CLIENT_TICK.register(client -> PhoneBrowser.tick());
+        // Leaving the world stops the page (and its sound); it comes back on the next opening.
+        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> client.execute(PhoneBrowser::close));
     }
 
     public static Screen screen(Screen parent) {

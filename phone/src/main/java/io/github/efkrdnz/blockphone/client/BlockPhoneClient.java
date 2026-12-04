@@ -14,6 +14,7 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gui.screen.Screen;
 
 public class BlockPhoneClient implements ClientModInitializer {
     @Override
@@ -36,7 +37,9 @@ public class BlockPhoneClient implements ClientModInitializer {
     public static void openPhone() {
         MinecraftClient client = MinecraftClient.getInstance();
         if (client.currentScreen == null && !CameraMode.isActive()) {
-            client.setScreen(new PhoneHomeScreen());
+            PhoneHomeScreen home = new PhoneHomeScreen();
+            Screen app = HandheldPhone.fullScreenFor(home);
+            client.setScreen(app != null ? app : home);
         }
     }
 }

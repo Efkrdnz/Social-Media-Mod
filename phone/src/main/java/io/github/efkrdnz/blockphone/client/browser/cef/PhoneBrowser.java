@@ -13,6 +13,10 @@ import net.minecraft.client.render.GameRenderer;
 import net.minecraft.client.render.Tessellator;
 import net.minecraft.client.render.VertexFormat;
 import net.minecraft.client.render.VertexFormats;
+import net.minecraft.client.texture.AbstractTexture;
+import net.minecraft.resource.ResourceManager;
+import net.minecraft.util.Identifier;
+import org.lwjgl.opengl.GL11;
 import org.cef.browser.CefBrowser;
 import org.cef.browser.CefFrame;
 import org.cef.handler.CefDisplayHandlerAdapter;
@@ -30,9 +34,9 @@ import org.joml.Matrix4f;
 
 /**
  * The phone's one browser tab: a Chromium browser from MCEF, drawn off screen into a texture.
- * It lives on while the phone is closed, so a page is still there when you come back, but is
- * closed after a few minutes out of sight to free its memory; the address is kept and loaded
- * again next time.
+ * It keeps running while the Browser is closed, so a video plays on in the phone in your hand
+ * and the page is just as you left it when you come back. Leaving the world closes it; the
+ * address is kept and loaded again next time.
  */
 public final class PhoneBrowser {
     /** Chrome on Android, so sites send their phone version. */
@@ -40,7 +44,11 @@ public final class PhoneBrowser {
             + "(KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36";
     /** Pages narrower than this many CSS pixels are zoomed out to fit, like a phone does. */
     private static final int MIN_CSS_WIDTH = 360;
-    private static final long CLOSE_HIDDEN_AFTER_MS = 3 * 60 * 1000L;
+    /** Wider pages are zoomed in, so text stays a phone's size on a big monitor. */
+    private static final int MAX_CSS_WIDTH = 1000;
+    /** The page as a texture, for the phone in hand. */
+    public static final Identifier TEXTURE = BlockPhone.id("browser_page");
+    private static boolean textureRegistered;
 
     @Nullable
     private static MCEFBrowser browser;
@@ -52,8 +60,6 @@ public final class PhoneBrowser {
     private static boolean canGoForward;
     @Nullable
     private static String error;
-    private static int views;
-    private static long hiddenSince;
     private static int width;
     private static int height;
     private static double zoom;
@@ -153,7 +159,8 @@ public final class PhoneBrowser {
             return;
         }
         // Chromium zoom levels are powers of 1.2.
-        double level = width >= MIN_CSS_WIDTH ? 0 : Math.log(width / (double) MIN_CSS_WIDTH) / Math.log(1.2);
+        int css = Math.max(MIN_CSS_WIDTH, Math.min(MAX_CSS_WIDTH, width));
+        double level = Math.log(width / (double) css) / Math.log(1.2);
         if (level != zoom) {
             zoom = level;
             browser.setZoomLevel(level);
@@ -183,25 +190,54 @@ public final class PhoneBrowser {
         }
     }
 
-    /** A screen or the phone in hand started showing the page. */
-    public static void shown() {
-        views++;
-    }
-
-    /** It stopped showing the page; when nothing shows it, sounds and videos pause. */
-    public static void hidden() {
-        views = Math.max(0, views - 1);
-        if (views == 0 && browser != null) {
-            hiddenSince = System.currentTimeMillis();
-            browser.executeJavaScript("document.querySelectorAll('video,audio').forEach(m=>m.pause())", "", 0);
+    /** Keys stop going to the page; it keeps playing. */
+    public static void unfocus() {
+        if (browser != null) {
             browser.setFocus(false);
         }
     }
 
-    /** Called every client tick: closes a browser nobody has looked at for a while. */
-    public static void tick() {
-        if (browser != null && views == 0 && System.currentTimeMillis() - hiddenSince > CLOSE_HIDDEN_AFTER_MS) {
-            close();
+    /** Plays or pauses the page's video, if it has one. */
+    public static void togglePlay() {
+        if (browser != null) {
+            browser.executeJavaScript("(()=>{const v=[...document.querySelectorAll('video')].find(v=>v.currentTime>0)"
+                    + "||document.querySelector('video');if(v){v.paused?v.play():v.pause();}})()", "", 0);
+        }
+    }
+
+    /** The page as a texture, or null before it has drawn anything. */
+    public static @Nullable Identifier texture() {
+        if (browser == null || browser.getRenderer().getTextureID() == 0) {
+            return null;
+        }
+        if (!textureRegistered) {
+            textureRegistered = true;
+            MinecraftClient.getInstance().getTextureManager().registerTexture(TEXTURE, new PageTexture());
+        }
+        return TEXTURE;
+    }
+
+    /** Points the texture manager at MCEF's texture; smooth filtering, as it is shown smaller. */
+    private static final class PageTexture extends AbstractTexture {
+        @Override
+        public int getGlId() {
+            return browser == null ? 0 : browser.getRenderer().getTextureID();
+        }
+
+        @Override
+        public void clearGlId() {
+            // MCEF owns the GL texture.
+        }
+
+        @Override
+        public void load(ResourceManager manager) {
+        }
+
+        @Override
+        public void bindTexture() {
+            RenderSystem.bindTexture(getGlId());
+            GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_LINEAR);
+            GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_LINEAR);
         }
     }
 

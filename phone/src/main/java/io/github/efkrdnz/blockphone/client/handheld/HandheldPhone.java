@@ -24,6 +24,8 @@ import net.minecraft.client.util.InputUtil;
 import net.minecraft.sound.SoundEvents;
 import net.minecraft.util.Hand;
 import net.minecraft.util.math.MathHelper;
+import io.github.efkrdnz.blockphone.client.api.ScreenImage;
+import net.minecraft.util.math.RotationAxis;
 import org.jetbrains.annotations.Nullable;
 import org.lwjgl.glfw.GLFW;
 
@@ -45,6 +47,10 @@ public final class HandheldPhone {
     private static boolean raised;
     private static float raise;
     private static float lastRaise;
+    /** How far the phone has turned sideways, 0 upright to 1 landscape. */
+    private static float turn;
+    private static float lastTurn;
+    private static final int TURN_TICKS = 6;
     private static final HandheldHome HOME = new HandheldHome();
     @Nullable
     private static HandheldView view;
@@ -141,6 +147,9 @@ public final class HandheldPhone {
         lastRaise = raise;
         float step = 1.0F / RAISE_TICKS;
         raise = MathHelper.clamp(raise + (raised ? step : -step), 0.0F, 1.0F);
+        lastTurn = turn;
+        float turnStep = 1.0F / TURN_TICKS;
+        turn = MathHelper.clamp(turn + (isLandscape() ? turnStep : -turnStep), 0.0F, 1.0F);
 
         if (holding) {
             if (view != null) {
@@ -197,9 +206,55 @@ public final class HandheldPhone {
         }
     }
 
+    /** Whether the open view wants the phone sideways. */
+    public static boolean isLandscape() {
+        return view != null && view.landscape();
+    }
+
+    /** How far the phone has turned sideways, eased, for drawing. */
+    public static float turnAmount(float tickDelta) {
+        float t = MathHelper.lerp(tickDelta, lastTurn, turn);
+        return t * t * (3 - 2 * t);
+    }
+
+    /** The open view's picture for the whole screen, if it has one. */
+    public static @Nullable ScreenImage screenImage() {
+        return view == null ? null : view.screenImage();
+    }
+
+    /** Shows a view on the phone in hand, as if its app had been opened there. */
+    public static void show(HandheldView newView) {
+        closeView();
+        view = newView;
+    }
+
+    /** The open view's class, or null on the home screen. */
+    public static @Nullable Class<? extends HandheldView> viewType() {
+        return view == null ? null : view.getClass();
+    }
+
+    /** The screen to open when the phone is opened now: the open view's app, if it asks for that. */
+    public static @Nullable Screen fullScreenFor(Screen home) {
+        return view == null || !isHolding(MinecraftClient.getInstance().player) ? null : view.openFullScreen(home);
+    }
+
     private static void paint(DrawContext ctx) {
         int w = HandheldScreenTexture.WIDTH;
         int h = HandheldScreenTexture.HEIGHT;
+        if (view != null && view.landscape()) {
+            ctx.fill(0, 0, w, h, 0xFF000000);
+            if (view.screenImage() != null) {
+                return; // Drawn straight onto the phone, at its own resolution.
+            }
+            // Sideways: draw on a wide area turned to fit the upright texture; the phone model
+            // is turned the other way, so it reads upright.
+            ctx.getMatrices().push();
+            ctx.getMatrices().translate(w, 0, 0);
+            ctx.getMatrices().multiply(RotationAxis.POSITIVE_Z.rotationDegrees(90));
+            view.render(ctx, h, w);
+            ctx.getMatrices().pop();
+            return;
+        }
         int bar = HandheldStatusBar.HEIGHT;
         ctx.getMatrices().push();
         ctx.getMatrices().translate(0, bar, 0);

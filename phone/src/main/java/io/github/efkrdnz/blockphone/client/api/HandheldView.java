@@ -1,6 +1,8 @@
 package io.github.efkrdnz.blockphone.client.api;
 
 import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.gui.screen.Screen;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * An app as shown on the phone in the player's hand, driven by arrow keys instead of
@@ -32,5 +34,29 @@ public interface HandheldView {
 
     /** Called when the view is closed, to free textures and the like. */
     default void onClose() {
+    }
+
+    /**
+     * Whether the phone is held sideways for this view. {@link #render} then gets a wide area
+     * (the screen's height by its width) and the status bar is hidden.
+     */
+    default boolean landscape() {
+        return false;
+    }
+
+    /**
+     * A picture shown over the whole screen at its own resolution instead of {@link #render},
+     * such as a video; null to draw with {@link #render}. It is fitted inside the screen.
+     */
+    default @Nullable ScreenImage screenImage() {
+        return null;
+    }
+
+    /**
+     * The screen to open when the phone is opened (right-click) while this view shows, so you
+     * carry on in the full app; null opens the home screen as usual.
+     */
+    default @Nullable Screen openFullScreen(Screen home) {
+        return null;
     }
 }

@@ -66,6 +66,17 @@ public final class BrowserIcons {
             ".ooooo.",
     };
 
+    /** Back to the phone: an upright phone. */
+    public static final String[] PHONE = {
+            ".ooooo.",
+            ".o...o.",
+            ".o...o.",
+            ".o...o.",
+            ".o...o.",
+            ".ooooo.",
+            "...o...",
+    };
+
     private BrowserIcons() {
     }
 }

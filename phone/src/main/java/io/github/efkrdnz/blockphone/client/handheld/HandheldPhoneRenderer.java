@@ -1,6 +1,7 @@
 package io.github.efkrdnz.blockphone.client.handheld;
 
 import io.github.efkrdnz.blockphone.BlockPhone;
+import io.github.efkrdnz.blockphone.client.api.ScreenImage;
 import net.minecraft.client.network.AbstractClientPlayerEntity;
 import net.minecraft.client.render.LightmapTextureManager;
 import net.minecraft.client.render.OverlayTexture;
@@ -39,15 +40,17 @@ public final class HandheldPhoneRenderer {
                               float equipProgress, MatrixStack matrices, VertexConsumerProvider consumers, int light) {
         Arm arm = hand == Hand.MAIN_HAND ? player.getMainArm() : player.getMainArm().getOpposite();
         float side = arm == Arm.RIGHT ? 1.0F : -1.0F;
-        float raise = hand == HandheldPhone.activeHand(player)
-                ? HandheldPhone.raiseAmount(tickDelta) : 0.0F;
+        boolean active = hand == HandheldPhone.activeHand(player);
+        float raise = active ? HandheldPhone.raiseAmount(tickDelta) : 0.0F;
+        // Sideways, for watching: nearer the middle and a little closer, turned less.
+        float turn = active ? HandheldPhone.turnAmount(tickDelta) * raise : 0.0F;
 
         matrices.push();
         // Lowered: at the side like a map in one hand. Raised: up and to the side of the
         // holding hand, turned a little towards the eyes, leaving the middle of the view clear.
-        float x = MathHelper.lerp(raise, side * 0.42F, side * 0.30F);
-        float y = MathHelper.lerp(raise, -0.22F, -0.10F) + equipProgress * -0.9F;
-        float z = MathHelper.lerp(raise, -0.78F, -0.56F);
+        float x = MathHelper.lerp(turn, MathHelper.lerp(raise, side * 0.42F, side * 0.30F), side * 0.20F);
+        float y = MathHelper.lerp(turn, MathHelper.lerp(raise, -0.22F, -0.10F), -0.07F) + equipProgress * -0.9F;
+        float z = MathHelper.lerp(turn, MathHelper.lerp(raise, -0.78F, -0.56F), -0.52F);
 
         // Swing, like the map.
         float swing = MathHelper.sin(MathHelper.sqrt(swingProgress) * (float) Math.PI);
@@ -55,19 +58,25 @@ public final class HandheldPhoneRenderer {
         y += 0.2F * MathHelper.sin(MathHelper.sqrt(swingProgress) * (float) (Math.PI * 2)) - 0.2F * swing;
         matrices.translate(x, y, z);
         matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(MathHelper.lerp(raise, -28.0F, -4.0F) + swing * -30.0F));
-        matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(side * MathHelper.lerp(raise, -12.0F, -14.0F)));
-        matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(side * MathHelper.lerp(raise, -6.0F, -2.0F)));
+        matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(side * MathHelper.lerp(turn, MathHelper.lerp(raise, -12.0F, -14.0F), -6.0F)));
+        matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(side * MathHelper.lerp(turn, MathHelper.lerp(raise, -6.0F, -2.0F), 0.0F)));
 
         // Map-style space: x to the right, y down, -z towards the camera.
         matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(180.0F));
         matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(180.0F));
         matrices.scale(PIXEL, PIXEL, PIXEL);
+        // Turned sideways with its top to the left.
+        matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(-90.0F * turn));
         float bodyW = HandheldScreenTexture.WIDTH + 2 * SIDE;
         float bodyH = HandheldScreenTexture.HEIGHT + TOP + BOTTOM;
         matrices.translate(-bodyW / 2, -bodyH / 2, 0);
 
         drawBody(matrices, consumers.getBuffer(RenderLayer.getEntityCutoutNoCull(BODY)), light, bodyW, bodyH);
         drawScreen(matrices, consumers.getBuffer(RenderLayer.getText(HandheldScreenTexture.ID)));
+        ScreenImage image = active && HandheldPhone.isLandscape() ? HandheldPhone.screenImage() : null;
+        if (image != null) {
+            drawImage(matrices, consumers.getBuffer(RenderLayer.getText(image.texture())), image);
+        }
         matrices.pop();
     }
 
@@ -105,6 +114,28 @@ public final class HandheldPhoneRenderer {
         vc.vertex(m, x2, y2, z).color(-1).texture(1, 0).light(full);
         vc.vertex(m, x2, y1, z).color(-1).texture(1, 1).light(full);
         vc.vertex(m, x1, y1, z).color(-1).texture(0, 1).light(full);
+    }
+
+    /**
+     * A sideways picture fitted inside the screen. In the phone's own (upright) pixels, a point
+     * (lx, ly) of the wide picture area sits at x = WIDTH - ly, y = lx.
+     */
+    private static void drawImage(MatrixStack matrices, VertexConsumer vc, ScreenImage image) {
+        Matrix4f m = matrices.peek().getPositionMatrix();
+        float areaW = HandheldScreenTexture.HEIGHT;
+        float areaH = HandheldScreenTexture.WIDTH;
+        float scale = Math.min(areaW / image.width(), areaH / image.height());
+        float w = image.width() * scale;
+        float h = image.height() * scale;
+        float l = (areaW - w) / 2;
+        float t = (areaH - h) / 2;
+        float z = -0.45F;
+        int full = LightmapTextureManager.MAX_LIGHT_COORDINATE;
+        // Corners of the picture: top left, bottom left, bottom right, top right.
+        vc.vertex(m, SIDE + areaH - t, TOP + l, z).color(-1).texture(0, 0).light(full);
+        vc.vertex(m, SIDE + areaH - (t + h), TOP + l, z).color(-1).texture(0, 1).light(full);
+        vc.vertex(m, SIDE + areaH - (t + h), TOP + l + w, z).color(-1).texture(1, 1).light(full);
+        vc.vertex(m, SIDE + areaH - t, TOP + l + w, z).color(-1).texture(1, 0).light(full);
     }
 
     /** A flat rectangle at a fixed depth, using colour block {@code color} of the body texture. */
