@@ -1,5 +1,6 @@
 package io.github.efkrdnz.blockphone.client.screen;
 
+import io.github.efkrdnz.blockphone.client.wallpaper.Wallpapers;
 import net.minecraft.client.gui.DrawContext;
 
 /**
@@ -17,8 +18,6 @@ public record PhoneFrame(int x, int y, int width, int height) {
     private static final int BODY_LIGHT = 0xFF4C4C5A;
     private static final int BODY_DARK = 0xFF22222A;
     private static final int SCREEN_EDGE = 0xFF050508;
-    private static final int WALLPAPER_TOP = 0xFF2E4A7A;
-    private static final int WALLPAPER_BOTTOM = 0xFF7A4A8C;
 
     /** A phone as large as fits the window, keeping a 3:5 shape. */
     public static PhoneFrame centered(int screenWidth, int screenHeight) {
@@ -100,21 +99,8 @@ public record PhoneFrame(int x, int y, int width, int height) {
         ctx.fill(hx + 4, hy + 4, hx + 6, hy + 6, homeHovered ? BODY_LIGHT : BODY_DARK);
     }
 
-    /** Fills the screen with the default wallpaper: a gradient in 4-pixel bands. */
+    /** Fills the screen with the player's wallpaper. */
     public void drawWallpaper(DrawContext ctx) {
-        int top = screenTop();
-        int bottom = screenBottom();
-        int span = Math.max(1, bottom - top);
-        for (int band = top; band < bottom; band += 4) {
-            float t = (band - top) / (float) span;
-            ctx.fill(screenLeft(), band, screenRight(), Math.min(bottom, band + 4), lerpColor(WALLPAPER_TOP, WALLPAPER_BOTTOM, t));
-        }
-    }
-
-    static int lerpColor(int from, int to, float t) {
-        int r = (int) (((from >> 16) & 0xFF) + (((to >> 16) & 0xFF) - ((from >> 16) & 0xFF)) * t);
-        int g = (int) (((from >> 8) & 0xFF) + (((to >> 8) & 0xFF) - ((from >> 8) & 0xFF)) * t);
-        int b = (int) ((from & 0xFF) + ((to & 0xFF) - (from & 0xFF)) * t);
-        return 0xFF000000 | (r << 16) | (g << 8) | b;
+        Wallpapers.draw(ctx, screenLeft(), screenTop(), screenWidth(), screenBottom() - screenTop());
     }
 }

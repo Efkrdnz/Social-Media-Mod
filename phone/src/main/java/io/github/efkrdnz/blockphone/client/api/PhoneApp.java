@@ -1,5 +1,6 @@
 package io.github.efkrdnz.blockphone.client.api;
 
+import java.util.List;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
@@ -41,5 +42,45 @@ public interface PhoneApp {
     /** Number shown in a red badge on the app icon (unread messages, say); 0 for none. */
     default int badge() {
         return 0;
+    }
+
+    /**
+     * Short description for the App Store. By default the language key
+     * {@code app.<namespace>.<path>.description}, or empty if it has none.
+     */
+    default Text description() {
+        return Text.translatableWithFallback("app." + id().getNamespace() + "." + id().getPath() + ".description", "");
+    }
+
+    /**
+     * Screenshots for the App Store. By default every PNG in
+     * {@code assets/<namespace>/textures/gui/app_screenshots/<path>/}, by file name.
+     */
+    default List<Identifier> screenshots() {
+        return PhoneApps.screenshotsFor(id());
+    }
+
+    /** Id of the mod the app comes from, shown in the App Store; by default the id's namespace. */
+    default String modId() {
+        return id().getNamespace();
+    }
+
+    /**
+     * The app's own page in Settings, or null if it has none. Shown under "Apps" in the
+     * Settings app; {@code parent} is the Settings screen, to return to.
+     */
+    @Nullable
+    default Screen createSettingsScreen(Screen parent) {
+        return null;
+    }
+
+    /** Whether the app posts notifications, so Settings offers a switch for them. */
+    default boolean hasNotifications() {
+        return false;
+    }
+
+    /** Whether the player may take the app off the home screen. Settings and the App Store cannot be. */
+    default boolean removable() {
+        return true;
     }
 }

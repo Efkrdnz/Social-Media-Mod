@@ -5,6 +5,7 @@ import io.github.efkrdnz.blockphone.client.api.PhoneApp;
 import io.github.efkrdnz.blockphone.client.api.PhoneNav;
 import io.github.efkrdnz.blockphone.client.screen.PhoneBadge;
 import io.github.efkrdnz.blockphone.client.screen.PhoneText;
+import io.github.efkrdnz.blockphone.client.wallpaper.Wallpapers;
 import java.util.List;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.font.TextRenderer;
@@ -55,10 +56,7 @@ final class HandheldHome {
         List<PhoneApp> apps = HandheldPhone.apps();
         selected = Math.min(selected, Math.max(0, apps.size() - 1));
 
-        // Wallpaper, same colours as the full phone, in 3-pixel bands.
-        for (int y = 0; y < height; y += 3) {
-            ctx.fill(0, y, width, Math.min(height, y + 3), lerp(0xFF2E4A7A, 0xFF7A4A8C, y / (float) height));
-        }
+        Wallpapers.draw(ctx, 0, 0, width, height);
 
         int rowsVisible = Math.max(1, (height - GRID_TOP - NAME_BAR) / CELL_H);
         int row = selected / COLUMNS;
@@ -101,12 +99,5 @@ final class HandheldHome {
         PhoneApp app = selectedApp();
         Text label = app == null ? Text.empty() : app.name();
         PhoneText.drawCenteredFitted(ctx, font, label, width / 2, height - NAME_BAR + 2, width - 4, 0xFFFFFFFF, false);
-    }
-
-    private static int lerp(int from, int to, float t) {
-        int r = (int) (((from >> 16) & 0xFF) + (((to >> 16) & 0xFF) - ((from >> 16) & 0xFF)) * t);
-        int g = (int) (((from >> 8) & 0xFF) + (((to >> 8) & 0xFF) - ((from >> 8) & 0xFF)) * t);
-        int b = (int) ((from & 0xFF) + ((to & 0xFF) - (from & 0xFF)) * t);
-        return 0xFF000000 | (r << 16) | (g << 8) | b;
     }
 }

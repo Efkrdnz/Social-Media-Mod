@@ -179,6 +179,6 @@ public final class HandheldPhone {
     }
 
     static List<PhoneApp> apps() {
-        return PhoneApps.all();
+        return PhoneApps.home();
     }
 }

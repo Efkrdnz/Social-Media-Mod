@@ -1,17 +1,17 @@
 package io.github.efkrdnz.blocksocial.client.net;
 
 import com.google.gson.JsonObject;
+import io.github.efkrdnz.blockphone.client.api.PhoneNotifications;
+import io.github.efkrdnz.blocksocial.BlockSocial;
 import io.github.efkrdnz.blocksocial.client.messages.ChatScreen;
 import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.sound.PositionedSoundInstance;
-import net.minecraft.client.toast.SystemToast;
-import net.minecraft.sound.SoundEvents;
 import net.minecraft.text.Text;
+import net.minecraft.util.Identifier;
 
-/** Pop-ups for things that happen while the phone is in your pocket. */
+/** Pop-ups for things that happen while the phone is in your pocket, through the phone's notifications. */
 public final class SocialNotifications {
-    private static final SystemToast.Type MESSAGE = new SystemToast.Type(4000L);
-    private static final SystemToast.Type ACTIVITY = new SystemToast.Type(3000L);
+    private static final Identifier BLOCKGRAM = BlockSocial.id("blockgram");
+    private static final Identifier MESSAGES = BlockSocial.id("messages");
 
     private SocialNotifications() {
     }
@@ -27,20 +27,15 @@ public final class SocialNotifications {
                     return;
                 }
                 String text = json.getAsJsonObject("message").get("text").getAsString();
-                show(client, MESSAGE, Text.translatable("social.blocksocial.toast.message", name), Text.literal(text));
+                PhoneNotifications.post(MESSAGES, Text.translatable("social.blocksocial.toast.message", name), Text.literal(text));
             }
-            case "like" -> show(client, ACTIVITY, Text.translatable("social.blocksocial.toast.like", name), null);
-            case "comment" -> show(client, ACTIVITY, Text.translatable("social.blocksocial.toast.comment", name),
+            case "like" -> PhoneNotifications.post(BLOCKGRAM, Text.translatable("social.blocksocial.toast.like", name), null);
+            case "comment" -> PhoneNotifications.post(BLOCKGRAM, Text.translatable("social.blocksocial.toast.comment", name),
                     Text.literal(json.get("text").getAsString()));
-            case "follow" -> show(client, ACTIVITY, Text.translatable("social.blocksocial.toast.follow", name), null);
-            case "post" -> show(client, ACTIVITY, Text.translatable("social.blocksocial.toast.post", name), null);
+            case "follow" -> PhoneNotifications.post(BLOCKGRAM, Text.translatable("social.blocksocial.toast.follow", name), null);
+            case "post" -> PhoneNotifications.post(BLOCKGRAM, Text.translatable("social.blocksocial.toast.post", name), null);
             default -> {
             }
         }
-    }
-
-    private static void show(MinecraftClient client, SystemToast.Type type, Text title, Text description) {
-        SystemToast.show(client.getToastManager(), type, title, description);
-        client.getSoundManager().play(PositionedSoundInstance.master(SoundEvents.BLOCK_NOTE_BLOCK_CHIME.value(), 1.6F, 0.5F));
     }
 }

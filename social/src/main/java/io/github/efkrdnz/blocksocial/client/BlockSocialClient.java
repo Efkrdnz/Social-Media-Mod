@@ -13,9 +13,16 @@ public class BlockSocialClient implements ClientModInitializer {
     public void onInitializeClient() {
         SocialClient.init();
         // Both apps join the phone's home screen through BlockPhone's app API.
-        PhoneApps.register(BlockSocial.id("blockgram"), Text.translatable("app.blocksocial.blockgram"),
-                BlockSocial.id("textures/gui/app/blockgram.png"), FeedScreen::new);
-        PhoneApps.register(BlockSocial.id("messages"), Text.translatable("app.blocksocial.messages"),
-                BlockSocial.id("textures/gui/app/messages.png"), MessagesScreen::new, null, SocialClient::unread);
+        PhoneApps.builder(BlockSocial.id("blockgram"), Text.translatable("app.blocksocial.blockgram"),
+                        BlockSocial.id("textures/gui/app/blockgram.png"))
+                .screen(FeedScreen::new)
+                .notifications()
+                .register();
+        PhoneApps.builder(BlockSocial.id("messages"), Text.translatable("app.blocksocial.messages"),
+                        BlockSocial.id("textures/gui/app/messages.png"))
+                .screen(MessagesScreen::new)
+                .badge(SocialClient::unread)
+                .notifications()
+                .register();
     }
 }

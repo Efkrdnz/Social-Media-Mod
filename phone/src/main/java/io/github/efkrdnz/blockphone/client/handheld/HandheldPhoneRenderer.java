@@ -43,10 +43,11 @@ public final class HandheldPhoneRenderer {
                 ? HandheldPhone.raiseAmount(tickDelta) : 0.0F;
 
         matrices.push();
-        // Lowered: at the side like a map in one hand. Raised: centred, closer, upright.
-        float x = MathHelper.lerp(raise, side * 0.42F, side * 0.13F);
-        float y = MathHelper.lerp(raise, -0.22F, -0.05F) + equipProgress * -0.9F;
-        float z = MathHelper.lerp(raise, -0.78F, -0.50F);
+        // Lowered: at the side like a map in one hand. Raised: up and to the side of the
+        // holding hand, turned a little towards the eyes, leaving the middle of the view clear.
+        float x = MathHelper.lerp(raise, side * 0.42F, side * 0.30F);
+        float y = MathHelper.lerp(raise, -0.22F, -0.10F) + equipProgress * -0.9F;
+        float z = MathHelper.lerp(raise, -0.78F, -0.56F);
 
         // Swing, like the map.
         float swing = MathHelper.sin(MathHelper.sqrt(swingProgress) * (float) Math.PI);
@@ -54,8 +55,8 @@ public final class HandheldPhoneRenderer {
         y += 0.2F * MathHelper.sin(MathHelper.sqrt(swingProgress) * (float) (Math.PI * 2)) - 0.2F * swing;
         matrices.translate(x, y, z);
         matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(MathHelper.lerp(raise, -28.0F, -4.0F) + swing * -30.0F));
-        matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(side * MathHelper.lerp(raise, -12.0F, -3.0F)));
-        matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(side * MathHelper.lerp(raise, -6.0F, 0.0F)));
+        matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(side * MathHelper.lerp(raise, -12.0F, -14.0F)));
+        matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(side * MathHelper.lerp(raise, -6.0F, -2.0F)));
 
         // Map-style space: x to the right, y down, -z towards the camera.
         matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(180.0F));

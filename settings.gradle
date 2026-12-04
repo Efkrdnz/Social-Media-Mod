@@ -12,3 +12,5 @@ rootProject.name = 'social-media-mod'
 include 'phone'
 // Social add-on: Blockgram app (world feed now, global feed later). Requires :phone.
 include 'social'
+// Example addon: one app built on the phone's app API. Requires :phone.
+include 'example-app'

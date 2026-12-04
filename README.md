@@ -5,7 +5,7 @@ A pixel-art phone for Minecraft (Fabric 1.21.1), and a social media add-on for i
 - **BlockPhone** (`phone/`): camera, gallery, notes, maps with a coordinate saver, a real browser and an in-game web. Other mods can add apps.
 - **BlockSocial** (`social/`): Blockgram (share photos, like, comment) and Messages (chat with players of your world). Everything is saved in the world, no outside service.
 
-Status: early development. Working: the phone item, home screen, app API, **Camera** (zoom, filters, selfie), **Gallery** (photos and screenshots, viewer, photo details), the **phone in hand** with a live screen and a minimap, **Maps** with saved places, **Blockgram** and **Messages**. The other apps are placeholders. See [docs/DESIGN.md](docs/DESIGN.md) for the plan.
+Status: early development. Working: the phone item, home screen, app API, **Camera** (zoom, filters, selfie), **Gallery** (photos and screenshots, viewer, photo details), the **phone in hand** with a live screen and a minimap, **Maps** with saved places, **Settings** (wallpapers, notifications), the **App Store**, **Blockgram** and **Messages**. Notes, Browser and BlockWeb are placeholders. Want to make your own apps? See [docs/ADDONS.md](docs/ADDONS.md). See [docs/DESIGN.md](docs/DESIGN.md) for the plan.
 
 ## Phone in hand
 
@@ -33,6 +33,12 @@ Open **Maps** in hand for a live minimap (↑/↓ to zoom) that stays on screen 
 
 All keys can be changed under *Options → Controls → Key Binds → BlockPhone*. Photos are saved in `.minecraft/blockphone/photos/`, with their details (time, place, biome, seed, ...) in a JSON file next to each. Coordinates and seed are private by default when posting.
 
+## Your phone
+
+- **Wallpaper**: Settings > Wallpaper. Pick a built-in picture, a colour, or one of your own photos or screenshots. Resource packs and mods can add more pictures.
+- **Home screen**: drag icons to move them (on the big phone). The **App Store** lists every app your installed mods add; **Get** puts one on your home screen and **Remove** takes it off. Settings and the App Store always stay.
+- **Notifications**: Settings > Notifications turns pop-ups off per app, or all at once with Do Not Disturb.
+
 ## Blockgram and Messages
 
 Open **Blockgram** on the phone and tap **+** to post a photo from your Gallery. Write a caption and tick the photo details to share; coordinates and seed start unticked. Tap the heart to like, the bubble to comment, **i** to see shared details. Tap a name to see that player's profile and follow them; the **Following** tab shows only posts from people you follow. The person icon opens your own profile, where you can write a bio.
@@ -49,7 +55,7 @@ Requires Java 21.
 ./gradlew build
 ```
 
-Jars end up in `phone/build/libs/` and `social/build/libs/`.
+Jars end up in `phone/build/libs/`, `social/build/libs/` and `example-app/build/libs/` (the example addon, not needed to play).
 
 ## Run in development
 
@@ -57,4 +63,4 @@ Jars end up in `phone/build/libs/` and `social/build/libs/`.
 ./gradlew :social:runClient
 ```
 
-This starts Minecraft with both mods. Craft a phone (iron ingots around a glass pane, redstone and a copper ingot), or find it in the Tools tab, then hold it and right-click, or press **P** for the big phone.
+This starts Minecraft with both mods. Craft a phone (iron ingots around a glass pane, redstone and a copper ingot), or find it in the Tools tab, then hold it, and right-click for the big phone.

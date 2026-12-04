@@ -71,5 +71,7 @@
   "profile.blocksocial.no_posts_self": "You haven't posted yet. Tap + on the feed to share a photo.",
   "profile.blocksocial.followers_of": "%s's followers",
   "profile.blocksocial.following_of": "%s follows",
-  "profile.blocksocial.nobody": "Nobody yet."
+  "profile.blocksocial.nobody": "Nobody yet.",
+  "app.blocksocial.blockgram.description": "Share photos with the players of your world: a feed of everyone or only who you follow, likes, comments and profiles.",
+  "app.blocksocial.messages.description": "Private chats with the other players of your world, with a pop-up when a message comes in."
 }

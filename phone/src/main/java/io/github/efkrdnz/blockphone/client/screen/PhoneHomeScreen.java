@@ -3,12 +3,16 @@ package io.github.efkrdnz.blockphone.client.screen;
 import com.mojang.blaze3d.systems.RenderSystem;
 import io.github.efkrdnz.blockphone.client.api.PhoneApp;
 import io.github.efkrdnz.blockphone.client.api.PhoneApps;
+import io.github.efkrdnz.blockphone.client.app.HomeLayout;
 import java.util.List;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
 
-/** Grid of app icons, three per row, with pages when they do not fit. */
+/**
+ * Grid of app icons, three per row, with pages when they do not fit. Drag an icon to move
+ * it; the App Store adds and removes apps.
+ */
 public class PhoneHomeScreen extends PhoneScreen {
     private static final int COLUMNS = 3;
     private static final int ICON = 32;
@@ -18,6 +22,11 @@ public class PhoneHomeScreen extends PhoneScreen {
 
     private List<PhoneApp> apps = List.of();
     private int page;
+    /** The icon pressed, and where, until the button is released. */
+    private int pressed = -1;
+    private double pressX;
+    private double pressY;
+    private boolean dragging;
 
     public PhoneHomeScreen() {
         super(Text.translatable("screen.blockphone.home"), null);
@@ -26,7 +35,7 @@ public class PhoneHomeScreen extends PhoneScreen {
     @Override
     protected void init() {
         super.init();
-        apps = PhoneApps.all();
+        apps = PhoneApps.home();
         page = Math.min(page, pageCount() - 1);
     }
 
@@ -68,9 +77,19 @@ public class PhoneHomeScreen extends PhoneScreen {
         return -1;
     }
 
+    /** Index in {@link #apps} a dragged icon would be dropped at, from the cell under the mouse. */
+    private int dropIndex(double mouseX, double mouseY) {
+        int col = (int) Math.floor((mouseX - frame.screenLeft()) / cellWidth());
+        int row = (int) Math.floor((mouseY - frame.contentTop() - GRID_TOP_PADDING) / CELL_HEIGHT);
+        col = Math.max(0, Math.min(COLUMNS - 1, col));
+        row = Math.max(0, Math.min(rowsPerPage() - 1, row));
+        return Math.min(apps.size() - 1, page * appsPerPage() + row * COLUMNS + col);
+    }
+
     @Override
     protected void renderContent(DrawContext ctx, int mouseX, int mouseY, float delta) {
-        int hovered = appAt(mouseX, mouseY);
+        int hovered = dragging ? -1 : appAt(mouseX, mouseY);
+        int drop = dragging ? dropIndex(mouseX, mouseY) : -1;
         int first = page * appsPerPage();
         for (int slot = 0; slot < appsPerPage() && first + slot < apps.size(); slot++) {
             PhoneApp app = apps.get(first + slot);
@@ -80,11 +99,26 @@ public class PhoneHomeScreen extends PhoneScreen {
             if (first + slot == hovered) {
                 ctx.fill(iconX - 2, iconY - 2, iconX + ICON + 2, iconY + ICON + 2, 0x55FFFFFF);
             }
+            if (first + slot == drop) {
+                ctx.fill(iconX - 2, iconY - 2, iconX + ICON + 2, iconY + ICON + 2, 0x80FFFFFF);
+            }
+            if (dragging && first + slot == pressed) {
+                // The dragged icon follows the mouse; leave a faint outline in its place.
+                ctx.fill(iconX, iconY, iconX + ICON, iconY + ICON, 0x30FFFFFF);
+                continue;
+            }
             drawIcon(ctx, app.icon(), iconX, iconY, ICON);
             PhoneBadge.draw(ctx, textRenderer, app.badge(), iconX + ICON + 3, iconY - 3);
 
             PhoneText.drawCenteredFitted(ctx, textRenderer, app.name(), cellX(slot) + cellWidth() / 2,
                     iconY + ICON + 3, cellWidth() - 2, 0xFFFFFFFF, true);
+        }
+
+        if (dragging && pressed >= 0 && pressed < apps.size()) {
+            ctx.getMatrices().push();
+            ctx.getMatrices().translate(0, 0, 50);
+            drawIcon(ctx, apps.get(pressed).icon(), mouseX - ICON / 2, mouseY - ICON / 2, ICON);
+            ctx.getMatrices().pop();
         }
 
         if (pageCount() > 1) {
@@ -108,13 +142,53 @@ public class PhoneHomeScreen extends PhoneScreen {
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         if (button == 0) {
             int index = appAt(mouseX, mouseY);
-            if (index >= 0 && client != null) {
-                PhoneSounds.click();
-                client.setScreen(apps.get(index).open(this));
+            if (index >= 0) {
+                // Opened on release, unless the icon is dragged somewhere else first.
+                pressed = index;
+                pressX = mouseX;
+                pressY = mouseY;
+                dragging = false;
                 return true;
             }
         }
         return super.mouseClicked(mouseX, mouseY, button);
+    }
+
+    @Override
+    public boolean mouseDragged(double mouseX, double mouseY, int button, double deltaX, double deltaY) {
+        if (button == 0 && pressed >= 0) {
+            if (!dragging && Math.abs(mouseX - pressX) + Math.abs(mouseY - pressY) > 4) {
+                dragging = true;
+            }
+            return true;
+        }
+        return super.mouseDragged(mouseX, mouseY, button, deltaX, deltaY);
+    }
+
+    @Override
+    public boolean mouseReleased(double mouseX, double mouseY, int button) {
+        if (button == 0 && pressed >= 0) {
+            int index = pressed;
+            boolean wasDragging = dragging;
+            pressed = -1;
+            dragging = false;
+            if (index >= apps.size()) {
+                return true;
+            }
+            if (wasDragging) {
+                int target = dropIndex(mouseX, mouseY);
+                if (target != index) {
+                    PhoneSounds.click();
+                    HomeLayout.move(apps.get(index), target);
+                    apps = PhoneApps.home();
+                }
+            } else if (appAt(mouseX, mouseY) == index && client != null) {
+                PhoneSounds.click();
+                client.setScreen(apps.get(index).open(this));
+            }
+            return true;
+        }
+        return super.mouseReleased(mouseX, mouseY, button);
     }
 
     @Override

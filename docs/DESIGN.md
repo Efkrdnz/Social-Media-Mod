@@ -26,19 +26,23 @@ Players who want only the phone, or servers that want no social features, instal
 | **Maps** | *Built*: minimap in hand (see below) and a full map on the big phone: drag to pan, scroll to zoom (1 map pixel = 16 blocks to 4 pixels per block), a follow button, other players, the coordinates of the block under the cursor. **Explored terrain** is remembered: every chunk the client loads is read in the background (16 per tick) as one vanilla map colour byte per column and stored on the client in `blockphone/explored/<world or server>/<dimension>/r.<x>.<z>.bin` (512×512-block regions, deflate-compressed, usually a few KB each), saved every 30 s, on leaving and on quitting. Chunks near you are re-read every 5 s, and loaded chunks on the open map every 3 s, to pick up changes. In the Nether the surface is the first solid block below you. **Coordinate saver** *built*: name and pin colour, saved per world (single-player) or server address in `blockphone/places/` on the client, per dimension; the list shows distance and compass direction, tap to show on the map, bin to delete. Later: in-world waypoint beam, send coordinates to a friend. |
 | **Browser** | The real web through **MCEF** (Chromium for Minecraft). Optional dependency: the app says what to install if MCEF is missing. Server owners can disable it. |
 | **BlockWeb** | An in-game web. Players build simple sites (pages of text, images from their gallery, links) and host them on the server. No real internet needed. |
-| **Settings** | Wallpaper, sounds, key hints, phone options. |
+| **Settings** | *Built*: **Wallpaper** (pictures from any mod or resource pack in `textures/gui/wallpaper/`, colours and gradients, or a Gallery photo or screenshot, cropped to fill), **Notifications** (Do Not Disturb, a switch per app), each app's own settings page, version. Saved in `config/blockphone.json` on the client. Later: sounds, key hints. |
+| **App Store** | *Built*: lists every app the installed mods register, with icon, mod name, authors, version, description and screenshots. **Get** / **Remove** puts an app on the home screen or takes it off (the mod stays installed); Settings and the App Store cannot be removed. Apps from a newly installed mod are added to the home screen once. It does not download mods: a mod cannot be loaded without a restart, downloading code from inside the game is a malware risk, and servers need matching mods. Later maybe: a Discover tab linking to addon pages. |
 
 Later ideas: calculator, flashlight, clock/weather, battery and charger block, phone tiers and cases.
 
 ### App API
 
-Other mods add apps to the home screen from their client entrypoint:
+Other mods add apps from their client entrypoint; the full guide is [ADDONS.md](ADDONS.md) and a working example is the `example-app` project.
 
 ```java
-PhoneApps.register(id, name, icon, home -> new MyAppScreen(home));
+PhoneApps.builder(id, name, icon).screen(MyAppScreen::new).handheld(MyView::new).badge(() -> n)
+        .notifications().settings(MySettingsScreen::new).register();
 ```
 
-or implement `PhoneApp` directly. App screens extend `AppScreen` (phone body, status bar, coloured title bar) or `PhoneScreen` (full screen). BlockSocial uses this API to add Blockgram, so the API is proven by a real consumer from day one.
+or implement `PhoneApp` directly. App screens extend `AppScreen` (phone body, status bar, coloured title bar), `ScrollingAppScreen` (that, plus scrolling and click areas) or `PhoneScreen` (full screen). `PhoneNotifications.post` shows a pop-up with the app's icon, honouring the player's switches. BlockSocial uses this API for Blockgram and Messages, so it is proven by a real consumer.
+
+- **Home screen**: `PhoneApps.home()` is the player's home screen (order and which apps), `PhoneApps.all()` every registered app. BlockPhone's own apps come first for a new player; addon apps after, in the order they registered. Drag icons on the big phone to rearrange.
 
 ### How the camera works
 
@@ -84,7 +88,7 @@ Holding the phone shows its screen live on the 3D phone in first person. It is d
 | Enter | Open the selected app |
 | Backspace | Back |
 
-- Holding the phone always holds it up in front of you; there is no separate raised pose.
+- Holding the phone always holds it up, on the side of the hand holding it (right or left), turned a little toward your eyes so the middle of the view stays clear; there is no separate raised pose.
 - The phone stays steady while you move: view bobbing and the turn sway are skipped for the hand while it holds the phone (bobbing still applies to the world view if enabled).
 - You keep walking and looking around while using it.
 - **Maps** in hand is a live minimap: north up, vanilla map colours with height shading, an arrow for you, dots for other players, pins for saved places, coordinates at the bottom; ↑/↓ zoom.
@@ -135,7 +139,7 @@ Everything stays in the world: the Minecraft server (or the integrated server in
 ## Roadmap
 
 1. **Phone 0.1**: phone item, home screen, app API, Camera, Gallery, Notes, Maps with the coordinate saver. *(Done: item, home screen, app API, Camera with selfie, zoom and filters, Gallery with viewer and photo details, phone in hand with minimap, full Maps with the coordinate saver.)*
-2. **Phone 0.2**: BlockWeb, Browser (MCEF), Settings.
+2. **Phone 0.2**: BlockWeb, Browser (MCEF), Settings. *(Done: Settings with wallpapers and notifications, App Store, addon guide and example.)*
 3. **Social 0.1**: Blockgram (posts, likes, comments, shared details) and Messages, stored in the world. *(Done.)*
 4. **Social 0.2**: profiles and follows *(done)*; stories, report and block.
 5. **Later, maybe**: sharing between worlds through an outside service.

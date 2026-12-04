@@ -1,0 +1,63 @@
+# Making apps for BlockPhone
+
+Any Fabric mod can add apps to the phone. Players find them in the phone's **App Store**, where they choose which apps are on their home screen. The App Store only lists apps from mods that are installed: it does not download anything.
+
+A complete, working example is in [`example-app/`](../example-app): the **Pinger** app, with a screen, a view for the phone in hand, a badge, notifications, a settings page and a wallpaper. Run it with `./gradlew :example-app:runClient`.
+
+## Setup
+
+Depend on BlockPhone in `fabric.mod.json`:
+
+```json
+"depends": { "blockphone": "*" }
+```
+
+and compile against its jar (in this repository, `implementation project(path: ':phone', configuration: 'namedElements')`). Everything below is client-side: register apps from a `client` entrypoint.
+
+## Registering an app
+
+```java
+PhoneApps.builder(MyMod.id("notes2"), Text.translatable("app.mymod.notes2"), MyMod.id("textures/gui/app/notes2.png"))
+        .screen(NotesScreen::new)             // the big phone (mouse); required
+        .handheld(NotesHandheldView::new)     // the phone in hand (arrow keys); optional
+        .badge(() -> unreadCount)             // red number on the icon; optional
+        .notifications()                      // you post notifications: Settings gets a switch
+        .settings(NotesSettingsScreen::new)   // your page in Settings > Apps; optional
+        .register();
+```
+
+Or implement `PhoneApp` yourself and call `PhoneApps.register(app)`; every method but `id`, `name`, `icon` and `open` has a default.
+
+- **Icon**: a 16×16 PNG, drawn at 2× on the home screen and in the App Store.
+- **Screen**: gets the home screen as its parent, to go back to. Return `null` from `open` to close the phone instead (the Camera does this to take over the view).
+- **Id**: its namespace is taken as your mod id, for the mod name, authors and version shown in the App Store. Override `PhoneApp.modId()` if they differ.
+
+## Screens
+
+- `AppScreen`: the phone body, status bar and a title bar in your colour. Draw in `renderApp`, below `appTop()`.
+- `ScrollingAppScreen`: an `AppScreen` with scrolling. Draw in `renderScrolled` and register clickable areas with `hit(x, y, w, h, action)` while drawing. It also has `addTitleButton`, `drawWrapped`, `drawHeading` and the colours `TEXT`, `MUTED` and `CARD`.
+- `PhoneScreen`: the whole phone screen, for apps without a title bar.
+- `PixelButton`: a flat button in the phone's style.
+
+Use `frame` (`PhoneFrame`) for the screen's bounds. Keep everything inside the phone screen: `PhoneScreen` clips to it, and any `enableScissor` you call must be matched by `disableScissor` in the same frame.
+
+## The phone in hand
+
+A `HandheldView` is drawn 20 times a second into a small texture (90×140 below the status bar) on the 3D phone. Draw at 1:1 pixels and keep it readable. Scissor does not work there. `onNavigate` gets the arrow keys (`UP`, `DOWN`, `LEFT`, `RIGHT`), Enter (`SELECT`) and Backspace (`BACK`). Return `false` for `BACK` to let the phone close the app.
+
+## Notifications
+
+```java
+PhoneNotifications.post(MyMod.id("notes2"), Text.literal("Reminder"), Text.literal("Feed the cat"));
+```
+
+This shows a pop-up with your app's icon and plays a chime. The player can turn it off for your app, or turn on Do Not Disturb, in Settings > Notifications; `post` then returns `false`. Call `.notifications()` on the builder (or override `hasNotifications()`) so your app is listed there.
+
+## App Store page
+
+- **Description**: the language key `app.<namespace>.<path>.description`, or override `description()`. Without either, your mod's `fabric.mod.json` description is used.
+- **Screenshots**: any PNGs in `assets/<namespace>/textures/gui/app_screenshots/<path>/`, sorted by file name, or override `screenshots()`. They are drawn the width of the phone screen, so portrait images around 140 pixels wide look best.
+
+## Wallpapers
+
+Put PNGs in `assets/<namespace>/textures/gui/wallpaper/` (a mod or a resource pack) and they appear in Settings > Wallpaper. Name them with the language key `wallpaper.<namespace>.<file name>`. They are cropped to fill the screen; the phone screens are about 3:5, so 72×120 pixel art works well.
