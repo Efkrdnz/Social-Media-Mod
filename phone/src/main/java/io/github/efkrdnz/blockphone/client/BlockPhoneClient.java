@@ -9,6 +9,9 @@ import io.github.efkrdnz.blockphone.client.photo.PhotoTextures;
 import io.github.efkrdnz.blockphone.client.screen.PhoneHomeScreen;
 import io.github.efkrdnz.blockphone.item.PhoneItem;
 import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientChunkEvents;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.minecraft.client.MinecraftClient;
 
@@ -20,6 +23,9 @@ public class BlockPhoneClient implements ClientModInitializer {
         PhoneItem.clientOpener = BlockPhoneClient::openPhone;
         CameraMode.init();
         HandheldPhone.init();
+        ClientChunkEvents.CHUNK_LOAD.register((world, chunk) -> MapTerrain.chunkLoaded(world, chunk.getPos()));
+        ClientTickEvents.END_CLIENT_TICK.register(MapTerrain::tick);
+        ClientLifecycleEvents.CLIENT_STOPPING.register(client -> MapTerrain.shutdown());
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> client.execute(() -> {
             PhotoTextures.clear();
             MapTerrain.clear();

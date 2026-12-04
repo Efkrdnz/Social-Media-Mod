@@ -105,7 +105,7 @@ public final class Places {
     }
 
     /** "sp_<world folder>" in single player, "mp_<server address>" on a server. */
-    private static String worldKey() {
+    static String worldKey() {
         MinecraftClient client = MinecraftClient.getInstance();
         String key;
         if (client.getServer() != null) {

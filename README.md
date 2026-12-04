@@ -18,7 +18,7 @@ Hold the phone and it is up in front of you with a live screen. It stays steady 
 | Enter | Open the selected app |
 | Backspace | Back |
 
-Open **Maps** in hand for a live minimap (↑/↓ to zoom) that stays on screen while you walk. On the big phone, **Maps** is a full map: drag to look around, scroll to zoom, the target button follows you again. **+** saves where you stand (name and pin colour) and the list button shows your saved places with distance and direction; tap one to see it on the map.
+Open **Maps** in hand for a live minimap (↑/↓ to zoom) that stays on screen while you walk. On the big phone, **Maps** is a full map of everywhere you have explored (remembered between sessions): drag to look around, scroll to zoom, the target button follows you again. **+** saves where you stand (name and pin colour) and the list button shows your saved places with distance and direction; tap one to see it on the map.
 
 ## Camera controls
 

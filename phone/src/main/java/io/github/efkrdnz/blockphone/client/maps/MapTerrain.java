@@ -1,40 +1,110 @@
 package io.github.efkrdnz.blockphone.client.maps;
 
-import java.util.Iterator;
-import java.util.LinkedHashMap;
+import java.util.ArrayDeque;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.MapColor;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.world.ClientWorld;
-import net.minecraft.registry.RegistryKey;
 import net.minecraft.util.Util;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.ChunkPos;
 import net.minecraft.world.Heightmap;
-import net.minecraft.world.World;
 
 /**
- * Map colours of the terrain, one chunk at a time, in vanilla map colours with height
- * shading. Chunks are remembered after they unload, so the map keeps showing places you
- * have been this session; loaded chunks are re-read every few seconds.
+ * Map colours of the terrain in vanilla map colours with height shading. Every chunk the
+ * client loads is read in the background (a few per tick) and remembered in
+ * {@link ExploredMap}, so the map shows everywhere you have been, across sessions. Chunks
+ * near you are re-read now and then to pick up changes, and loaded chunks on the open map
+ * every few seconds.
  */
 public final class MapTerrain {
     /** Shown for terrain never seen. */
     public static final int UNKNOWN = 0xFF101014;
-    private static final int MAX_CHUNKS = 8192;
     private static final long REFRESH_MS = 3000;
-    /** Chunks read per frame at most, so zooming out does not stall the game. */
+    /** Chunks re-read per map frame at most, so zooming out does not stall the game. */
     private static final int CHUNKS_PER_FRAME = 48;
+    /** Newly loaded chunks recorded per tick. */
+    private static final int CHUNKS_PER_TICK = 16;
+    /** Every this many ticks, chunks within {@link #NEAR} chunks of the player are re-read. */
+    private static final int NEAR_INTERVAL = 100;
+    private static final int NEAR = 3;
+    private static final int SAVE_INTERVAL = 20 * 30;
 
-    private static final Map<Long, Chunk> CACHE = new LinkedHashMap<>(256, 0.75F, true);
-    private static RegistryKey<World> dimension;
-    private static int budget;
+    /** NativeImage (ABGR) colour for each map colour byte. */
+    private static final int[] PALETTE = new int[256];
 
-    private record Chunk(int[] colors, long time) {
+    static {
+        for (int i = 0; i < 256; i++) {
+            PALETTE[i] = i < 4 ? UNKNOWN : MapColor.getRenderColor(i) | 0xFF000000;
+        }
     }
 
+    private static final ArrayDeque<Long> PENDING = new ArrayDeque<>();
+    private static final Set<Long> PENDING_SET = new HashSet<>();
+    /** When each chunk was last read this session. */
+    private static final Map<Long, Long> READ_AT = new HashMap<>();
+    private static ClientWorld world;
+    private static int budget;
+    private static int ticks;
+
     private MapTerrain() {
+    }
+
+    /** A chunk arrived from the server: read it soon. */
+    public static void chunkLoaded(ClientWorld chunkWorld, ChunkPos pos) {
+        if (chunkWorld == world) {
+            queue(pos.toLong());
+        }
+    }
+
+    private static void queue(long key) {
+        if (PENDING_SET.add(key)) {
+            PENDING.add(key);
+        }
+    }
+
+    /** Called every client tick: records waiting chunks and saves now and then. */
+    public static void tick(MinecraftClient client) {
+        if (client.world == null || client.player == null) {
+            return;
+        }
+        ensureWorld(client.world);
+        ticks++;
+        if (ticks % NEAR_INTERVAL == 0) {
+            ChunkPos center = client.player.getChunkPos();
+            for (int dx = -NEAR; dx <= NEAR; dx++) {
+                for (int dz = -NEAR; dz <= NEAR; dz++) {
+                    queue(ChunkPos.toLong(center.x + dx, center.z + dz));
+                }
+            }
+        }
+        for (int i = 0; i < CHUNKS_PER_TICK && !PENDING.isEmpty(); i++) {
+            long key = PENDING.poll();
+            PENDING_SET.remove(key);
+            int cx = ChunkPos.getPackedX(key);
+            int cz = ChunkPos.getPackedZ(key);
+            if (world.getChunkManager().isChunkLoaded(cx, cz)) {
+                record(cx, cz);
+            }
+        }
+        if (ticks % SAVE_INTERVAL == 0) {
+            ExploredMap.flush();
+        }
+    }
+
+    /** Switches storage when the world or dimension changes. */
+    private static void ensureWorld(ClientWorld current) {
+        if (current != world) {
+            world = current;
+            PENDING.clear();
+            PENDING_SET.clear();
+            READ_AT.clear();
+            ExploredMap.use(Places.worldKey(), current.getRegistryKey().getValue().toString());
+        }
     }
 
     /** Call once before reading a frame's worth of colours. */
@@ -43,55 +113,66 @@ public final class MapTerrain {
     }
 
     /** Colour of the column at (x, z), as NativeImage ABGR; {@link #UNKNOWN} if never seen. */
-    public static int color(ClientWorld world, int x, int z) {
-        if (world.getRegistryKey() != dimension) {
-            CACHE.clear();
-            dimension = world.getRegistryKey();
-        }
+    public static int color(ClientWorld current, int x, int z) {
+        ensureWorld(current);
         int cx = x >> 4;
         int cz = z >> 4;
-        long key = ChunkPos.toLong(cx, cz);
-        Chunk chunk = CACHE.get(key);
-        long now = Util.getMeasuringTimeMs();
-        if ((chunk == null || now - chunk.time > REFRESH_MS) && budget > 0
-                && world.getChunkManager().isChunkLoaded(cx, cz)) {
-            budget--;
-            chunk = new Chunk(read(world, cx, cz), now);
-            CACHE.put(key, chunk);
-            if (CACHE.size() > MAX_CHUNKS) {
-                Iterator<Long> it = CACHE.keySet().iterator();
-                it.next();
-                it.remove();
+        if (budget > 0) {
+            long key = ChunkPos.toLong(cx, cz);
+            Long readAt = READ_AT.get(key);
+            if ((readAt == null || Util.getMeasuringTimeMs() - readAt > REFRESH_MS)
+                    && world.getChunkManager().isChunkLoaded(cx, cz)) {
+                budget--;
+                record(cx, cz);
             }
         }
-        return chunk == null ? UNKNOWN : chunk.colors[((z & 15) << 4) | (x & 15)];
+        return PALETTE[ExploredMap.get(x, z) & 0xFF];
     }
 
+    /** Saves and forgets everything, when leaving a world. */
     public static void clear() {
-        CACHE.clear();
-        dimension = null;
+        ExploredMap.unload();
+        PENDING.clear();
+        PENDING_SET.clear();
+        READ_AT.clear();
+        world = null;
     }
 
-    private static int[] read(ClientWorld world, int cx, int cz) {
-        int[] colors = new int[256];
+    /** Called when the game closes. */
+    public static void shutdown() {
+        clear();
+        ExploredMap.awaitWrites();
+    }
+
+    private static void record(int cx, int cz) {
+        READ_AT.put(ChunkPos.toLong(cx, cz), Util.getMeasuringTimeMs());
+        ExploredMap.putChunk(cx, cz, read(cx, cz));
+    }
+
+    private static byte[] read(int cx, int cz) {
+        byte[] colors = new byte[256];
         boolean ceiling = world.getDimension().hasCeiling();
         var player = MinecraftClient.getInstance().player;
         int startY = player != null ? player.getBlockY() + 2 : 64;
+        // Without the chunk to the north, its heights are unknown: shade the edge flat.
+        boolean northLoaded = world.getChunkManager().isChunkLoaded(cx, cz - 1);
         BlockPos.Mutable pos = new BlockPos.Mutable();
         int baseX = cx << 4;
         int baseZ = cz << 4;
         for (int lx = 0; lx < 16; lx++) {
             int x = baseX + lx;
-            // Height of the block just north, for the shading.
-            int north = surfaceY(world, pos, x, baseZ - 1, ceiling, startY);
+            int north = northLoaded ? surfaceY(pos, x, baseZ - 1, ceiling, startY) : Integer.MIN_VALUE;
             for (int lz = 0; lz < 16; lz++) {
                 int z = baseZ + lz;
-                int y = surfaceY(world, pos, x, z, ceiling, startY);
+                int y = surfaceY(pos, x, z, ceiling, startY);
+                if (north == Integer.MIN_VALUE) {
+                    north = y;
+                }
                 BlockState state = world.getBlockState(pos.set(x, y, z));
                 MapColor color = state.getMapColor(world, pos);
                 MapColor.Brightness brightness = y > north ? MapColor.Brightness.HIGH
                         : y < north ? MapColor.Brightness.LOW : MapColor.Brightness.NORMAL;
-                colors[(lz << 4) | lx] = color == MapColor.CLEAR ? UNKNOWN : color.getRenderColor(brightness) | 0xFF000000;
+                colors[(lz << 4) | lx] = color == MapColor.CLEAR ? 0 : color.getRenderColorByte(brightness);
                 north = y;
             }
         }
@@ -99,7 +180,7 @@ public final class MapTerrain {
     }
 
     /** Y of the top block in a column; below the ceiling in the Nether. */
-    private static int surfaceY(ClientWorld world, BlockPos.Mutable pos, int x, int z, boolean ceiling, int startY) {
+    private static int surfaceY(BlockPos.Mutable pos, int x, int z, boolean ceiling, int startY) {
         if (!ceiling) {
             return world.getTopY(Heightmap.Type.WORLD_SURFACE, x, z) - 1;
         }

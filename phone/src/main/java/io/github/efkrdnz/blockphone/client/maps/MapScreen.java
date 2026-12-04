@@ -26,12 +26,12 @@ public class MapScreen extends AppScreen {
     public static final int ACCENT = 0xFF3F8F4F;
     private static final Identifier TEXTURE_ID = BlockPhone.id("maps_screen");
     /** Blocks per map pixel, from zoomed out to zoomed in. */
-    private static final double[] SCALES = {4, 2, 1, 0.5, 0.25};
+    private static final double[] SCALES = {16, 8, 4, 2, 1, 0.5, 0.25};
     private static final int BAR = 12;
     private static final int REDRAW_TICKS = 5;
 
     /** Remembered between openings. */
-    private static int lastScale = 2;
+    private static int lastScale = 4;
 
     private int scaleIndex = lastScale;
     private double centerX;
