@@ -35,7 +35,7 @@ Or implement `PhoneApp` yourself and call `PhoneApps.register(app)`; every metho
 ## Screens
 
 - `AppScreen`: the phone body, status bar and a title bar in your colour. Draw in `renderApp`, below `appTop()`.
-- `ScrollingAppScreen`: an `AppScreen` with scrolling. Draw in `renderScrolled` and register clickable areas with `hit(x, y, w, h, action)` while drawing. It also has `addTitleButton`, `drawWrapped`, `drawHeading` and the colours `TEXT`, `MUTED` and `CARD`.
+- `ScrollingAppScreen`: an `AppScreen` with scrolling. Draw in `renderScrolled` and register clickable areas with `hit(x, y, w, h, action)` while drawing. It also has `addTitleButton` (and `clearTitleButtons` to swap them), `drawWrapped`, `drawHeading` and the colours `TEXT`, `MUTED` and `CARD`.
 - `PhoneScreen`: the whole phone screen, for apps without a title bar.
 - `PixelButton`: a flat button in the phone's style.
 

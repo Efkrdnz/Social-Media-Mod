@@ -56,6 +56,23 @@ Type in the bar at the top to search (Google by default; DuckDuckGo and Bing in 
 
 Opening the Browser turns the phone on its side and zooms in until the browser fills your screen; closing it (Escape, or the phone button at the top right) turns it back. Pages keep running when you close the Browser: a video keeps playing on the phone in your hand, which is held sideways for it, so you can watch while you walk around. In hand, Enter plays or pauses, Up and Down scroll, Left and Right go back and forward, Backspace puts the page away, and right-click opens it full screen again. Leaving the world closes the page. Bookmarks and history are saved on your computer in `blockphone/browser.json`.
 
+## Spotify
+
+**Spotify** logs in with your own Spotify account, through Spotify's real sign-in page, and turns the phone into a remote for it. Search songs, albums and playlists; play your playlists and Liked Songs; pause, skip, jump through a song, shuffle, repeat, like songs, change the volume, and choose where the music plays (your computer, your phone, a speaker) under Devices. The music itself plays from the Spotify app on one of those devices. Web pages and apps cannot play Spotify's protected audio themselves, and Spotify allows no other way, so the sound comes from your own Spotify app, not the phone in the game. With the Spotify app open on the same computer as Minecraft, you hear it the same way.
+
+On the phone in hand, Spotify shows what is playing: Enter plays or pauses, Left and Right skip, Up and Down change the volume, and right-click opens the full app.
+
+**Setting it up** (once): Spotify only lets an app log people in with a *Client ID* from its developer dashboard, so the app walks you through making one:
+
+1. Go to [developer.spotify.com/dashboard](https://developer.spotify.com/dashboard), log in and press **Create app**.
+2. Under **Redirect URIs** add `http://127.0.0.1:43821/callback` exactly, and tick **Web API**.
+3. Copy the app's **Client ID** into the phone (Spotify > Set up, or Settings > Spotify > Connect Spotify).
+4. Tap **Log in with Spotify**: Spotify's sign-in page opens in your web browser; agree, and you are logged in.
+
+Spotify's own rules: making a Client ID needs Spotify Premium, and pressing play, skip and the like works only for Premium accounts. Without Premium you can still see what plays, search and browse. Up to 5 people can use one Client ID: add their Spotify e-mail under **User Management** in the dashboard. Spotify only lists the songs of playlists you made or collaborate on; other playlists still play with **Play**.
+
+Your password goes to Spotify only. The login is kept on your computer in `blockphone/spotify.json`; Settings > Spotify > **Log out** removes it. A modpack can set a Client ID for everyone with the Java option `-Dblockphone.spotify.clientId=<id>`.
+
 ## BlockWeb
 
 **BlockWeb** (part of BlockSocial) is a small web inside your world. Tap **+ Create a site**, pick an address such as `shop` (your site is then `shop.block`), a title and a colour. Tap the pencil to edit a page and the gear for the site's settings: its title and colour, adding up to 10 pages, deleting pages or the whole site. Each player can have 3 sites.

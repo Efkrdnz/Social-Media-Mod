@@ -12,6 +12,7 @@ import io.github.efkrdnz.blockphone.client.maps.MapScreen;
 import io.github.efkrdnz.blockphone.client.notes.NotesHandheldView;
 import io.github.efkrdnz.blockphone.client.notes.NotesScreen;
 import io.github.efkrdnz.blockphone.client.settings.SettingsScreen;
+import io.github.efkrdnz.blockphone.client.spotify.SpotifyApp;
 import io.github.efkrdnz.blockphone.client.store.StoreScreen;
 import java.util.function.Function;
 import net.minecraft.client.gui.screen.Screen;
@@ -37,6 +38,7 @@ public final class BuiltinApps {
         PhoneApps.register(BlockPhone.id("maps"), Text.translatable("app.blockphone.maps"), icon("maps"),
                 MapScreen::new, MinimapView::new);
         BrowserApp.register(icon("browser"));
+        SpotifyApp.register(icon("spotify"));
         fixed("settings", SettingsScreen::new);
         fixed("store", StoreScreen::new);
     }

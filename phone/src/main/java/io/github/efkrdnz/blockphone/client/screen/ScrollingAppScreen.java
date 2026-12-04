@@ -42,6 +42,11 @@ public abstract class ScrollingAppScreen extends AppScreen {
         titleButtons.add(new TitleButton(icon, action));
     }
 
+    /** Takes every title bar button away, to add a different set. */
+    protected void clearTitleButtons() {
+        titleButtons.clear();
+    }
+
     protected int scrollTop() {
         return appTop();
     }
