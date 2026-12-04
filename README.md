@@ -5,7 +5,7 @@ A pixel-art phone for Minecraft (Fabric 1.21.1), and a social media add-on for i
 - **BlockPhone** (`phone/`): camera, gallery, notes, maps with a coordinate saver, a real browser and an in-game web. Other mods can add apps.
 - **BlockSocial** (`social/`): Blockgram (share photos, like, comment) and Messages (chat with players of your world). Everything is saved in the world, no outside service.
 
-Status: early development. Working: the phone item, home screen, app API, **Camera** (zoom, filters, selfie), **Gallery** (photos and screenshots, viewer, photo details), the **phone in hand** with a live screen and a minimap, **Maps** with saved places, **Settings** (wallpapers, notifications), the **App Store**, **Blockgram** and **Messages**. Notes, Browser and BlockWeb are placeholders. Want to make your own apps? See [docs/ADDONS.md](docs/ADDONS.md). See [docs/DESIGN.md](docs/DESIGN.md) for the plan.
+Status: early development. Working: the phone item, home screen, app API, **Camera** (zoom, filters, selfie), **Gallery** (photos and screenshots, viewer, photo details), the **phone in hand** with a live screen and a minimap, **Maps** with saved places, **Notes**, **Settings** (wallpapers, notifications), the **App Store**, **Blockgram** and **Messages**. Browser and BlockWeb are placeholders. Want to make your own apps? See [docs/ADDONS.md](docs/ADDONS.md). See [docs/DESIGN.md](docs/DESIGN.md) for the plan.
 
 ## Phone in hand
 
@@ -37,6 +37,7 @@ All keys can be changed under *Options → Controls → Key Binds → BlockPhone
 
 - **Wallpaper**: Settings > Wallpaper. Pick a built-in picture, a colour, or one of your own photos or screenshots. Resource packs and mods can add more pictures.
 - **Home screen**: drag icons to move them on the big phone. On the phone in hand, hold **Enter** on an app to pick it up, move it with the arrow keys, and press Enter or Backspace to put it down. The **App Store** lists every app your installed mods add; **Get** puts one on your home screen and **Remove** takes it off. Settings and the App Store always stay.
+- **Notes**: tap **+** to write; the first line is the title. Notes save as you type and are kept on your computer (`blockphone/notes.json`), so they are the same in every world. In a note, the pin keeps it at the top, the book icon turns it into a written book in your inventory (costs one book in survival), and the bin deletes it (tap twice). On the phone in hand, Notes lists your notes; Enter reads one, Up and Down scroll.
 - **Notifications**: Settings > Notifications turns pop-ups off per app, or all at once with Do Not Disturb.
 
 ## Blockgram and Messages

@@ -8,6 +8,8 @@ import io.github.efkrdnz.blockphone.client.gallery.GalleryScreen;
 import io.github.efkrdnz.blockphone.client.handheld.GalleryHandheldView;
 import io.github.efkrdnz.blockphone.client.handheld.MinimapView;
 import io.github.efkrdnz.blockphone.client.maps.MapScreen;
+import io.github.efkrdnz.blockphone.client.notes.NotesHandheldView;
+import io.github.efkrdnz.blockphone.client.notes.NotesScreen;
 import io.github.efkrdnz.blockphone.client.screen.PlaceholderAppScreen;
 import io.github.efkrdnz.blockphone.client.settings.SettingsScreen;
 import io.github.efkrdnz.blockphone.client.store.StoreScreen;
@@ -28,7 +30,10 @@ public final class BuiltinApps {
         });
         PhoneApps.register(BlockPhone.id("gallery"), Text.translatable("app.blockphone.gallery"), icon("gallery"),
                 GalleryScreen::new, GalleryHandheldView::new);
-        placeholder("notes", 0xFFD9A62E);
+        PhoneApps.builder(BlockPhone.id("notes"), Text.translatable("app.blockphone.notes"), icon("notes"))
+                .screen(NotesScreen::new)
+                .handheld(NotesHandheldView::new)
+                .register();
         PhoneApps.register(BlockPhone.id("maps"), Text.translatable("app.blockphone.maps"), icon("maps"),
                 MapScreen::new, MinimapView::new);
         placeholder("browser", 0xFF3A6FC4);
