@@ -20,7 +20,7 @@ Players who want only the phone, or servers that want no social features, instal
 
 | App | Plan |
 |---|---|
-| **Camera** | *Built.* Takes over the view while you keep moving and looking around. Click to take a photo; scroll to zoom (1×–8×); selfie mode (front view of your player); filters (Vivid, Mono, Sepia, Warm, Cool). Saves to the Gallery with where and when it was taken. |
+| **Camera** | *Built.* Takes over the view while you keep moving and looking around. Click to take a photo; scroll to zoom (1×–8×); selfie mode (arm held out, GTA style); filters (Vivid, Mono, Sepia, Warm, Cool). Saves to the Gallery with where and when it was taken. |
 | **Gallery** | *Built.* Photos and F2 screenshots in two tabs, thumbnail grid, photo viewer with previous/next, full screen and delete. Later: albums, favourites, print a photo as an item or show it in an item frame. |
 | **Notes** | Text notes stored per player. Export a note to a written book. |
 | **Maps** | *Minimap built* (phone in hand, see below). Later: full map of explored terrain. **Coordinate saver**: name, dimension, icon, colour. Distance and direction to a saved spot, optional in-world waypoint beam, send coordinates to a friend. |
@@ -44,7 +44,8 @@ or implement `PhoneApp` directly. App screens extend `AppScreen` (phone body, st
 
 - **Entering the camera** closes the phone. The HUD and hand are hidden and a pixel-art viewfinder is drawn instead (corner brackets, focus box, mode, zoom, filter, zoom bar, last photo, key hints).
 - **Controls**: attack or use (left/right click) takes a photo, mouse wheel zooms, **R** toggles selfie, **V** cycles filters, **G** opens the Gallery, **Esc** goes back to the phone. R, V and G are rebindable under *Controls → BlockPhone*.
-- **Selfie** switches to the front third-person view, the same view as F5 pressed twice.
+- **Selfie** works like a real phone's front camera, GTA style: the lens is the phone at the end of your outstretched arm, in front of your face and a little toward the hand holding it, looking back at you. Your arm reaches into the picture from a lower corner (the left-hand corner for left-handed players). Turning your head swings the phone around you; your body turns with it so the arm stays on the lens. The front camera has its own wide lens (90° field of view, still zoomable). Against a wall the phone is pulled in instead of going through it. Nothing is drawn in the holding hand, since the phone is the camera. The pose is only drawn on your own screen; other players see you as normal.
+- **Selfie mixins** (client only): the view (`Camera.update`), the arm pose (`BipedEntityModel.setAngles`), the empty hand (`HeldItemFeatureRenderer.render`).
 - **Capture**: the frame is read just before the HUD would be drawn, so the photo shows only the world (no viewfinder, HUD or hand). It is scaled to at most 1920 px, the filter is applied exactly, and it is written off the render thread.
 - **Viewfinder filter preview** is a colour tint that approximates the filter; the saved photo has the exact filter.
 - **Files**: `.minecraft/blockphone/photos/<date>.png`, with a `<date>.json` next to it (see *Photo metadata*).

@@ -92,6 +92,11 @@ public final class CameraMode {
         return selfie;
     }
 
+    /** True while the camera is open in selfie mode (used by the selfie camera and arm pose). */
+    public static boolean isSelfieActive() {
+        return active && selfie;
+    }
+
     /** Starts the camera. The caller closes the phone screen. */
     public static void enter() {
         MinecraftClient client = MinecraftClient.getInstance();

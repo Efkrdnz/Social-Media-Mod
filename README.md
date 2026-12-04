@@ -27,7 +27,7 @@ Open **Maps** in hand for a live minimap (↑/↓ to zoom), then lower the phone
 |---|---|
 | Left or right click | Take a photo |
 | Mouse wheel | Zoom |
-| R | Selfie on/off |
+| R | Selfie on/off (arm held out, GTA style; turn your head to move the phone around you) |
 | V | Next filter |
 | G | Open the Gallery |
 | Esc | Back to the phone |
