@@ -20,8 +20,8 @@ Players who want only the phone, or servers that want no online features, instal
 
 | App | Plan |
 |---|---|
-| **Camera** | Renders the player's view to an image. Zoom, filters (sepia, B&W, night vision), selfie mode (third-person front camera). Saves to the Gallery. |
-| **Gallery** | Camera photos plus the normal F2 screenshots folder. Albums, favourites, delete. Print a photo as an item, or show it in an item frame. |
+| **Camera** | *Built.* Takes over the view while you keep moving and looking around. Click to take a photo; scroll to zoom (1×–8×); selfie mode (front view of your player); filters (Vivid, Mono, Sepia, Warm, Cool). Saves to the Gallery with where and when it was taken. |
+| **Gallery** | *Built.* Photos and F2 screenshots in two tabs, thumbnail grid, photo viewer with previous/next, full screen and delete. Later: albums, favourites, print a photo as an item or show it in an item frame. |
 | **Notes** | Text notes stored per player. Export a note to a written book. |
 | **Maps** | Minimap and full map of explored terrain. **Coordinate saver**: name, dimension, icon, colour. Distance and direction to a saved spot, optional in-world waypoint beam, send coordinates to a friend. |
 | **Browser** | The real web through **MCEF** (Chromium for Minecraft). Optional dependency: the app says what to install if MCEF is missing. Server owners can disable it. |
@@ -39,6 +39,16 @@ PhoneApps.register(id, name, icon, home -> new MyAppScreen(home));
 ```
 
 or implement `PhoneApp` directly. App screens extend `AppScreen` (phone body, status bar, coloured title bar) or `PhoneScreen` (full screen). BlockSocial uses this API to add Blockgram, so the API is proven by a real consumer from day one.
+
+### How the camera works
+
+- **Entering the camera** closes the phone. The HUD and hand are hidden and a pixel-art viewfinder is drawn instead (corner brackets, focus box, mode, zoom, filter, zoom bar, last photo, key hints).
+- **Controls**: attack or use (left/right click) takes a photo, mouse wheel zooms, **R** toggles selfie, **V** cycles filters, **G** opens the Gallery, **Esc** goes back to the phone. R, V and G are rebindable under *Controls → BlockPhone*.
+- **Selfie** switches to the front third-person view, the same view as F5 pressed twice.
+- **Capture**: the frame is read just before the HUD would be drawn, so the photo shows only the world (no viewfinder, HUD or hand). It is scaled to at most 1920 px, the filter is applied exactly, and it is written off the render thread.
+- **Viewfinder filter preview** is a colour tint that approximates the filter; the saved photo has the exact filter.
+- **Files**: `.minecraft/blockphone/photos/<date>.png`, with a `<date>.json` next to it holding time, world, dimension, coordinates, photographer, filter, selfie and zoom. The JSON is what Blockgram posts will use for captions and locations.
+- **Mixins** (client only): input (`MinecraftClient.handleInputEvents`), Escape (`Keyboard.onKey`), scroll (`Mouse.onMouseScroll`), zoom (`GameRenderer.getFov`), HUD replacement and capture (`InGameHud.render`).
 
 ## BlockSocial: Blockgram
 
@@ -78,7 +88,7 @@ The World feed and the Global feed share one data model (post, author, image, ca
 
 ## Roadmap
 
-1. **Phone 0.1**: phone item, home screen, app API, Camera, Gallery, Notes, Maps with the coordinate saver. *(Skeleton done: item, home screen, app API and placeholder apps.)*
+1. **Phone 0.1**: phone item, home screen, app API, Camera, Gallery, Notes, Maps with the coordinate saver. *(Done: item, home screen, app API, Camera with selfie, zoom and filters, Gallery with viewer.)*
 2. **Phone 0.2**: BlockWeb, Browser (MCEF), Settings.
 3. **Social 0.1**: World feed with posts, likes, comments and profiles.
 4. **Social 0.2**: DMs, stories, notifications.
@@ -96,4 +106,5 @@ The World feed and the Global feed share one data model (post, author, image, ca
 - **License**: `fabric.mod.json` says `All-Rights-Reserved` as a placeholder until one is chosen.
 - **Names**: BlockPhone, BlockSocial, Blockgram and BlockWeb are working names.
 - **Photo items**: a new item that renders its image, or vanilla maps?
+- **Zoom sensitivity**: lower mouse sensitivity while zoomed in, like the spyglass?
 - **Battery**: on by default, or a config option?

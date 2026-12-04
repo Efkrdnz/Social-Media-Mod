@@ -1,12 +1,15 @@
 package io.github.efkrdnz.blockphone.client;
 
 import io.github.efkrdnz.blockphone.client.app.BuiltinApps;
+import io.github.efkrdnz.blockphone.client.camera.CameraMode;
+import io.github.efkrdnz.blockphone.client.photo.PhotoTextures;
 import io.github.efkrdnz.blockphone.client.screen.PhoneHomeScreen;
 import io.github.efkrdnz.blockphone.item.PhoneItem;
 import io.github.efkrdnz.blockphone.item.PhoneItems;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.option.KeyBinding;
 import net.minecraft.client.util.InputUtil;
@@ -21,12 +24,18 @@ public class BlockPhoneClient implements ClientModInitializer {
     public void onInitializeClient() {
         BuiltinApps.register();
         PhoneItem.clientOpener = BlockPhoneClient::openPhone;
+        CameraMode.init();
+        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> client.execute(PhotoTextures::clear));
 
         openPhoneKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
-                "key.blockphone.open", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_P, "key.categories.blockphone"));
+                "key.blockphone.open", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_P, CameraMode.KEY_CATEGORY));
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             while (openPhoneKey.wasPressed()) {
                 if (client.player == null || client.currentScreen != null) {
+                    continue;
+                }
+                if (CameraMode.isActive()) {
+                    CameraMode.exit(true);
                     continue;
                 }
                 if (hasPhone(client.player.getInventory())) {

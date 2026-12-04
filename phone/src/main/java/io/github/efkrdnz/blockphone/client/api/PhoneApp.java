@@ -3,6 +3,7 @@ package io.github.efkrdnz.blockphone.client.api;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * An app on the phone's home screen. Other mods (such as BlockSocial) add apps by
@@ -22,6 +23,9 @@ public interface PhoneApp {
      * Creates the screen shown when the app is tapped.
      *
      * @param home the home screen, to return to when the app closes
+     * @return the app's screen, or null to close the phone (for apps that take over
+     *     the game view, like the camera)
      */
+    @Nullable
     Screen open(Screen home);
 }
