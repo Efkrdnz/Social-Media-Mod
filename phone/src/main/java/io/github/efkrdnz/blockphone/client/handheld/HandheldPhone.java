@@ -28,21 +28,18 @@ import org.jetbrains.annotations.Nullable;
 import org.lwjgl.glfw.GLFW;
 
 /**
- * The phone in the player's hand, GTA style. While a phone is held its screen is live
- * (so the Maps app works as a minimap). Press Up or right-click to raise it, then the
- * arrow keys move around, Enter opens, and Backspace goes back. Right-click again to
- * lower it with the current app still on screen. The player keeps moving and looking
- * around the whole time.
+ * The phone in the player's hand, GTA style. While a phone is held it is up in front of
+ * the player with a live screen (so the Maps app works as a minimap): the arrow keys move
+ * around, Enter opens, and Backspace goes back. The player keeps moving and looking around
+ * the whole time. Right-click opens the big phone screen instead.
  */
 public final class HandheldPhone {
-    /** Ticks to raise or lower the phone. */
+    /** Ticks to bring the phone up after switching to it. */
     private static final float RAISE_TICKS = 4.0F;
 
     private static final Map<PhoneNav, KeyBinding> KEYS = new EnumMap<>(PhoneNav.class);
 
     private static boolean raised;
-    /** Holding right-click repeats item use; only a fresh press toggles. */
-    private static boolean useReleased = true;
     private static float raise;
     private static float lastRaise;
     private static final HandheldHome HOME = new HandheldHome();
@@ -86,17 +83,6 @@ public final class HandheldPhone {
         return player.getMainHandStack().isOf(PhoneItems.PHONE) ? Hand.MAIN_HAND : Hand.OFF_HAND;
     }
 
-    /** Right-click with the phone: raise it, or lower it again (keeping the open app). */
-    public static void toggleRaised() {
-        MinecraftClient client = MinecraftClient.getInstance();
-        if (!isHolding(client.player) || CameraMode.isActive() || !useReleased) {
-            return;
-        }
-        useReleased = false;
-        raised = !raised;
-        click(client, raised ? 1.2F : 1.0F);
-    }
-
     public static boolean isRaised() {
         return raised;
     }
@@ -110,14 +96,9 @@ public final class HandheldPhone {
     private static void tick(MinecraftClient client) {
         ClientPlayerEntity player = client.player;
         boolean holding = isHolding(player);
-        if (!client.options.useKey.isPressed()) {
-            useReleased = true;
-        }
         boolean canUse = holding && client.currentScreen == null && !CameraMode.isActive();
-
-        if (!holding) {
-            raised = false;
-        }
+        // Holding the phone means holding it up; it comes up as you switch to it.
+        raised = holding;
         for (PhoneNav nav : PhoneNav.values()) {
             KeyBinding key = KEYS.get(nav);
             while (key.wasPressed()) {
@@ -140,14 +121,6 @@ public final class HandheldPhone {
     }
 
     private static void navigate(MinecraftClient client, PhoneNav nav) {
-        if (!raised) {
-            // Only Up does anything while the phone is down: it raises it.
-            if (nav == PhoneNav.UP) {
-                raised = true;
-                click(client, 1.2F);
-            }
-            return;
-        }
         click(client, 1.6F);
         if (view != null) {
             if (!view.onNavigate(nav) && nav == PhoneNav.BACK) {
@@ -157,8 +130,7 @@ public final class HandheldPhone {
         }
         switch (nav) {
             case BACK -> {
-                raised = false;
-                click(client, 1.0F);
+                // Already on the home screen.
             }
             case SELECT -> openApp(client, HOME.selectedApp());
             default -> HOME.move(nav);
@@ -175,7 +147,6 @@ public final class HandheldPhone {
             return;
         }
         // No hand view: open the app full screen, as from the phone's home screen.
-        raised = false;
         Screen screen = app.open(new PhoneHomeScreen());
         client.setScreen(screen);
     }

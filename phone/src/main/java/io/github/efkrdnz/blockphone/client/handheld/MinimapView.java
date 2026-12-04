@@ -3,6 +3,7 @@ package io.github.efkrdnz.blockphone.client.handheld;
 import io.github.efkrdnz.blockphone.BlockPhone;
 import io.github.efkrdnz.blockphone.client.api.HandheldView;
 import io.github.efkrdnz.blockphone.client.api.PhoneNav;
+import io.github.efkrdnz.blockphone.client.maps.Places;
 import io.github.efkrdnz.blockphone.client.screen.PhoneText;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.MapColor;
@@ -153,6 +154,15 @@ public class MinimapView implements HandheldView {
                 }
             }
         }
+        // Saved places, as small dots of their colour.
+        for (Places.Place place : Places.here()) {
+            int px = cx + (int) Math.floor((place.x() - centerX) * zoom);
+            int pz = cy + (int) Math.floor((place.z() - centerZ) * zoom);
+            if (px > 1 && px < width - 2 && pz > 1 && pz < height - 13) {
+                ctx.fill(px - 2, pz - 2, px + 3, pz + 3, 0xFF000000);
+                ctx.fill(px - 1, pz - 1, px + 2, pz + 2, place.color());
+            }
+        }
         drawArrow(ctx, cx, cy, player.getYaw());
 
         // North marker.
@@ -173,7 +183,7 @@ public class MinimapView implements HandheldView {
      * The player marker: a chevron pointing where the player looks, rasterised to whole
      * pixels with a dark outline so it reads on any terrain.
      */
-    private static void drawArrow(DrawContext ctx, int cx, int cy, float yaw) {
+    public static void drawArrow(DrawContext ctx, int cx, int cy, float yaw) {
         // Snap to 16 directions so the pixel shape does not shimmer.
         double angle = Math.toRadians(Math.round((yaw + 180.0F) / 22.5F) * 22.5F);
         double cos = Math.cos(angle);

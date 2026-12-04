@@ -96,15 +96,10 @@ final class HandheldHome {
             ctx.fill(ax, ay + 2, ax + 1, ay + 3, 0xC0FFFFFF);
         }
 
-        // Name of the selected app, or how to raise the phone while it is down.
+        // Name of the selected app.
         ctx.fill(0, height - NAME_BAR, width, height, 0xC0000000);
-        Text label;
-        if (!HandheldPhone.isRaised()) {
-            label = Text.translatable("hand.blockphone.raise_hint", HandheldPhone.key(PhoneNav.UP).getBoundKeyLocalizedText());
-        } else {
-            PhoneApp app = selectedApp();
-            label = app == null ? Text.empty() : app.name();
-        }
+        PhoneApp app = selectedApp();
+        Text label = app == null ? Text.empty() : app.name();
         PhoneText.drawCenteredFitted(ctx, font, label, width / 2, height - NAME_BAR + 2, width - 4, 0xFFFFFFFF, false);
     }
 

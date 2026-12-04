@@ -5,21 +5,20 @@ A pixel-art phone for Minecraft (Fabric 1.21.1), and a social media add-on for i
 - **BlockPhone** (`phone/`): camera, gallery, notes, maps with a coordinate saver, a real browser and an in-game web. Other mods can add apps.
 - **BlockSocial** (`social/`): Blockgram (share photos, like, comment) and Messages (chat with players of your world). Everything is saved in the world, no outside service.
 
-Status: early development. Working: the phone item, home screen, app API, **Camera** (zoom, filters, selfie), **Gallery** (photos and screenshots, viewer, photo details), the **phone in hand** with a live screen and a minimap, **Blockgram** and **Messages**. The other apps are placeholders. See [docs/DESIGN.md](docs/DESIGN.md) for the plan.
+Status: early development. Working: the phone item, home screen, app API, **Camera** (zoom, filters, selfie), **Gallery** (photos and screenshots, viewer, photo details), the **phone in hand** with a live screen and a minimap, **Maps** with saved places, **Blockgram** and **Messages**. The other apps are placeholders. See [docs/DESIGN.md](docs/DESIGN.md) for the plan.
 
 ## Phone in hand
 
-Hold the phone and its screen is live in your hand.
+Hold the phone and it is up in front of you with a live screen. It stays steady while you walk (no view bobbing or sway for the hand holding it).
 
 | Key | Action |
 |---|---|
-| Right-click or ↑ | Raise / lower the phone |
-| Arrow keys | Move around |
+| Right-click | Open the big phone (mouse controls) |
+| Arrow keys | Move around the phone in hand |
 | Enter | Open the selected app |
-| Backspace | Back (lowers the phone from the home screen) |
-| P | Open the big phone (mouse controls) |
+| Backspace | Back |
 
-Open **Maps** in hand for a live minimap (↑/↓ to zoom), then lower the phone to keep it on screen while you walk.
+Open **Maps** in hand for a live minimap (↑/↓ to zoom) that stays on screen while you walk. On the big phone, **Maps** is a full map: drag to look around, scroll to zoom, the target button follows you again. **+** saves where you stand (name and pin colour) and the list button shows your saved places with distance and direction; tap one to see it on the map.
 
 ## Camera controls
 

@@ -1,8 +1,6 @@
 {
   "item.blockphone.phone": "Phone",
   "key.categories.blockphone": "BlockPhone",
-  "key.blockphone.open": "Open Phone",
-  "message.blockphone.no_phone": "You need a phone in your inventory",
   "screen.blockphone.home": "Phone",
   "screen.blockphone.coming_soon": "Coming soon",
   "app.blockphone.camera": "Camera",
@@ -10,7 +8,6 @@
   "app.blockphone.notes": "Notes",
   "app.blockphone.notes.description": "Write notes and export them to a book.",
   "app.blockphone.maps": "Maps",
-  "app.blockphone.maps.description": "Hold your phone and open Maps for a live minimap. A full map and saved coordinates are coming.",
   "app.blockphone.browser": "Browser",
   "app.blockphone.browser.description": "Browse the real web, in game.",
   "app.blockphone.blockweb": "BlockWeb",
@@ -85,8 +82,16 @@
   "key.blockphone.hand.right": "Phone in Hand: Right",
   "key.blockphone.hand.select": "Phone in Hand: Open",
   "key.blockphone.hand.back": "Phone in Hand: Back / Lower",
-  "hand.blockphone.raise_hint": "[%s] Use phone",
   "hand.blockphone.gallery_hint": "Arrows: browse",
   "photo.blockphone.camera.filter": "%s filter",
-  "photo.blockphone.camera.zoom": "%s zoom"
+  "photo.blockphone.camera.zoom": "%s zoom",
+  "maps.blockphone.cursor": "%s, %s",
+  "maps.blockphone.places": "Saved places",
+  "maps.blockphone.save_here": "+ Save this spot",
+  "maps.blockphone.no_places": "No saved places in this dimension yet. Save a spot to find your way back to it.",
+  "maps.blockphone.save_place": "Save place",
+  "maps.blockphone.name": "Name",
+  "maps.blockphone.colour": "Pin colour",
+  "maps.blockphone.save": "Save",
+  "maps.blockphone.default_name": "Place %s"
 }

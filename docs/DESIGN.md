@@ -23,7 +23,7 @@ Players who want only the phone, or servers that want no social features, instal
 | **Camera** | *Built.* Takes over the view while you keep moving and looking around. Click to take a photo; scroll to zoom (1×–8×); selfie mode (arm held out, GTA style); filters (Vivid, Mono, Sepia, Warm, Cool). Saves to the Gallery with where and when it was taken. |
 | **Gallery** | *Built.* Photos and F2 screenshots in two tabs, thumbnail grid, photo viewer with previous/next, full screen and delete. Later: albums, favourites, print a photo as an item or show it in an item frame. |
 | **Notes** | Text notes stored per player. Export a note to a written book. |
-| **Maps** | *Minimap built* (phone in hand, see below). Later: full map of explored terrain. **Coordinate saver**: name, dimension, icon, colour. Distance and direction to a saved spot, optional in-world waypoint beam, send coordinates to a friend. |
+| **Maps** | *Built*: minimap in hand (see below) and a full map on the big phone: drag to pan, scroll to zoom (1 map pixel = 4 blocks to 4 pixels per block), a follow button, other players, the coordinates of the block under the cursor. Terrain comes from loaded chunks, cached per chunk and refreshed every few seconds. **Coordinate saver** *built*: name and pin colour, saved per world (single-player) or server address in `blockphone/places/` on the client, per dimension; the list shows distance and compass direction, tap to show on the map, bin to delete. Later: in-world waypoint beam, send coordinates to a friend, full map of explored (not only loaded) terrain. |
 | **Browser** | The real web through **MCEF** (Chromium for Minecraft). Optional dependency: the app says what to install if MCEF is missing. Server owners can disable it. |
 | **BlockWeb** | An in-game web. Players build simple sites (pages of text, images from their gallery, links) and host them on the server. No real internet needed. |
 | **Settings** | Wallpaper, sounds, key hints, phone options. |
@@ -79,14 +79,15 @@ Holding the phone shows its screen live on the 3D phone in first person. It is d
 
 | Key (rebindable) | Action |
 |---|---|
-| Right-click or ↑ | Raise the phone in front of you (right-click again lowers it, keeping the app open) |
+| Right-click | Open the big phone (mouse controls) |
 | Arrow keys | Move around the home screen or inside an app |
 | Enter | Open the selected app |
-| Backspace | Back; on the home screen, lowers the phone |
-| P | Open the big phone (mouse controls) |
+| Backspace | Back |
 
+- Holding the phone always holds it up in front of you; there is no separate raised pose.
+- The phone stays steady while you move: view bobbing and the turn sway are skipped for the hand while it holds the phone (bobbing still applies to the world view if enabled).
 - You keep walking and looking around while using it.
-- **Maps** in hand is a live minimap: north up, vanilla map colours with height shading, an arrow for you, dots for other players, coordinates at the bottom; ↑/↓ zoom. Lower the phone and it stays on screen while you walk.
+- **Maps** in hand is a live minimap: north up, vanilla map colours with height shading, an arrow for you, dots for other players, pins for saved places, coordinates at the bottom; ↑/↓ zoom.
 - **Gallery** in hand flicks through photos with the arrows; Enter opens one full screen.
 - Apps without a hand view (Camera, Notes, ...) open full screen when selected.
 - Mods add a hand view with `PhoneApp.createHandheldView()` (or the `PhoneApps.register` overload taking a `Supplier<HandheldView>`).
@@ -133,7 +134,7 @@ Everything stays in the world: the Minecraft server (or the integrated server in
 
 ## Roadmap
 
-1. **Phone 0.1**: phone item, home screen, app API, Camera, Gallery, Notes, Maps with the coordinate saver. *(Done: item, home screen, app API, Camera with selfie, zoom and filters, Gallery with viewer and photo details, phone in hand with minimap.)*
+1. **Phone 0.1**: phone item, home screen, app API, Camera, Gallery, Notes, Maps with the coordinate saver. *(Done: item, home screen, app API, Camera with selfie, zoom and filters, Gallery with viewer and photo details, phone in hand with minimap, full Maps with the coordinate saver.)*
 2. **Phone 0.2**: BlockWeb, Browser (MCEF), Settings.
 3. **Social 0.1**: Blockgram (posts, likes, comments, shared details) and Messages, stored in the world. *(Done.)*
 4. **Social 0.2**: profiles and follows *(done)*; stories, report and block.
