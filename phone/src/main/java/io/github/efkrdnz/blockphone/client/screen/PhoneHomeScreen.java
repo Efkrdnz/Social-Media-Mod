@@ -82,9 +82,8 @@ public class PhoneHomeScreen extends PhoneScreen {
             }
             drawIcon(ctx, app.icon(), iconX, iconY, ICON);
 
-            String label = textRenderer.trimToWidth(app.name().getString(), cellWidth() - 2);
-            int labelX = cellX(slot) + (cellWidth() - textRenderer.getWidth(label)) / 2;
-            ctx.drawText(textRenderer, label, labelX, iconY + ICON + 3, 0xFFFFFFFF, true);
+            PhoneText.drawCenteredFitted(ctx, textRenderer, app.name(), cellX(slot) + cellWidth() / 2,
+                    iconY + ICON + 3, cellWidth() - 2, 0xFFFFFFFF, true);
         }
 
         if (pageCount() > 1) {

@@ -6,6 +6,7 @@ import io.github.efkrdnz.blockphone.client.photo.PhotoTexture;
 import io.github.efkrdnz.blockphone.client.photo.PhotoTextures;
 import io.github.efkrdnz.blockphone.client.screen.AppScreen;
 import io.github.efkrdnz.blockphone.client.screen.PhoneSounds;
+import io.github.efkrdnz.blockphone.client.screen.PhoneText;
 import java.nio.file.Path;
 import java.util.List;
 import net.minecraft.client.gui.DrawContext;
@@ -169,9 +170,8 @@ public class GalleryScreen extends AppScreen {
             if (selected) {
                 ctx.fill(x, top + TAB_HEIGHT - 2, x + half, top + TAB_HEIGHT, ACCENT);
             }
-            Text label = Text.translatable(t.key);
-            ctx.drawText(textRenderer, label, x + (half - textRenderer.getWidth(label)) / 2, top + 3,
-                    selected ? 0xFFFFFFFF : 0xFF9090A0, false);
+            PhoneText.drawCenteredFitted(ctx, textRenderer, Text.translatable(t.key), x + half / 2, top + 3,
+                    half - 4, selected ? 0xFFFFFFFF : 0xFF9090A0, false);
         }
     }
 

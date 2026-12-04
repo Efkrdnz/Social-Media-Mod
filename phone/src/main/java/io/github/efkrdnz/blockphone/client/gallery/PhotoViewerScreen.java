@@ -33,7 +33,7 @@ import org.lwjgl.glfw.GLFW;
 public class PhotoViewerScreen extends PhoneScreen {
     private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("d MMM yyyy, HH:mm");
     private static final int TOOLBAR = 16;
-    private static final int INFO = 22;
+    private static final int INFO = 32;
     private static final long CONFIRM_MS = 3000L;
 
     private final List<Path> files;
@@ -113,7 +113,7 @@ public class PhotoViewerScreen extends PhoneScreen {
             Text filter = json.has("filter") ? PhotoFilter.byKey(json.get("filter").getAsString()).displayName() : null;
             boolean selfie = json.has("selfie") && json.get("selfie").getAsBoolean();
             if (selfie || (filter != null && !json.get("filter").getAsString().equals(PhotoFilter.NONE.key()))) {
-                Text kind = Text.translatable(selfie ? "camera.blockphone.selfie" : "camera.blockphone.photo");
+                Text kind = Text.translatable(selfie ? "gallery.blockphone.kind.selfie" : "gallery.blockphone.kind.photo");
                 lines.add(filter == null ? kind : Text.empty().append(kind).append(" · ").append(filter));
             }
         });

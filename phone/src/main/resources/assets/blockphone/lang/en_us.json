@@ -48,5 +48,7 @@
   "gallery.blockphone.delete": "Delete",
   "gallery.blockphone.delete_confirm": "Sure?",
   "gallery.blockphone.fullscreen": "Full",
-  "gallery.blockphone.fullscreen_hint": "Click or press Esc to go back"
+  "gallery.blockphone.fullscreen_hint": "Click or press Esc to go back",
+  "gallery.blockphone.kind.photo": "Photo",
+  "gallery.blockphone.kind.selfie": "Selfie"
 }
