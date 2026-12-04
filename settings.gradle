@@ -14,3 +14,5 @@ include 'phone'
 include 'social'
 // Example addon: one app built on the phone's app API. Requires :phone.
 include 'example-app'
+// Economy add-on: bank accounts, ATMs, transfers and paying villagers with the phone. Requires :phone.
+include 'bank'

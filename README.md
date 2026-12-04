@@ -1,9 +1,10 @@
-# BlockPhone + BlockSocial
+# BlockPhone + BlockSocial + BlockBank
 
-A pixel-art phone for Minecraft (Fabric 1.21.1), and a social media add-on for it.
+A pixel-art phone for Minecraft (Fabric 1.21.1), with a social media add-on and a bank add-on for it.
 
 - **BlockPhone** (`phone/`): camera, gallery, notes, maps with a coordinate saver, a real browser and an in-game web. Other mods can add apps.
 - **BlockSocial** (`social/`): Blockgram (share photos, like, comment), Messages (chat with players of your world) and BlockWeb (make little websites). Everything is saved in the world, no outside service.
+- **BlockBank** (`bank/`): a bank account in emeralds, ATMs, transfers between players, and paying villagers with your phone. A separate mod that needs BlockPhone (not BlockSocial).
 
 Status: early development. Working: the phone item, home screen, app API, **Camera** (zoom, filters, selfie), **Gallery** (photos and screenshots, viewer, photo details), the **phone in hand** with a live screen and a minimap, **Maps** with saved places, **Notes**, **Settings** (wallpapers, notifications), the **App Store**, **Browser** (the real web, with the MCEF mod), **Blockgram**, **Messages** and **BlockWeb**. Want to make your own apps? See [docs/ADDONS.md](docs/ADDONS.md). See [docs/DESIGN.md](docs/DESIGN.md) for the plan.
 
@@ -76,6 +77,20 @@ Plain text
 
 Type an address in the bar at the top of BlockWeb to go straight to a site, or browse every site in the world by newest or most visited. Sites are saved in the world; the owner and operators can edit them.
 
+## BlockBank
+
+Open **Bank** on the phone to see your balance and every payment, newest first. It updates live.
+
+<img src="docs/images/blockbank/bank_app.png" height="300" alt="The Bank app"> <img src="docs/images/blockbank/atm.png" height="300" alt="The ATM"> <img src="docs/images/blockbank/pay_villager.png" height="300" alt="Paying a villager with the phone in the trade slot">
+
+- **ATM**: craft one (a row of iron ingots on top, glass pane, emerald, glass pane in the middle, iron ingot, redstone, iron ingot at the bottom; or find it in the Functional Blocks tab), place it and right-click it. **Pay in** a number of emeralds, **Pay in all emeralds** (emerald blocks count as 9), or **Take out** emeralds. You have to stand at the ATM.
+- **Send**: tap Send, pick anyone who has joined the world (online or not), type an amount and an optional note. They get a notification on their phone.
+- **Pay villagers by phone**: in a villager's trade screen, put your phone in the slot where the emeralds go. If your account has enough, the trade appears and taking it takes the emeralds from your account; the phone stays in the slot, so shift-click buys again until the money runs out. Trades that also need an item (like a book) take it from the other slot as usual. Picking another trade in the list keeps the phone in the slot.
+- **Phone in hand**: the Bank shows your balance and latest payments; Up and Down scroll, Enter refreshes.
+- **Commands**: `/bank balance` for everyone; operators also have `/bank balance <player>`, `/bank add|take|set <players> <amount>`.
+
+Accounts are saved in the world (`<world>/data/blockbank.dat`), so the server needs BlockBank too. Works in single player, LAN and on servers.
+
 ## Build
 
 Requires Java 21.
@@ -84,7 +99,7 @@ Requires Java 21.
 ./gradlew build
 ```
 
-Jars end up in `phone/build/libs/`, `social/build/libs/` and `example-app/build/libs/` (the example addon, not needed to play).
+Jars end up in `phone/build/libs/`, `social/build/libs/`, `bank/build/libs/` and `example-app/build/libs/` (the example addon, not needed to play).
 
 ## Run in development
 
@@ -93,3 +108,5 @@ Jars end up in `phone/build/libs/`, `social/build/libs/` and `example-app/build/
 ```
 
 This starts Minecraft with both mods. Craft a phone (iron ingots around a glass pane, redstone and a copper ingot), or find it in the Tools tab, then hold it, and right-click for the big phone.
+
+For the bank: `./gradlew :bank:runClient`. Its in-game tests run on a headless server with `./gradlew :bank:runGametest`, and `./gradlew :bank:runDemo` plays a scripted tour that saves screenshots in `bank/build/demo/screenshots/` (it needs a display; on a server use `xvfb-run`).
