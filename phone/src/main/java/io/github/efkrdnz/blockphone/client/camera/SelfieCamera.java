@@ -45,6 +45,10 @@ public final class SelfieCamera {
     /** Field of view of the front camera: wide, so head, shoulders and some background fit. */
     public static final double FOV = 90.0;
 
+    /** Direction from the eyes to the lens, in world degrees, from the latest {@link #place}. */
+    private static float gazeYaw;
+    private static float gazePitch;
+
     private SelfieCamera() {
     }
 
@@ -84,6 +88,11 @@ public final class SelfieCamera {
             phone = eye.add(toPhone.normalize().multiply(distance));
         }
 
+        // The player looks into the lens: remember the direction for the head pose.
+        Vec3d toLens = phone.subtract(eye);
+        gazeYaw = (float) (MathHelper.atan2(toLens.z, toLens.x) * (180.0 / Math.PI)) - 90.0F;
+        gazePitch = (float) -(MathHelper.atan2(toLens.y, Math.sqrt(toLens.x * toLens.x + toLens.z * toLens.z)) * (180.0 / Math.PI));
+
         // Look back at the face.
         Vec3d toFace = eye.subtract(phone);
         double horizontal = Math.sqrt(toFace.x * toFace.x + toFace.z * toFace.z);
@@ -92,8 +101,21 @@ public final class SelfieCamera {
         return new View(phone, viewYaw, viewPitch);
     }
 
+    /**
+     * Poses the selfie: the holding arm out toward the phone, and the head turned to look
+     * straight into the lens whichever way the phone is held.
+     */
+    public static void pose(BipedEntityModel<?> model, LivingEntity player) {
+        poseArm(model, player);
+        // The body faces the player's yaw (see place), so the head turns relative to that.
+        model.head.yaw = MathHelper.wrapDegrees(gazeYaw - player.getYaw()) * MathHelper.RADIANS_PER_DEGREE;
+        model.head.pitch = gazePitch * MathHelper.RADIANS_PER_DEGREE;
+        model.head.roll = 0.0F;
+        model.hat.copyTransform(model.head);
+    }
+
     /** Points the holding arm at the phone, like the vanilla bow pose but raised toward face height. */
-    public static void poseArm(BipedEntityModel<?> model, LivingEntity player) {
+    private static void poseArm(BipedEntityModel<?> model, LivingEntity player) {
         boolean right = player.getMainArm() == Arm.RIGHT;
         var arm = right ? model.rightArm : model.leftArm;
         arm.pitch = model.head.pitch - (float) (Math.PI / 2) - ARM_RAISE;
