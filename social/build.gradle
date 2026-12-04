@@ -1,0 +1,15 @@
+dependencies {
+    // Compile against the phone mod's app API and load it in the dev client.
+    implementation project(path: ':phone', configuration: 'namedElements')
+}
+
+loom {
+    mods {
+        blockphone {
+            sourceSet project(':phone').sourceSets.main
+        }
+        blocksocial {
+            sourceSet sourceSets.main
+        }
+    }
+}

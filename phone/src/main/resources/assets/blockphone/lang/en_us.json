@@ -1,0 +1,23 @@
+{
+  "item.blockphone.phone": "Phone",
+  "key.categories.blockphone": "BlockPhone",
+  "key.blockphone.open": "Open Phone",
+  "message.blockphone.no_phone": "You need a phone in your inventory",
+  "screen.blockphone.home": "Phone",
+  "screen.blockphone.coming_soon": "Coming soon",
+
+  "app.blockphone.camera": "Camera",
+  "app.blockphone.camera.description": "Take photos of your world, with zoom, filters and a selfie mode.",
+  "app.blockphone.gallery": "Gallery",
+  "app.blockphone.gallery.description": "Your photos and screenshots, in albums. Print them or hang them in item frames.",
+  "app.blockphone.notes": "Notes",
+  "app.blockphone.notes.description": "Write notes and export them to a book.",
+  "app.blockphone.maps": "Maps",
+  "app.blockphone.maps.description": "A map of where you have been, and saved coordinates with waypoints.",
+  "app.blockphone.browser": "Browser",
+  "app.blockphone.browser.description": "Browse the real web, in game.",
+  "app.blockphone.blockweb": "BlockWeb",
+  "app.blockphone.blockweb.description": "Sites that players build and host on this server.",
+  "app.blockphone.settings": "Settings",
+  "app.blockphone.settings.description": "Wallpaper, sounds and phone options."
+}

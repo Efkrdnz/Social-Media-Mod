@@ -1,0 +1,14 @@
+pluginManagement {
+    repositories {
+        maven { name = 'Fabric'; url = 'https://maven.fabricmc.net/' }
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
+
+rootProject.name = 'social-media-mod'
+
+// Base phone mod: camera, gallery, notes, maps, browser, app API.
+include 'phone'
+// Social add-on: Blockgram app (world feed now, global feed later). Requires :phone.
+include 'social'
