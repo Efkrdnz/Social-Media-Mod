@@ -1,0 +1,56 @@
+package io.github.efkrdnz.blockphone.client.browser;
+
+import io.github.efkrdnz.blockphone.BlockPhone;
+import io.github.efkrdnz.blockphone.client.api.HandheldView;
+import io.github.efkrdnz.blockphone.client.api.PhoneApps;
+import io.github.efkrdnz.blockphone.client.browser.cef.BrowserEngine;
+import io.github.efkrdnz.blockphone.client.screen.PlaceholderAppScreen;
+import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gui.DrawContext;
+import net.minecraft.text.OrderedText;
+import net.minecraft.text.Text;
+import net.minecraft.util.Identifier;
+
+/**
+ * Registers the Browser. It runs Chromium through the MCEF mod, which is optional: without it
+ * the app says how to get it, and no class that touches MCEF is loaded.
+ */
+public final class BrowserApp {
+    public static final String MCEF = "mcef";
+
+    private BrowserApp() {
+    }
+
+    public static boolean engineInstalled() {
+        return FabricLoader.getInstance().isModLoaded(MCEF);
+    }
+
+    public static void register(Identifier icon) {
+        boolean engine = engineInstalled();
+        if (engine) {
+            BrowserEngine.init();
+        }
+        Text title = Text.translatable("app.blockphone.browser");
+        PhoneApps.builder(BlockPhone.id("browser"), title, icon)
+                .screen(home -> engine ? BrowserEngine.screen(home)
+                        : new PlaceholderAppScreen(title, icon, Text.translatable("browser.blockphone.no_engine"), home, 0xFF3A6FC4))
+                .handheld(() -> engine ? BrowserEngine.handheld() : new NoEngineView())
+                .settings(BrowserSettingsScreen::new)
+                .register();
+    }
+
+    /** The phone in hand without MCEF. */
+    private static final class NoEngineView implements HandheldView {
+        @Override
+        public void render(DrawContext ctx, int width, int height) {
+            var font = MinecraftClient.getInstance().textRenderer;
+            ctx.fill(0, 0, width, height, 0xFF15151C);
+            int y = 12;
+            for (OrderedText line : font.wrapLines(Text.translatable("browser.blockphone.no_engine_short"), width - 8)) {
+                ctx.drawText(font, line, (width - font.getWidth(line)) / 2, y, 0xFF9090A0, false);
+                y += 10;
+            }
+        }
+    }
+}

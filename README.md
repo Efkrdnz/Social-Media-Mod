@@ -5,7 +5,7 @@ A pixel-art phone for Minecraft (Fabric 1.21.1), and a social media add-on for i
 - **BlockPhone** (`phone/`): camera, gallery, notes, maps with a coordinate saver, a real browser and an in-game web. Other mods can add apps.
 - **BlockSocial** (`social/`): Blockgram (share photos, like, comment), Messages (chat with players of your world) and BlockWeb (make little websites). Everything is saved in the world, no outside service.
 
-Status: early development. Working: the phone item, home screen, app API, **Camera** (zoom, filters, selfie), **Gallery** (photos and screenshots, viewer, photo details), the **phone in hand** with a live screen and a minimap, **Maps** with saved places, **Notes**, **Settings** (wallpapers, notifications), the **App Store**, **Blockgram**, **Messages** and **BlockWeb**. The Browser is a placeholder. Want to make your own apps? See [docs/ADDONS.md](docs/ADDONS.md). See [docs/DESIGN.md](docs/DESIGN.md) for the plan.
+Status: early development. Working: the phone item, home screen, app API, **Camera** (zoom, filters, selfie), **Gallery** (photos and screenshots, viewer, photo details), the **phone in hand** with a live screen and a minimap, **Maps** with saved places, **Notes**, **Settings** (wallpapers, notifications), the **App Store**, **Browser** (the real web, with the MCEF mod), **Blockgram**, **Messages** and **BlockWeb**. Want to make your own apps? See [docs/ADDONS.md](docs/ADDONS.md). See [docs/DESIGN.md](docs/DESIGN.md) for the plan.
 
 ## Phone in hand
 
@@ -47,6 +47,14 @@ Open **Blockgram** on the phone and tap **+** to post a photo from your Gallery.
 Open **Messages** and tap **+** to write to anyone who has joined the world, online or not. New messages pop up as a notification and show as a badge on the app icon.
 
 Posts and messages are stored in the world (`<world>/data/blocksocial.dat` and `<world>/blocksocial/images/`), so the server needs BlockSocial too. Works in single player, LAN and on servers.
+
+## Browser
+
+The **Browser** is a real web browser (Chromium) on your phone. It needs the **MCEF** mod (on Modrinth and CurseForge) installed next to BlockPhone; without it the app says what to install. The first time the game starts with MCEF, it downloads Chromium (about 100 MB).
+
+Type in the bar at the top to search (Google by default; DuckDuckGo and Bing in the app's settings) or to go to an address. Click and type in pages as on a computer; scroll with the mouse wheel. The toolbar has back, forward, reload, bookmark and the start page, which shows shortcuts, bookmarks and recent pages. Sites get their phone versions and are zoomed to fit; that can be turned off in settings, where you can also clear history and sign out of all sites.
+
+With the phone in your hand, the Browser app shows the open page: Up and Down scroll, Left and Right go back and forward. The page stays open while the phone is away, and closes after three minutes out of sight to save memory (it comes back when you return). Bookmarks and history are saved on your computer in `blockphone/browser.json`.
 
 ## BlockWeb
 

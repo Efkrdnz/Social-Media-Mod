@@ -27,6 +27,9 @@
     "java": ">=21",
     "fabric-api": "*"
   },
+  "suggests": {
+    "mcef": "*"
+  },
   "mixins": [
     "blockphone.mixins.json"
   ]

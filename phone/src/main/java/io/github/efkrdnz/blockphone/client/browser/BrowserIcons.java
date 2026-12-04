@@ -1,0 +1,71 @@
+package io.github.efkrdnz.blockphone.client.browser;
+
+/** The Browser's toolbar icons, 7 by 7, 'o' being a lit pixel. */
+public final class BrowserIcons {
+    public static final String[] BACK = {
+            "...o...",
+            "..o....",
+            ".o.....",
+            "ooooooo",
+            ".o.....",
+            "..o....",
+            "...o...",
+    };
+    public static final String[] FORWARD = {
+            "...o...",
+            "....o..",
+            ".....o.",
+            "ooooooo",
+            ".....o.",
+            "....o..",
+            "...o...",
+    };
+    public static final String[] RELOAD = {
+            "..ooo.o",
+            ".o...oo",
+            "o...ooo",
+            "o......",
+            "o.....o",
+            ".o...o.",
+            "..ooo..",
+    };
+    public static final String[] STOP = {
+            "o.....o",
+            ".o...o.",
+            "..o.o..",
+            "...o...",
+            "..o.o..",
+            ".o...o.",
+            "o.....o",
+    };
+    public static final String[] STAR = {
+            "...o...",
+            "..o.o..",
+            "ooo.ooo",
+            "o.....o",
+            ".o...o.",
+            ".o.o.o.",
+            "oo...oo",
+    };
+    public static final String[] STAR_FULL = {
+            "...o...",
+            "..ooo..",
+            "ooooooo",
+            "ooooooo",
+            ".ooooo.",
+            ".ooooo.",
+            "oo...oo",
+    };
+    public static final String[] HOME = {
+            "...o...",
+            "..o.o..",
+            ".o...o.",
+            "o.....o",
+            ".o...o.",
+            ".o.o.o.",
+            ".ooooo.",
+    };
+
+    private BrowserIcons() {
+    }
+}

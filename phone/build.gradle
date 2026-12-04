@@ -5,3 +5,18 @@ loom {
         }
     }
 }
+
+repositories {
+    // MCEF (Chromium for Minecraft) powers the Browser app. It is optional: without it the app
+    // explains how to get it, so BlockPhone itself never needs it.
+    maven {
+        name = 'Modrinth'
+        url = 'https://api.modrinth.com/maven'
+        content { includeGroup 'maven.modrinth' }
+    }
+}
+
+dependencies {
+    modCompileOnly "maven.modrinth:mcef:${project.mcef_version}"
+    modLocalRuntime "maven.modrinth:mcef:${project.mcef_version}"
+}

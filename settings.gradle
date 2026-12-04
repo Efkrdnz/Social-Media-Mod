@@ -8,7 +8,7 @@ pluginManagement {
 
 rootProject.name = 'social-media-mod'
 
-// Base phone mod: camera, gallery, notes, maps, browser, app API.
+// Base phone mod: camera, gallery, notes, maps, browser (with the optional MCEF mod), app API.
 include 'phone'
 // Social add-on: Blockgram app (world feed now, global feed later). Requires :phone.
 include 'social'
