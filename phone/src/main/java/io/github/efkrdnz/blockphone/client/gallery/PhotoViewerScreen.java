@@ -3,7 +3,8 @@ package io.github.efkrdnz.blockphone.client.gallery;
 import com.google.gson.JsonObject;
 import io.github.efkrdnz.blockphone.BlockPhone;
 import io.github.efkrdnz.blockphone.client.photo.PhotoDrawing;
-import io.github.efkrdnz.blockphone.client.photo.PhotoFilter;
+import io.github.efkrdnz.blockphone.client.photo.PhotoDates;
+import io.github.efkrdnz.blockphone.client.photo.PhotoMetadata;
 import io.github.efkrdnz.blockphone.client.photo.PhotoStorage;
 import io.github.efkrdnz.blockphone.client.photo.PhotoTexture;
 import io.github.efkrdnz.blockphone.client.photo.PhotoTextures;
@@ -13,10 +14,7 @@ import io.github.efkrdnz.blockphone.client.screen.PixelButton;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.time.Instant;
-import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
-import java.time.ZoneId;
-import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -27,11 +25,10 @@ import org.jetbrains.annotations.Nullable;
 import org.lwjgl.glfw.GLFW;
 
 /**
- * One photo at a time, with previous/next, delete and full screen. Click the photo or
- * press F to see it full screen; arrow keys move between photos.
+ * One photo at a time, with previous/next, delete and details. Click the photo or
+ * press F to see it full screen, I for details; arrow keys move between photos.
  */
 public class PhotoViewerScreen extends PhoneScreen {
-    private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("d MMM yyyy, HH:mm");
     private static final int TOOLBAR = 16;
     private static final int INFO = 32;
     private static final long CONFIRM_MS = 3000L;
@@ -48,7 +45,7 @@ public class PhotoViewerScreen extends PhoneScreen {
 
     private PixelButton previous;
     private PixelButton delete;
-    private PixelButton full;
+    private PixelButton infoButton;
     private PixelButton next;
 
     public PhotoViewerScreen(GalleryScreen parent, List<Path> files, int index) {
@@ -67,7 +64,7 @@ public class PhotoViewerScreen extends PhoneScreen {
         int wide = (w - 2 * small - 3 * 2) / 2;
         previous = new PixelButton(left, top, small, TOOLBAR - 3);
         delete = new PixelButton(left + small + 2, top, wide, TOOLBAR - 3);
-        full = new PixelButton(left + small + 2 + wide + 2, top, wide, TOOLBAR - 3);
+        infoButton = new PixelButton(left + small + 2 + wide + 2, top, wide, TOOLBAR - 3);
         next = new PixelButton(left + w - small, top, small, TOOLBAR - 3);
         if (image == null) {
             show(index);
@@ -91,32 +88,22 @@ public class PhotoViewerScreen extends PhoneScreen {
         });
     }
 
-    /** Date, and for camera photos where it was taken and the filter used. */
+    /** Date, and for camera photos where it was taken and how. */
     private static List<Text> describe(Path path) {
-        List<Text> lines = new ArrayList<>();
         Optional<JsonObject> meta = PhotoStorage.readMetadata(path);
-        LocalDateTime taken = LocalDateTime.ofInstant(Instant.ofEpochMilli(PhotoStorage.lastModified(path)), ZoneId.systemDefault());
-        if (meta.isPresent() && meta.get().has("taken")) {
-            try {
-                taken = OffsetDateTime.parse(meta.get().get("taken").getAsString())
-                        .atZoneSameInstant(ZoneId.systemDefault()).toLocalDateTime();
-            } catch (Exception ignored) {
-                // Keep the file date.
+        if (meta.isEmpty()) {
+            return List.of(Text.literal(PhotoDates.format(
+                    Instant.ofEpochMilli(PhotoStorage.lastModified(path)).atOffset(OffsetDateTime.now().getOffset()))));
+        }
+        List<Text> lines = new ArrayList<>();
+        for (PhotoMetadata.Entry entry : PhotoMetadata.describe(meta.get())) {
+            switch (entry.field()) {
+                case TAKEN, CAMERA -> lines.add(entry.value());
+                case BIOME -> lines.add(entry.value());
+                default -> {
+                }
             }
         }
-        lines.add(Text.literal(DATE.format(taken)));
-        meta.ifPresent(json -> {
-            if (json.has("x") && json.has("y") && json.has("z")) {
-                lines.add(Text.translatable("gallery.blockphone.taken_at",
-                        json.get("x").getAsInt(), json.get("y").getAsInt(), json.get("z").getAsInt()));
-            }
-            Text filter = json.has("filter") ? PhotoFilter.byKey(json.get("filter").getAsString()).displayName() : null;
-            boolean selfie = json.has("selfie") && json.get("selfie").getAsBoolean();
-            if (selfie || (filter != null && !json.get("filter").getAsString().equals(PhotoFilter.NONE.key()))) {
-                Text kind = Text.translatable(selfie ? "gallery.blockphone.kind.selfie" : "gallery.blockphone.kind.photo");
-                lines.add(filter == null ? kind : Text.empty().append(kind).append(" · ").append(filter));
-            }
-        });
         return lines;
     }
 
@@ -179,7 +166,7 @@ public class PhotoViewerScreen extends PhoneScreen {
         previous.draw(ctx, textRenderer, Text.literal("<"), 0xFF3A3A48, mouseX, mouseY);
         delete.draw(ctx, textRenderer, Text.translatable(armed ? "gallery.blockphone.delete_confirm" : "gallery.blockphone.delete"),
                 armed ? 0xFFC03030 : 0xFF3A3A48, mouseX, mouseY);
-        full.draw(ctx, textRenderer, Text.translatable("gallery.blockphone.fullscreen"), 0xFF3A3A48, mouseX, mouseY);
+        infoButton.draw(ctx, textRenderer, Text.translatable("gallery.blockphone.info"), 0xFF3A3A48, mouseX, mouseY);
         next.draw(ctx, textRenderer, Text.literal(">"), 0xFF3A3A48, mouseX, mouseY);
     }
 
@@ -202,9 +189,9 @@ public class PhotoViewerScreen extends PhoneScreen {
             step(1);
             return true;
         }
-        if (full.contains(mouseX, mouseY)) {
+        if (infoButton.contains(mouseX, mouseY)) {
             PhoneSounds.click();
-            fullScreen = true;
+            openDetails();
             return true;
         }
         if (delete.contains(mouseX, mouseY)) {
@@ -217,6 +204,12 @@ public class PhotoViewerScreen extends PhoneScreen {
             return true;
         }
         return super.mouseClicked(mouseX, mouseY, button);
+    }
+
+    private void openDetails() {
+        if (client != null) {
+            client.setScreen(new PhotoDetailsScreen(this, files.get(index)));
+        }
     }
 
     private void step(int direction) {
@@ -264,6 +257,10 @@ public class PhotoViewerScreen extends PhoneScreen {
             }
             case GLFW.GLFW_KEY_F -> {
                 fullScreen = true;
+                return true;
+            }
+            case GLFW.GLFW_KEY_I -> {
+                openDetails();
                 return true;
             }
             default -> {

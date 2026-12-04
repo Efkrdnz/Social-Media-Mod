@@ -4,6 +4,8 @@ import io.github.efkrdnz.blockphone.BlockPhone;
 import io.github.efkrdnz.blockphone.client.api.PhoneApps;
 import io.github.efkrdnz.blockphone.client.camera.CameraMode;
 import io.github.efkrdnz.blockphone.client.gallery.GalleryScreen;
+import io.github.efkrdnz.blockphone.client.handheld.GalleryHandheldView;
+import io.github.efkrdnz.blockphone.client.handheld.MinimapView;
 import io.github.efkrdnz.blockphone.client.screen.PlaceholderAppScreen;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
@@ -19,9 +21,12 @@ public final class BuiltinApps {
             return null; // Close the phone: the camera takes over the whole view.
         });
         PhoneApps.register(BlockPhone.id("gallery"), Text.translatable("app.blockphone.gallery"), icon("gallery"),
-                GalleryScreen::new);
+                GalleryScreen::new, GalleryHandheldView::new);
         placeholder("notes", 0xFFD9A62E);
-        placeholder("maps", 0xFF3F8F4F);
+        Text maps = Text.translatable("app.blockphone.maps");
+        Text mapsDescription = Text.translatable("app.blockphone.maps.description");
+        PhoneApps.register(BlockPhone.id("maps"), maps, icon("maps"),
+                home -> new PlaceholderAppScreen(maps, icon("maps"), mapsDescription, home, 0xFF3F8F4F), MinimapView::new);
         placeholder("browser", 0xFF3A6FC4);
         placeholder("blockweb", 0xFF8A5A2B);
         placeholder("settings", 0xFF5A5A66);

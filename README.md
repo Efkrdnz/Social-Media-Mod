@@ -5,7 +5,21 @@ A pixel-art phone for Minecraft (Fabric 1.21.1), and a social media add-on for i
 - **BlockPhone** (`phone/`): camera, gallery, notes, maps with a coordinate saver, a real browser and an in-game web. Other mods can add apps.
 - **BlockSocial** (`social/`): Blockgram, to share photos with players on your world, and later with everyone.
 
-Status: early development. Working: the phone item, home screen, app API, **Camera** (zoom, filters, selfie) and **Gallery** (photos and screenshots, viewer). The other apps are placeholders. See [docs/DESIGN.md](docs/DESIGN.md) for the plan.
+Status: early development. Working: the phone item, home screen, app API, **Camera** (zoom, filters, selfie), **Gallery** (photos and screenshots, viewer, photo details), and the **phone in hand** with a live screen and a minimap. The other apps are placeholders. See [docs/DESIGN.md](docs/DESIGN.md) for the plan.
+
+## Phone in hand
+
+Hold the phone and its screen is live in your hand.
+
+| Key | Action |
+|---|---|
+| Right-click or ↑ | Raise / lower the phone |
+| Arrow keys | Move around |
+| Enter | Open the selected app |
+| Backspace | Back (lowers the phone from the home screen) |
+| P | Open the big phone (mouse controls) |
+
+Open **Maps** in hand for a live minimap (↑/↓ to zoom), then lower the phone to keep it on screen while you walk.
 
 ## Camera controls
 
@@ -18,7 +32,7 @@ Status: early development. Working: the phone item, home screen, app API, **Came
 | G | Open the Gallery |
 | Esc | Back to the phone |
 
-R, V and G can be changed under *Options → Controls → Key Binds → BlockPhone*. Photos are saved in `.minecraft/blockphone/photos/`.
+All keys can be changed under *Options → Controls → Key Binds → BlockPhone*. Photos are saved in `.minecraft/blockphone/photos/`, with their details (time, place, biome, seed, ...) in a JSON file next to each. Coordinates and seed are private by default when posting.
 
 ## Build
 
@@ -36,4 +50,4 @@ Jars end up in `phone/build/libs/` and `social/build/libs/`.
 ./gradlew :social:runClient
 ```
 
-This starts Minecraft with both mods. Craft a phone (iron ingots around a glass pane, redstone and a copper ingot), or find it in the Tools tab, then right-click it or press **P**.
+This starts Minecraft with both mods. Craft a phone (iron ingots around a glass pane, redstone and a copper ingot), or find it in the Tools tab, then hold it and right-click, or press **P** for the big phone.

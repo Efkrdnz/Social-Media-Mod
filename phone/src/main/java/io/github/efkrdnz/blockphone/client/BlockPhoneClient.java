@@ -2,6 +2,7 @@ package io.github.efkrdnz.blockphone.client;
 
 import io.github.efkrdnz.blockphone.client.app.BuiltinApps;
 import io.github.efkrdnz.blockphone.client.camera.CameraMode;
+import io.github.efkrdnz.blockphone.client.handheld.HandheldPhone;
 import io.github.efkrdnz.blockphone.client.photo.PhotoTextures;
 import io.github.efkrdnz.blockphone.client.screen.PhoneHomeScreen;
 import io.github.efkrdnz.blockphone.item.PhoneItem;
@@ -23,8 +24,9 @@ public class BlockPhoneClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         BuiltinApps.register();
-        PhoneItem.clientOpener = BlockPhoneClient::openPhone;
+        PhoneItem.clientOpener = HandheldPhone::toggleRaised;
         CameraMode.init();
+        HandheldPhone.init();
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> client.execute(PhotoTextures::clear));
 
         openPhoneKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(

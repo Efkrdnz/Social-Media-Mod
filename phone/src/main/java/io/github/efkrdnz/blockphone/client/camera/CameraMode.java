@@ -1,20 +1,18 @@
 package io.github.efkrdnz.blockphone.client.camera;
 
-import com.google.gson.JsonObject;
 import io.github.efkrdnz.blockphone.BlockPhone;
 import io.github.efkrdnz.blockphone.client.gallery.GalleryScreen;
 import io.github.efkrdnz.blockphone.client.photo.PhotoFilter;
+import io.github.efkrdnz.blockphone.client.photo.PhotoMetadata;
 import io.github.efkrdnz.blockphone.client.photo.PhotoStorage;
 import io.github.efkrdnz.blockphone.client.screen.PhoneHomeScreen;
 import java.nio.file.Path;
-import java.time.OffsetDateTime;
 import java.util.List;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.network.ServerInfo;
 import net.minecraft.client.option.GameOptions;
 import net.minecraft.client.option.KeyBinding;
 import net.minecraft.client.option.Perspective;
@@ -205,7 +203,7 @@ public final class CameraMode {
     private static void capture(MinecraftClient client) {
         NativeImage frame = ScreenshotRecorder.takeScreenshot(client.getFramebuffer());
         flashStartedAt = Util.getMeasuringTimeMs();
-        PhotoStorage.save(frame, filter, metadata(client)).whenCompleteAsync((path, error) -> {
+        PhotoStorage.save(frame, filter, PhotoMetadata.capture(client, filter, selfie, zoom)).whenCompleteAsync((path, error) -> {
             if (error != null) {
                 BlockPhone.LOGGER.error("Could not save photo", error);
                 if (client.player != null) {
@@ -216,31 +214,6 @@ public final class CameraMode {
             lastPhoto = path;
             savedMessageUntil = Util.getMeasuringTimeMs() + 2000L;
         }, client);
-    }
-
-    private static JsonObject metadata(MinecraftClient client) {
-        JsonObject json = new JsonObject();
-        json.addProperty("taken", OffsetDateTime.now().toString());
-        if (client.player != null && client.world != null) {
-            json.addProperty("world", worldName(client));
-            json.addProperty("dimension", client.world.getRegistryKey().getValue().toString());
-            json.addProperty("x", client.player.getBlockX());
-            json.addProperty("y", client.player.getBlockY());
-            json.addProperty("z", client.player.getBlockZ());
-            json.addProperty("photographer", client.player.getGameProfile().getName());
-        }
-        json.addProperty("filter", filter.key());
-        json.addProperty("selfie", selfie);
-        json.addProperty("zoom", Math.round(zoom * 10) / 10.0);
-        return json;
-    }
-
-    private static String worldName(MinecraftClient client) {
-        if (client.getServer() != null) {
-            return client.getServer().getSaveProperties().getLevelName();
-        }
-        ServerInfo server = client.getCurrentServerEntry();
-        return server != null ? server.name : "";
     }
 
     private static void setPerspective(MinecraftClient client, Perspective perspective) {

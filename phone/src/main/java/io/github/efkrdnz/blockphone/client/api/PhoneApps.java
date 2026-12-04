@@ -6,9 +6,11 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
+import java.util.function.Supplier;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
+import org.jetbrains.annotations.Nullable;
 
 /** Registry of home screen apps, kept in registration order. */
 public final class PhoneApps {
@@ -26,6 +28,12 @@ public final class PhoneApps {
 
     /** Shortcut for apps that are just a screen. */
     public static PhoneApp register(Identifier id, Text name, Identifier icon, Function<Screen, Screen> factory) {
+        return register(id, name, icon, factory, null);
+    }
+
+    /** Shortcut for apps with a screen and a view for the phone in hand. */
+    public static PhoneApp register(Identifier id, Text name, Identifier icon, Function<Screen, Screen> factory,
+                                    @Nullable Supplier<HandheldView> handheld) {
         return register(new PhoneApp() {
             @Override
             public Identifier id() {
@@ -45,6 +53,11 @@ public final class PhoneApps {
             @Override
             public Screen open(Screen home) {
                 return factory.apply(home);
+            }
+
+            @Override
+            public HandheldView createHandheldView() {
+                return handheld == null ? null : handheld.get();
             }
         });
     }

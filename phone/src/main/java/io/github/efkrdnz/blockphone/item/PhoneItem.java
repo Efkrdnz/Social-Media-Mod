@@ -9,7 +9,7 @@ import net.minecraft.world.World;
 
 public class PhoneItem extends Item {
     /**
-     * Opens the phone UI. Set by the client entrypoint, so this common class never
+     * Raises or lowers the phone in hand. Set by the client entrypoint, so this common class never
      * touches client-only code; on a dedicated server it stays a no-op.
      */
     public static Runnable clientOpener = () -> {

@@ -23,7 +23,7 @@ Players who want only the phone, or servers that want no online features, instal
 | **Camera** | *Built.* Takes over the view while you keep moving and looking around. Click to take a photo; scroll to zoom (1×–8×); selfie mode (front view of your player); filters (Vivid, Mono, Sepia, Warm, Cool). Saves to the Gallery with where and when it was taken. |
 | **Gallery** | *Built.* Photos and F2 screenshots in two tabs, thumbnail grid, photo viewer with previous/next, full screen and delete. Later: albums, favourites, print a photo as an item or show it in an item frame. |
 | **Notes** | Text notes stored per player. Export a note to a written book. |
-| **Maps** | Minimap and full map of explored terrain. **Coordinate saver**: name, dimension, icon, colour. Distance and direction to a saved spot, optional in-world waypoint beam, send coordinates to a friend. |
+| **Maps** | *Minimap built* (phone in hand, see below). Later: full map of explored terrain. **Coordinate saver**: name, dimension, icon, colour. Distance and direction to a saved spot, optional in-world waypoint beam, send coordinates to a friend. |
 | **Browser** | The real web through **MCEF** (Chromium for Minecraft). Optional dependency: the app says what to install if MCEF is missing. Server owners can disable it. |
 | **BlockWeb** | An in-game web. Players build simple sites (pages of text, images from their gallery, links) and host them on the server. No real internet needed. |
 | **Settings** | Wallpaper, sounds, key hints, phone options. |
@@ -47,12 +47,53 @@ or implement `PhoneApp` directly. App screens extend `AppScreen` (phone body, st
 - **Selfie** switches to the front third-person view, the same view as F5 pressed twice.
 - **Capture**: the frame is read just before the HUD would be drawn, so the photo shows only the world (no viewfinder, HUD or hand). It is scaled to at most 1920 px, the filter is applied exactly, and it is written off the render thread.
 - **Viewfinder filter preview** is a colour tint that approximates the filter; the saved photo has the exact filter.
-- **Files**: `.minecraft/blockphone/photos/<date>.png`, with a `<date>.json` next to it holding time, world, dimension, coordinates, photographer, filter, selfie and zoom. The JSON is what Blockgram posts will use for captions and locations.
+- **Files**: `.minecraft/blockphone/photos/<date>.png`, with a `<date>.json` next to it (see *Photo metadata*).
 - **Mixins** (client only): input (`MinecraftClient.handleInputEvents`), Escape (`Keyboard.onKey`), scroll (`Mouse.onMouseScroll`), zoom (`GameRenderer.getFov`), HUD replacement and capture (`InGameHud.render`).
+
+### Photo metadata
+
+Saved next to every photo, and shown in the Gallery under **Info**:
+
+| Field | Notes | Shared when posting |
+|---|---|---|
+| Taken | real date and time | yes |
+| Photographer | player name | yes |
+| World | world name (single player) or server name | yes |
+| Dimension, biome | | yes |
+| Coordinates | block position | **private by default** |
+| Facing | compass direction and yaw | yes |
+| In-game time | day number and clock | yes |
+| Weather | clear, rain, thunderstorm | yes |
+| Players nearby | other players within 48 blocks the photographer can see (all nearby players for a selfie) | yes |
+| Game mode | | yes |
+| Seed | single player only: servers do not send the seed to clients | **private by default** |
+| Game and phone version | | yes |
+| Camera | photo or selfie, filter, zoom | yes |
+
+Private-by-default fields (marked with a lock) can lead other players to a base. When posting to Blockgram, the poster gets a checklist of these fields; private ones start unticked. Nothing leaves the computer unless the player posts.
+
+## Phone in hand (GTA style)
+
+Holding the phone shows its screen live on the 3D phone in first person. It is drawn into a small 90×150 pixel texture 20 times a second, so it keeps the pixel-art look.
+
+| Key (rebindable) | Action |
+|---|---|
+| Right-click or ↑ | Raise the phone in front of you (right-click again lowers it, keeping the app open) |
+| Arrow keys | Move around the home screen or inside an app |
+| Enter | Open the selected app |
+| Backspace | Back; on the home screen, lowers the phone |
+| P | Open the big phone (mouse controls) |
+
+- You keep walking and looking around while using it.
+- **Maps** in hand is a live minimap: north up, vanilla map colours with height shading, an arrow for you, dots for other players, coordinates at the bottom; ↑/↓ zoom. Lower the phone and it stays on screen while you walk.
+- **Gallery** in hand flicks through photos with the arrows; Enter opens one full screen.
+- Apps without a hand view (Camera, Notes, ...) open full screen when selected.
+- Mods add a hand view with `PhoneApp.createHandheldView()` (or the `PhoneApps.register` overload taking a `Supplier<HandheldView>`).
+- Third person and the inventory still show the flat item.
 
 ## BlockSocial: Blockgram
 
-- **Post** a photo from the Gallery with a caption.
+- **Post** a photo from the Gallery with a caption, choosing which photo details to include (see *Photo metadata*).
 - **Feed**, **likes**, **comments**, **profiles**, **follows**. Later: **DMs**, **stories**, notifications.
 - Two feeds in the app, as tabs:
 
@@ -88,7 +129,7 @@ The World feed and the Global feed share one data model (post, author, image, ca
 
 ## Roadmap
 
-1. **Phone 0.1**: phone item, home screen, app API, Camera, Gallery, Notes, Maps with the coordinate saver. *(Done: item, home screen, app API, Camera with selfie, zoom and filters, Gallery with viewer.)*
+1. **Phone 0.1**: phone item, home screen, app API, Camera, Gallery, Notes, Maps with the coordinate saver. *(Done: item, home screen, app API, Camera with selfie, zoom and filters, Gallery with viewer and photo details, phone in hand with minimap.)*
 2. **Phone 0.2**: BlockWeb, Browser (MCEF), Settings.
 3. **Social 0.1**: World feed with posts, likes, comments and profiles.
 4. **Social 0.2**: DMs, stories, notifications.

@@ -28,4 +28,13 @@ public interface PhoneApp {
      */
     @Nullable
     Screen open(Screen home);
+
+    /**
+     * The app as shown on the phone in hand, or null to open {@link #open} full screen
+     * when it is selected there.
+     */
+    @Nullable
+    default HandheldView createHandheldView() {
+        return null;
+    }
 }
