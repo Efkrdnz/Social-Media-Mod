@@ -9,10 +9,12 @@ import io.github.efkrdnz.blockphone.client.screen.PhoneSounds;
 import io.github.efkrdnz.blockphone.client.screen.PhoneText;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.function.Consumer;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.text.OrderedText;
 import net.minecraft.text.Text;
+import org.jetbrains.annotations.Nullable;
 
 /** Grid of photo thumbnails, with tabs for camera photos and F2 screenshots. */
 public class GalleryScreen extends AppScreen {
@@ -26,6 +28,9 @@ public class GalleryScreen extends AppScreen {
     private static Tab lastTab = Tab.PHOTOS;
 
     private Tab tab;
+    /** Set in picker mode: called with the chosen picture instead of opening the viewer. */
+    @Nullable
+    private final Consumer<Path> onPick;
     private List<Path> files = List.of();
     private double scroll;
 
@@ -45,8 +50,21 @@ public class GalleryScreen extends AppScreen {
     }
 
     public GalleryScreen(Screen parent) {
-        super(Text.translatable("app.blockphone.gallery"), parent, ACCENT);
-        this.tab = lastTab;
+        this(parent, Text.translatable("app.blockphone.gallery"), null);
+    }
+
+    private GalleryScreen(Screen parent, Text title, @Nullable Consumer<Path> onPick) {
+        super(title, parent, ACCENT);
+        this.tab = onPick != null ? Tab.PHOTOS : lastTab;
+        this.onPick = onPick;
+    }
+
+    /**
+     * The gallery as a picture picker, for other apps (such as posting a photo). Tapping
+     * a picture calls {@code onPick}; the caller decides which screen comes next.
+     */
+    public static GalleryScreen picker(Screen parent, Text title, Consumer<Path> onPick) {
+        return new GalleryScreen(parent, title, onPick);
     }
 
     @Override
@@ -184,7 +202,9 @@ public class GalleryScreen extends AppScreen {
                 if (clicked != tab) {
                     PhoneSounds.click();
                     tab = clicked;
-                    lastTab = clicked;
+                    if (onPick == null) {
+                        lastTab = clicked;
+                    }
                     scroll = 0;
                     reload();
                 }
@@ -193,7 +213,11 @@ public class GalleryScreen extends AppScreen {
             int index = fileAt(mouseX, mouseY);
             if (index >= 0 && client != null) {
                 PhoneSounds.click();
-                client.setScreen(new PhotoViewerScreen(this, files, index));
+                if (onPick != null) {
+                    onPick.accept(files.get(index));
+                } else {
+                    client.setScreen(new PhotoViewerScreen(this, files, index));
+                }
                 return true;
             }
         }

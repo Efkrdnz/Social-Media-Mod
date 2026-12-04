@@ -108,6 +108,13 @@ public final class PhotoTextures {
         }, client);
     }
 
+    /** Uploads an already decoded image (takes ownership of it). Render thread only. */
+    public static PhotoTexture upload(NativeImage image) {
+        NativeImageBackedTexture texture = new NativeImageBackedTexture(image);
+        var id = MinecraftClient.getInstance().getTextureManager().registerDynamicTexture("blockphone_photo", texture);
+        return new PhotoTexture(id, image.getWidth(), image.getHeight());
+    }
+
     public static void release(@Nullable PhotoTexture texture) {
         if (texture != null) {
             MinecraftClient.getInstance().getTextureManager().destroyTexture(texture.id());

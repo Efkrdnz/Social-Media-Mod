@@ -6,6 +6,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
+import java.util.function.IntSupplier;
 import java.util.function.Supplier;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.text.Text;
@@ -34,6 +35,12 @@ public final class PhoneApps {
     /** Shortcut for apps with a screen and a view for the phone in hand. */
     public static PhoneApp register(Identifier id, Text name, Identifier icon, Function<Screen, Screen> factory,
                                     @Nullable Supplier<HandheldView> handheld) {
+        return register(id, name, icon, factory, handheld, () -> 0);
+    }
+
+    /** Shortcut for apps with a screen, an optional hand view and a badge count. */
+    public static PhoneApp register(Identifier id, Text name, Identifier icon, Function<Screen, Screen> factory,
+                                    @Nullable Supplier<HandheldView> handheld, IntSupplier badge) {
         return register(new PhoneApp() {
             @Override
             public Identifier id() {
@@ -58,6 +65,11 @@ public final class PhoneApps {
             @Override
             public HandheldView createHandheldView() {
                 return handheld == null ? null : handheld.get();
+            }
+
+            @Override
+            public int badge() {
+                return badge.getAsInt();
             }
         });
     }

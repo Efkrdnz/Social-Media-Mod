@@ -37,4 +37,9 @@ public interface PhoneApp {
     default HandheldView createHandheldView() {
         return null;
     }
+
+    /** Number shown in a red badge on the app icon (unread messages, say); 0 for none. */
+    default int badge() {
+        return 0;
+    }
 }

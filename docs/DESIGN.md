@@ -5,9 +5,9 @@ Two Fabric mods for Minecraft 1.21.1, built from this one repository.
 | Mod | Folder | Mod id | What it is |
 |---|---|---|---|
 | **BlockPhone** | `phone/` | `blockphone` | The phone: camera, gallery, notes, maps, browsers, settings. Works on its own, offline, single-player or multiplayer. |
-| **BlockSocial** | `social/` | `blocksocial` | Add-on that requires BlockPhone. Adds **Blockgram**, a photo-sharing app with a World feed and a Global feed. |
+| **BlockSocial** | `social/` | `blocksocial` | Add-on that requires BlockPhone. Adds **Blockgram** (photo feed) and **Messages** (direct messages) for the players of a world. Everything is stored in the world save. |
 
-Players who want only the phone, or servers that want no online features, install BlockPhone alone.
+Players who want only the phone, or servers that want no social features, install BlockPhone alone. BlockSocial must be on the Minecraft server (in single player, the integrated server has it already); on a server without it, the apps say so.
 
 ## Look and feel
 
@@ -91,49 +91,43 @@ Holding the phone shows its screen live on the 3D phone in first person. It is d
 - Mods add a hand view with `PhoneApp.createHandheldView()` (or the `PhoneApps.register` overload taking a `Supplier<HandheldView>`).
 - Third person and the inventory still show the flat item.
 
-## BlockSocial: Blockgram
+## BlockSocial
 
-- **Post** a photo from the Gallery with a caption, choosing which photo details to include (see *Photo metadata*).
-- **Feed**, **likes**, **comments**, **profiles**, **follows**. Later: **DMs**, **stories**, notifications.
-- Two feeds in the app, as tabs:
+Everything stays in the world: the Minecraft server (or the integrated server in single player and LAN) stores the posts, comments, likes and messages in the world save. There is no outside service, no account, and nothing to host. Identity is the Minecraft player.
 
-### World feed (first)
+### Blockgram
 
-- Posts belong to the world or server they were made on.
-- Stored by the Minecraft server in the world save (`<world>/blocksocial/`), as SQLite or JSON plus image files.
-- Images travel client → Minecraft server → other clients over Fabric networking, compressed and capped in size (for example 512×512), sent in chunks and cached on the client.
-- Identity is the Minecraft player; there are no extra accounts.
-- Works in single-player and LAN too.
+- **Feed** of the world's posts, newest first, 10 at a time with *Load more*. A bar appears when someone else posts while the feed is open.
+- **Post** with **+**: pick a photo from the Gallery (picker mode), write a caption (200 characters), and tick which photo details to share. Coordinates and seed start unticked (see *Photo metadata*). Screenshots have no details.
+- **Like** with the heart (or tap the photo), **comment** with the bubble, **i** shows the shared details, the bin deletes. Authors can delete their own posts; operators (permission level 2) can delete any.
+- **Notifications** (toasts) when someone likes or comments on your post, or posts something new.
 
-### Global feed (later)
+### Messages
 
-Posts visible to every player of the mod, on any server, like a social network in the game.
+- **Conversations** list: newest first, online dot, last message, unread count. **+** lists everyone who has joined the world (online first) to start a conversation.
+- **Chat**: bubbles, live updates, time stamps after a pause. Messages reach players who are offline; they see them, and an unread badge on the app icon, when they next join.
+- A toast and a chime when a message arrives, except for the conversation that is open.
 
-```
-Minecraft client  ⇄  BlockSocial API (HTTPS + WebSocket)  ⇄  Database + image storage
-```
+### How it works
 
-- **Accounts with no passwords**: the mod proves the player owns their Minecraft account through Mojang's session server, the same check Minecraft servers do. The account is tied to the player's UUID.
-- **Backend**: a small API server, Postgres, and object storage for images (such as Cloudflare R2 or S3).
-- **Uploads only from the in-game camera**: the client sends images it captured itself rather than files from disk. That does not stop a modified client, so server-side checks are still needed.
-- **Server owners** can turn the Global feed off in the config.
+- **Storage**: `<world>/data/blocksocial.dat` (vanilla saved-data NBT: posts, comments, likes, messages, read markers, player names) and `<world>/blocksocial/images/<id>.png`. The last 500 messages of each conversation are kept.
+- **Network**: Fabric custom payloads. JSON requests and responses (`request`/`response`), server events (`event`: message, like, comment, post), and photos in binary chunks: uploads in 30 KB chunks (the client packet limit is 32 KB), downloads in 250 KB chunks.
+- **Photos** are sent as PNG, scaled to at most 640 px (400 px if still over 1.4 MB). The server checks the PNG signature, decodes it, and refuses anything over 1.5 MB or 1024 px. Clients cache the last 24 downloaded photos as textures.
+- **Checks on the server**: texts are trimmed to length with formatting codes and control characters removed; shared details are limited to short, flat values; image ids must be 16 hex digits (no paths); messages only to players who have joined, not to yourself; rate limits per player (one post per 15 s, one comment per 2 s, and so on).
+- **Apps from another mod**: both apps are added through BlockPhone's `PhoneApps` API, including the unread badge (`PhoneApp.badge()`) and the Gallery picker (`GalleryScreen.picker`).
 
-**Before launching the Global feed**, these must be in place:
-- Report, block and mute; admin tools to remove posts and ban accounts.
-- Automated image screening.
-- Terms of service and a privacy policy. Many players are children, so child-privacy laws (such as COPPA and GDPR) apply.
-- A check against Mojang's usage guidelines for services built around Minecraft.
-- Someone to run and pay for the service for as long as the mod is used.
+### Later
 
-The World feed and the Global feed share one data model (post, author, image, caption, likes, comments), so the Global feed is a new storage backend rather than a rewrite.
+- Profiles, follows, stories; report, block and mute; deleting comments.
+- **Between worlds** (a global feed, messages with friends on other servers) needs an outside service, with accounts verified through Mojang's session server, moderation, terms and a privacy policy, and someone to run it. Set aside for now; the data model (post, author, image, caption, likes, comments, messages) would carry over.
 
 ## Roadmap
 
 1. **Phone 0.1**: phone item, home screen, app API, Camera, Gallery, Notes, Maps with the coordinate saver. *(Done: item, home screen, app API, Camera with selfie, zoom and filters, Gallery with viewer and photo details, phone in hand with minimap.)*
 2. **Phone 0.2**: BlockWeb, Browser (MCEF), Settings.
-3. **Social 0.1**: World feed with posts, likes, comments and profiles.
-4. **Social 0.2**: DMs, stories, notifications.
-5. **Social 1.0**: Global feed, backend, Mojang login, moderation tools.
+3. **Social 0.1**: Blockgram (posts, likes, comments, shared details) and Messages, stored in the world. *(Done.)*
+4. **Social 0.2**: profiles, follows, stories, report and block.
+5. **Later, maybe**: sharing between worlds through an outside service.
 
 ## Build setup
 

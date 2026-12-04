@@ -6,6 +6,7 @@ import com.google.gson.JsonObject;
 import io.github.efkrdnz.blockphone.BlockPhone;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
@@ -35,28 +36,35 @@ import net.minecraft.world.GameMode;
 public final class PhotoMetadata {
     /** Fields shown in the photo's details, in display order. */
     public enum Field {
-        TAKEN("taken", false),
-        PHOTOGRAPHER("photographer", false),
-        WORLD("world", false),
-        DIMENSION("dimension", false),
-        BIOME("biome", false),
-        COORDINATES("coordinates", true),
-        FACING("facing", false),
-        TIME("time", false),
-        WEATHER("weather", false),
-        PLAYERS("players", false),
-        GAME_MODE("game_mode", false),
-        SEED("seed", true),
-        GAME_VERSION("game_version", false),
-        MOD_VERSION("mod_version", false),
-        CAMERA("camera", false);
+        TAKEN("taken", false, "taken"),
+        PHOTOGRAPHER("photographer", false, "photographer"),
+        WORLD("world", false, "world", "singleplayer"),
+        DIMENSION("dimension", false, "dimension"),
+        BIOME("biome", false, "biome"),
+        COORDINATES("coordinates", true, "x", "y", "z"),
+        FACING("facing", false, "yaw", "pitch"),
+        TIME("time", false, "day", "timeOfDay"),
+        WEATHER("weather", false, "weather"),
+        PLAYERS("players", false, "players"),
+        GAME_MODE("game_mode", false, "gameMode"),
+        SEED("seed", true, "seed"),
+        GAME_VERSION("game_version", false, "gameVersion"),
+        MOD_VERSION("mod_version", false, "modVersion"),
+        CAMERA("camera", false, "filter", "selfie", "zoom");
 
         private final String key;
         private final boolean privateByDefault;
+        private final List<String> jsonKeys;
 
-        Field(String key, boolean privateByDefault) {
+        Field(String key, boolean privateByDefault, String... jsonKeys) {
             this.key = key;
             this.privateByDefault = privateByDefault;
+            this.jsonKeys = List.of(jsonKeys);
+        }
+
+        /** The JSON properties that hold this field. */
+        public List<String> jsonKeys() {
+            return jsonKeys;
         }
 
         public String key() {
@@ -138,6 +146,19 @@ public final class PhotoMetadata {
                 .forEach(profile -> players.add(profile.getName()));
         json.add("players", players);
         return json;
+    }
+
+    /** A copy of {@code json} with only the chosen fields, e.g. the ones a poster shares. */
+    public static JsonObject select(JsonObject json, Collection<Field> fields) {
+        JsonObject out = new JsonObject();
+        for (Field field : fields) {
+            for (String key : field.jsonKeys()) {
+                if (json.has(key)) {
+                    out.add(key, json.get(key).deepCopy());
+                }
+            }
+        }
+        return out;
     }
 
     /** The fields of a photo's metadata that are present, formatted for display. */

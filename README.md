@@ -3,9 +3,9 @@
 A pixel-art phone for Minecraft (Fabric 1.21.1), and a social media add-on for it.
 
 - **BlockPhone** (`phone/`): camera, gallery, notes, maps with a coordinate saver, a real browser and an in-game web. Other mods can add apps.
-- **BlockSocial** (`social/`): Blockgram, to share photos with players on your world, and later with everyone.
+- **BlockSocial** (`social/`): Blockgram (share photos, like, comment) and Messages (chat with players of your world). Everything is saved in the world, no outside service.
 
-Status: early development. Working: the phone item, home screen, app API, **Camera** (zoom, filters, selfie), **Gallery** (photos and screenshots, viewer, photo details), and the **phone in hand** with a live screen and a minimap. The other apps are placeholders. See [docs/DESIGN.md](docs/DESIGN.md) for the plan.
+Status: early development. Working: the phone item, home screen, app API, **Camera** (zoom, filters, selfie), **Gallery** (photos and screenshots, viewer, photo details), the **phone in hand** with a live screen and a minimap, **Blockgram** and **Messages**. The other apps are placeholders. See [docs/DESIGN.md](docs/DESIGN.md) for the plan.
 
 ## Phone in hand
 
@@ -33,6 +33,14 @@ Open **Maps** in hand for a live minimap (↑/↓ to zoom), then lower the phone
 | Esc | Back to the phone |
 
 All keys can be changed under *Options → Controls → Key Binds → BlockPhone*. Photos are saved in `.minecraft/blockphone/photos/`, with their details (time, place, biome, seed, ...) in a JSON file next to each. Coordinates and seed are private by default when posting.
+
+## Blockgram and Messages
+
+Open **Blockgram** on the phone and tap **+** to post a photo from your Gallery. Write a caption and tick the photo details to share; coordinates and seed start unticked. Tap the heart to like, the bubble to comment, **i** to see shared details.
+
+Open **Messages** and tap **+** to write to anyone who has joined the world, online or not. New messages pop up as a notification and show as a badge on the app icon.
+
+Posts and messages are stored in the world (`<world>/data/blocksocial.dat` and `<world>/blocksocial/images/`), so the server needs BlockSocial too. Works in single player, LAN and on servers.
 
 ## Build
 

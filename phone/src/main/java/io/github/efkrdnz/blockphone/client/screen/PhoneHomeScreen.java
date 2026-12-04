@@ -81,6 +81,7 @@ public class PhoneHomeScreen extends PhoneScreen {
                 ctx.fill(iconX - 2, iconY - 2, iconX + ICON + 2, iconY + ICON + 2, 0x55FFFFFF);
             }
             drawIcon(ctx, app.icon(), iconX, iconY, ICON);
+            PhoneBadge.draw(ctx, textRenderer, app.badge(), iconX + ICON + 3, iconY - 3);
 
             PhoneText.drawCenteredFitted(ctx, textRenderer, app.name(), cellX(slot) + cellWidth() / 2,
                     iconY + ICON + 3, cellWidth() - 2, 0xFFFFFFFF, true);

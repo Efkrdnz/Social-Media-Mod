@@ -3,6 +3,7 @@ package io.github.efkrdnz.blockphone.client.handheld;
 import com.mojang.blaze3d.systems.RenderSystem;
 import io.github.efkrdnz.blockphone.client.api.PhoneApp;
 import io.github.efkrdnz.blockphone.client.api.PhoneNav;
+import io.github.efkrdnz.blockphone.client.screen.PhoneBadge;
 import io.github.efkrdnz.blockphone.client.screen.PhoneText;
 import java.util.List;
 import net.minecraft.client.MinecraftClient;
@@ -79,6 +80,11 @@ final class HandheldHome {
             ctx.drawTexture(apps.get(i).icon(), cx, cy, 0, 0, 16, 16, 16, 16);
         }
         RenderSystem.disableBlend();
+        for (int i = scrollRow * COLUMNS; i < apps.size() && i < (scrollRow + rowsVisible) * COLUMNS; i++) {
+            int cx = left + (i % COLUMNS) * CELL_W + (CELL_W - 16) / 2;
+            int cy = GRID_TOP + (i / COLUMNS - scrollRow) * CELL_H + 3;
+            PhoneBadge.draw(ctx, font, apps.get(i).badge(), cx + 20, cy - 5);
+        }
 
         // Scroll hint when there are more rows below.
         int rows = (apps.size() + COLUMNS - 1) / COLUMNS;
