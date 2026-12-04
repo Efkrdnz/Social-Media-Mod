@@ -37,7 +37,6 @@ public final class BuiltinApps {
         PhoneApps.register(BlockPhone.id("maps"), Text.translatable("app.blockphone.maps"), icon("maps"),
                 MapScreen::new, MinimapView::new);
         placeholder("browser", 0xFF3A6FC4);
-        placeholder("blockweb", 0xFF8A5A2B);
         fixed("settings", SettingsScreen::new);
         fixed("store", StoreScreen::new);
     }

@@ -155,7 +155,7 @@ public class ComposeScreen extends SocialScreen {
         status = null;
         JsonObject details = PhotoMetadata.select(metadata, shared);
         String text = captionText;
-        CompletableFuture.supplyAsync(this::encode, Util.getIoWorkerExecutor())
+        CompletableFuture.supplyAsync(() -> encode(photo), Util.getIoWorkerExecutor())
                 .thenComposeAsync(png -> {
                     JsonObject args = new JsonObject();
                     args.addProperty("upload", SocialClient.upload(png));
@@ -174,8 +174,8 @@ public class ComposeScreen extends SocialScreen {
                 }, client);
     }
 
-    /** The photo as a PNG small enough to send. */
-    private byte[] encode() {
+    /** The photo as a PNG small enough to send; run it off the render thread. */
+    public static byte[] encode(Path photo) {
         try (InputStream in = Files.newInputStream(photo); NativeImage image = NativeImage.read(in)) {
             for (int side : new int[]{UPLOAD_SIDE, UPLOAD_SIDE_SMALL}) {
                 try (NativeImage scaled = PhotoStorage.scaleDown(image, side)) {

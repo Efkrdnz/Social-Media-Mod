@@ -3,7 +3,7 @@
   "id": "blocksocial",
   "version": "${version}",
   "name": "BlockSocial",
-  "description": "Blockgram and Messages for BlockPhone: share photos and chat with the players of your world. Everything is saved in the world.",
+  "description": "Blockgram, Messages and BlockWeb for BlockPhone: share photos, chat and make little websites with the players of your world. Everything is saved in the world.",
   "authors": ["efkrdnz"],
   "contact": {
     "sources": "https://github.com/efkrdnz/Social-Media-Mod"

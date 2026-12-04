@@ -67,6 +67,33 @@ public final class SocialIcons {
             "o#####o",
             "ooooooo",
     };
+    public static final String[] PENCIL = {
+            ".....oo",
+            "....o#o",
+            "...o#o.",
+            "..o#o..",
+            ".o#o...",
+            "oo.o...",
+            "ooo....",
+    };
+    public static final String[] GEAR = {
+            "...o...",
+            ".ooooo.",
+            ".o...o.",
+            "oo.o.oo",
+            ".o...o.",
+            ".ooooo.",
+            "...o...",
+    };
+    public static final String[] HOME = {
+            "...o...",
+            "..ooo..",
+            ".o...o.",
+            "ooooooo",
+            ".o...o.",
+            ".o.o.o.",
+            ".ooooo.",
+    };
     public static final String[] LOCK = {
             ".ooo.",
             "o...o",

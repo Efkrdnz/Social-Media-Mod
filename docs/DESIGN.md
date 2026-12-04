@@ -139,7 +139,7 @@ Everything stays in the world: the Minecraft server (or the integrated server in
 ## Roadmap
 
 1. **Phone 0.1**: phone item, home screen, app API, Camera, Gallery, Notes, Maps with the coordinate saver. *(Done.)*
-2. **Phone 0.2**: BlockWeb, Browser (MCEF), Settings. *(Done: Settings with wallpapers and notifications, App Store, addon guide and example.)*
+2. **Phone 0.2**: BlockWeb, Browser (MCEF), Settings. *(Done: Settings with wallpapers and notifications, App Store, addon guide and example, BlockWeb (in BlockSocial, since sites are stored on the server).)*
 3. **Social 0.1**: Blockgram (posts, likes, comments, shared details) and Messages, stored in the world. *(Done.)*
 4. **Social 0.2**: profiles and follows *(done)*; stories, report and block.
 5. **Later, maybe**: sharing between worlds through an outside service.

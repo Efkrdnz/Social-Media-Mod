@@ -3,9 +3,9 @@
 A pixel-art phone for Minecraft (Fabric 1.21.1), and a social media add-on for it.
 
 - **BlockPhone** (`phone/`): camera, gallery, notes, maps with a coordinate saver, a real browser and an in-game web. Other mods can add apps.
-- **BlockSocial** (`social/`): Blockgram (share photos, like, comment) and Messages (chat with players of your world). Everything is saved in the world, no outside service.
+- **BlockSocial** (`social/`): Blockgram (share photos, like, comment), Messages (chat with players of your world) and BlockWeb (make little websites). Everything is saved in the world, no outside service.
 
-Status: early development. Working: the phone item, home screen, app API, **Camera** (zoom, filters, selfie), **Gallery** (photos and screenshots, viewer, photo details), the **phone in hand** with a live screen and a minimap, **Maps** with saved places, **Notes**, **Settings** (wallpapers, notifications), the **App Store**, **Blockgram** and **Messages**. Browser and BlockWeb are placeholders. Want to make your own apps? See [docs/ADDONS.md](docs/ADDONS.md). See [docs/DESIGN.md](docs/DESIGN.md) for the plan.
+Status: early development. Working: the phone item, home screen, app API, **Camera** (zoom, filters, selfie), **Gallery** (photos and screenshots, viewer, photo details), the **phone in hand** with a live screen and a minimap, **Maps** with saved places, **Notes**, **Settings** (wallpapers, notifications), the **App Store**, **Blockgram**, **Messages** and **BlockWeb**. The Browser is a placeholder. Want to make your own apps? See [docs/ADDONS.md](docs/ADDONS.md). See [docs/DESIGN.md](docs/DESIGN.md) for the plan.
 
 ## Phone in hand
 
@@ -47,6 +47,26 @@ Open **Blockgram** on the phone and tap **+** to post a photo from your Gallery.
 Open **Messages** and tap **+** to write to anyone who has joined the world, online or not. New messages pop up as a notification and show as a badge on the app icon.
 
 Posts and messages are stored in the world (`<world>/data/blocksocial.dat` and `<world>/blocksocial/images/`), so the server needs BlockSocial too. Works in single player, LAN and on servers.
+
+## BlockWeb
+
+**BlockWeb** (part of BlockSocial) is a small web inside your world. Tap **+ Create a site**, pick an address such as `shop` (your site is then `shop.block`), a title and a colour. Tap the pencil to edit a page and the gear for the site's settings: its title and colour, adding up to 10 pages, deleting pages or the whole site. Each player can have 3 sites.
+
+Pages are written one line at a time:
+
+```
+# Big heading
+## Small heading
+Plain text
+- A bullet
+> A quote
+---
+[Our prices](prices)          a button to another page of your site
+[Bob's farm](bob.block)       a button to another site (or bob.block/page)
+![Caption](img:...)           a picture: the editor's Photo button adds it from your Gallery
+```
+
+Type an address in the bar at the top of BlockWeb to go straight to a site, or browse every site in the world by newest or most visited. Sites are saved in the world; the owner and operators can edit them.
 
 ## Build
 

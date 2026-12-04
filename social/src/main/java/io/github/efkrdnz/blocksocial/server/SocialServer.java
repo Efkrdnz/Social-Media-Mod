@@ -34,14 +34,19 @@ public final class SocialServer {
     private static final int MAX_UPLOAD_CHUNKS = (ImageStore.MAX_BYTES + SocialPayloads.UPLOAD_CHUNK - 1) / SocialPayloads.UPLOAD_CHUNK;
 
     /** Least time between two actions of one kind by one player, in milliseconds. */
-    private static final Map<String, Long> COOLDOWNS = Map.of(
-            "post", 15_000L,
-            "comment", 2_000L,
-            "send", 500L,
-            "like", 150L,
-            "follow", 300L,
-            "set_bio", 2_000L,
-            "image", 50L);
+    private static final Map<String, Long> COOLDOWNS = Map.ofEntries(
+            Map.entry("post", 15_000L),
+            Map.entry("comment", 2_000L),
+            Map.entry("send", 500L),
+            Map.entry("like", 150L),
+            Map.entry("follow", 300L),
+            Map.entry("set_bio", 2_000L),
+            Map.entry("image", 50L),
+            Map.entry("web_create", 10_000L),
+            Map.entry("web_save_page", 1_000L),
+            Map.entry("web_settings", 1_000L),
+            Map.entry("web_image", 2_000L),
+            Map.entry("web_delete_page", 500L));
 
     private static final Map<UUID, Map<String, Long>> lastAction = new HashMap<>();
     private static final Map<UUID, Upload> uploads = new HashMap<>();
@@ -66,6 +71,7 @@ public final class SocialServer {
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
             uploads.remove(handler.getPlayer().getUuid());
             lastAction.remove(handler.getPlayer().getUuid());
+            WebServer.forget(handler.getPlayer().getUuid());
         });
     }
 
@@ -120,7 +126,12 @@ public final class SocialServer {
                 data.markRead(player.getUuid(), uuid(args, "peer"));
                 yield unreadOnly(player, data);
             }
-            default -> throw new Refused("unknown_action");
+            default -> {
+                if (action.startsWith("web_")) {
+                    yield WebServer.handle(player, action, args, data);
+                }
+                throw new Refused("unknown_action");
+            }
         };
     }
 
@@ -165,12 +176,7 @@ public final class SocialServer {
     }
 
     private static JsonObject post(ServerPlayerEntity player, SocialData data, JsonObject args) {
-        Upload upload = uploads.get(player.getUuid());
-        if (upload == null || upload.id != args.get("upload").getAsInt() || !upload.complete()) {
-            throw new Refused("upload_missing");
-        }
-        uploads.remove(player.getUuid());
-        byte[] png = upload.bytes();
+        byte[] png = takeUpload(player, args.get("upload").getAsInt());
         int[] size = ImageStore.inspect(png);
         if (size == null) {
             throw new Refused("bad_image");
@@ -522,6 +528,16 @@ public final class SocialServer {
 
     // ---- helpers ----
 
+    /** The finished upload {@code id} of this player, which is then forgotten. */
+    static byte[] takeUpload(ServerPlayerEntity player, int id) {
+        Upload upload = uploads.get(player.getUuid());
+        if (upload == null || upload.id != id || !upload.complete()) {
+            throw new Refused("upload_missing");
+        }
+        uploads.remove(player.getUuid());
+        return upload.bytes();
+    }
+
     private static void cooldown(ServerPlayerEntity player, String action) {
         Long wait = COOLDOWNS.get(action);
         if (wait == null) {
@@ -548,7 +564,7 @@ public final class SocialServer {
         return post;
     }
 
-    private static String string(JsonObject args, String key) {
+    static String string(JsonObject args, String key) {
         return args.has(key) && args.get(key).isJsonPrimitive() ? args.get(key).getAsString() : "";
     }
 
@@ -623,7 +639,7 @@ public final class SocialServer {
     }
 
     /** A request the server turned down; the message is a short key the phone translates. */
-    private static final class Refused extends RuntimeException {
+    static final class Refused extends RuntimeException {
         Refused(String key) {
             super(key, null, false, false);
         }

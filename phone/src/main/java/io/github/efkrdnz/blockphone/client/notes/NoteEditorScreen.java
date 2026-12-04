@@ -1,5 +1,6 @@
 package io.github.efkrdnz.blockphone.client.notes;
 
+import io.github.efkrdnz.blockphone.client.screen.PhoneTextArea;
 import io.github.efkrdnz.blockphone.client.screen.ScrollingAppScreen;
 import io.github.efkrdnz.blockphone.net.NotePayloads;
 import java.util.ArrayList;
@@ -8,7 +9,6 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.widget.EditBoxWidget;
 import net.minecraft.component.type.WritableBookContentComponent;
 import net.minecraft.component.type.WrittenBookContentComponent;
 import net.minecraft.text.StringVisitable;
@@ -28,7 +28,7 @@ public class NoteEditorScreen extends ScrollingAppScreen {
 
     private final Note note;
     private final boolean isNew;
-    private NoteBox box;
+    private PhoneTextArea box;
     private boolean dirty;
     private int ticksSinceEdit;
     private int deleteArmed;
@@ -52,7 +52,8 @@ public class NoteEditorScreen extends ScrollingAppScreen {
     protected void init() {
         super.init();
         int top = appTop() + 2;
-        box = new NoteBox(textRenderer, frame.screenLeft() + 2, top, frame.screenWidth() - 4, frame.screenBottom() - BAR - top - 1);
+        box = new PhoneTextArea(textRenderer, frame.screenLeft() + 2, top, frame.screenWidth() - 4, frame.screenBottom() - BAR - top - 1,
+                Text.translatable("notes.blockphone.placeholder"));
         box.setMaxLength(NoteStore.MAX_LENGTH);
         box.setText(note.text);
         box.setChangeListener(text -> {
@@ -183,30 +184,6 @@ public class NoteEditorScreen extends ScrollingAppScreen {
         if (dirty) {
             NoteStore.save();
             dirty = false;
-        }
-    }
-
-    /** The vanilla multi-line text box, drawn flat to match the phone, with a slim scrollbar. */
-    private static final class NoteBox extends EditBoxWidget {
-        NoteBox(TextRenderer font, int x, int y, int width, int height) {
-            super(font, x, y, width, height, Text.translatable("notes.blockphone.placeholder"), Text.translatable("notes.blockphone.note"));
-        }
-
-        @Override
-        protected void drawBox(DrawContext ctx) {
-            ctx.fill(getX(), getY(), getX() + getWidth(), getY() + getHeight(), 0xFF1A1A22);
-        }
-
-        @Override
-        protected void renderOverlay(DrawContext ctx) {
-            int max = getMaxScrollY();
-            if (max <= 0) {
-                return;
-            }
-            int h = getHeight();
-            int thumb = Math.max(10, h * h / (getContentsHeight() + 8));
-            int y = getY() + (int) ((h - thumb) * (getScrollY() / max));
-            ctx.fill(getX() + getWidth() - 2, y, getX() + getWidth() - 1, y + thumb, 0x80FFFFFF);
         }
     }
 }
