@@ -91,8 +91,9 @@ public abstract class SocialScreen extends AppScreen {
             drawCentered(ctx, status, top + contentHeight + 12);
             contentHeight += 40;
         }
+        // Pops back to the phone-screen clip that PhoneScreen set; every push here must be popped,
+        // or the clip outlives the frame and the world stops drawing around the phone.
         ctx.disableScissor();
-        ctx.enableScissor(frame.screenLeft(), frame.screenTop(), frame.screenRight(), frame.screenBottom());
         scroll = Math.min(scroll, maxScroll());
         drawScrollbar(ctx);
         renderFixed(ctx, mouseX, mouseY);
