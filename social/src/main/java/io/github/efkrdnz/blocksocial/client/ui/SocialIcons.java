@@ -58,6 +58,15 @@ public final class SocialIcons {
             "...o...",
             "...o...",
     };
+    public static final String[] PERSON = {
+            "..ooo..",
+            ".o###o.",
+            ".o###o.",
+            "..ooo..",
+            ".o###o.",
+            "o#####o",
+            "ooooooo",
+    };
     public static final String[] LOCK = {
             ".ooo.",
             "o...o",

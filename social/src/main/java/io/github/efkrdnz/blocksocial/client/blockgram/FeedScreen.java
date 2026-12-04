@@ -3,32 +3,36 @@ package io.github.efkrdnz.blocksocial.client.blockgram;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import io.github.efkrdnz.blockphone.client.gallery.GalleryScreen;
-import io.github.efkrdnz.blockphone.client.photo.PhotoDrawing;
-import io.github.efkrdnz.blockphone.client.photo.PhotoTexture;
 import io.github.efkrdnz.blockphone.client.screen.PixelButton;
 import io.github.efkrdnz.blocksocial.client.net.SocialClient;
 import io.github.efkrdnz.blocksocial.client.net.SocialException;
-import io.github.efkrdnz.blocksocial.client.net.SocialImages;
+import io.github.efkrdnz.blocksocial.client.profile.ProfileScreen;
 import io.github.efkrdnz.blocksocial.client.ui.SocialIcons;
-import io.github.efkrdnz.blocksocial.client.ui.SocialScreen;
-import io.github.efkrdnz.blocksocial.client.ui.SocialTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.BiConsumer;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.text.Text;
-import net.minecraft.util.Formatting;
 
-/** The world's Blockgram feed: newest posts first, with likes, comments and shared details. */
-public class FeedScreen extends SocialScreen {
-    public static final int ACCENT = 0xFFB0508A;
-    private static final int PAD = 3;
-    private static final int HEART_RED = 0xFFE0405A;
+/**
+ * The world's Blockgram feed, newest first, in two tabs: everyone's posts, or only those of
+ * people you follow (and your own).
+ */
+public class FeedScreen extends PostListScreen {
+    /** Kept for other screens; the same as {@link PostListScreen#ACCENT}. */
+    public static final int ACCENT = PostListScreen.ACCENT;
+    private static final int TABS = 13;
+
+    /** Remembered between openings. */
+    private static boolean lastFollowing;
 
     private final List<JsonObject> posts = new ArrayList<>();
+    private boolean following = lastFollowing;
     private boolean more;
     private boolean loading;
+    /** Counts requests, so a slow answer for the other tab is ignored. */
+    private int generation;
     /** A new post by someone else arrived while the feed was open. */
     private boolean newPosts;
     private final BiConsumer<String, JsonObject> listener = (type, json) -> {
@@ -38,8 +42,13 @@ public class FeedScreen extends SocialScreen {
     };
 
     public FeedScreen(Screen parent) {
-        super(Text.translatable("app.blocksocial.blockgram"), parent, ACCENT);
-        setTitleButton(SocialIcons.PLUS, this::compose);
+        super(Text.translatable("app.blocksocial.blockgram"), parent);
+        addTitleButton(SocialIcons.PLUS, this::compose);
+        addTitleButton(SocialIcons.PERSON, () -> {
+            if (!SocialClient.selfId().isEmpty()) {
+                client.setScreen(new ProfileScreen(this, SocialClient.selfId(), client.getSession().getUsername()));
+            }
+        });
     }
 
     @Override
@@ -56,6 +65,11 @@ public class FeedScreen extends SocialScreen {
         SocialClient.removeListener(listener);
     }
 
+    @Override
+    protected int scrollTop() {
+        return appTop() + TABS;
+    }
+
     private void reload() {
         posts.clear();
         more = false;
@@ -69,12 +83,17 @@ public class FeedScreen extends SocialScreen {
             return;
         }
         loading = true;
+        int request = ++generation;
         status = Text.translatable("social.blocksocial.loading");
         JsonObject args = new JsonObject();
+        args.addProperty("scope", following ? "following" : "all");
         if (before != null) {
             args.addProperty("before", before);
         }
         SocialClient.request("feed", args).whenComplete((json, error) -> {
+            if (request != generation) {
+                return;
+            }
             loading = false;
             if (error != null) {
                 status = SocialException.describe(error);
@@ -84,7 +103,9 @@ public class FeedScreen extends SocialScreen {
                 posts.add(post.getAsJsonObject());
             }
             more = json.get("more").getAsBoolean();
-            status = posts.isEmpty() ? Text.translatable("blockgram.blocksocial.empty") : null;
+            status = posts.isEmpty()
+                    ? Text.translatable(following ? "blockgram.blocksocial.empty_following" : "blockgram.blocksocial.empty")
+                    : null;
         });
     }
 
@@ -103,10 +124,42 @@ public class FeedScreen extends SocialScreen {
         scroll = 0;
     }
 
+    @Override
     void onDeleted(long id) {
         posts.removeIf(p -> p.get("id").getAsLong() == id);
         if (posts.isEmpty()) {
             status = Text.translatable("blockgram.blocksocial.empty");
+        }
+    }
+
+    @Override
+    protected void renderFixed(DrawContext ctx, int mouseX, int mouseY) {
+        if (!SocialClient.available()) {
+            return;
+        }
+        int top = appTop();
+        int half = frame.screenWidth() / 2;
+        drawTab(ctx, Text.translatable("blockgram.blocksocial.tab.all"), frame.screenLeft(), top, half, !following, mouseX, mouseY);
+        drawTab(ctx, Text.translatable("blockgram.blocksocial.tab.following"), frame.screenLeft() + half, top,
+                frame.screenWidth() - half, following, mouseX, mouseY);
+        hit(frame.screenLeft(), top, half, TABS, () -> switchTab(false));
+        hit(frame.screenLeft() + half, top, frame.screenWidth() - half, TABS, () -> switchTab(true));
+    }
+
+    private void drawTab(DrawContext ctx, Text label, int x, int y, int w, boolean selected, int mouseX, int mouseY) {
+        boolean hover = mouseX >= x && mouseX < x + w && mouseY >= y && mouseY < y + TABS;
+        ctx.fill(x, y, x + w, y + TABS, selected ? 0xFF262632 : hover ? 0xFF1E1E28 : 0xFF181820);
+        if (selected) {
+            ctx.fill(x, y + TABS - 2, x + w, y + TABS, ACCENT);
+        }
+        ctx.drawText(textRenderer, label, x + (w - textRenderer.getWidth(label)) / 2, y + 3, selected ? TEXT : MUTED, false);
+    }
+
+    private void switchTab(boolean toFollowing) {
+        if (following != toFollowing) {
+            following = toFollowing;
+            lastFollowing = toFollowing;
+            reload();
         }
     }
 
@@ -130,97 +183,5 @@ public class FeedScreen extends SocialScreen {
             y += 12 + 2 * PAD;
         }
         return y - top;
-    }
-
-    private int drawPost(DrawContext ctx, JsonObject post, int left, int top, int width, int mouseX, int mouseY) {
-        int x = left + PAD;
-        int inner = width - 2 * PAD;
-        int y = top + PAD;
-
-        // Header: author and age.
-        Text age = SocialTime.ago(post.get("time").getAsLong());
-        ctx.drawText(textRenderer, Text.literal(post.get("name").getAsString()).formatted(Formatting.BOLD), x, y, TEXT, false);
-        ctx.drawText(textRenderer, age, x + inner - textRenderer.getWidth(age), y, MUTED, false);
-        y += 11;
-
-        // Photo, at its own shape within limits.
-        int w = Math.max(1, post.get("w").getAsInt());
-        int h = Math.max(1, post.get("h").getAsInt());
-        int photoHeight = Math.max(inner / 2, Math.min(inner * 5 / 4, inner * h / w));
-        if (visible(y, photoHeight)) {
-            ctx.fill(x, y, x + inner, y + photoHeight, 0xFF0B0B10);
-            String imageId = post.get("image").getAsString();
-            PhotoTexture photo = SocialImages.get(imageId);
-            if (photo != null) {
-                PhotoDrawing.drawCovered(ctx, photo, x, y, inner, photoHeight);
-            } else {
-                Text label = Text.translatable(SocialImages.isFailed(imageId) ? "blockgram.blocksocial.photo_failed" : "social.blocksocial.loading");
-                ctx.drawText(textRenderer, label, x + (inner - textRenderer.getWidth(label)) / 2, y + photoHeight / 2 - 4, MUTED, false);
-            }
-        }
-        final int photoTop = y;
-        hit(x, photoTop, inner, photoHeight, () -> {
-            // A tap on the photo likes it, as on other photo apps; it never un-likes.
-            if (!post.get("liked").getAsBoolean()) {
-                toggleLike(post);
-            }
-        });
-        y += photoHeight + 3;
-
-        // Actions: like, comments, shared details, delete.
-        boolean liked = post.get("liked").getAsBoolean();
-        SocialIcons.draw(ctx, liked ? SocialIcons.HEART : SocialIcons.HEART_EMPTY, x, y + 1, liked ? 0xFF000000 : 0xFFE8E8F0, HEART_RED);
-        String likes = String.valueOf(post.get("likes").getAsInt());
-        ctx.drawText(textRenderer, likes, x + 9, y + 1, TEXT, false);
-        hit(x - 1, y - 1, 10 + textRenderer.getWidth(likes) + 2, 10, () -> toggleLike(post));
-
-        int cx = x + 16 + textRenderer.getWidth(likes);
-        SocialIcons.draw(ctx, SocialIcons.BUBBLE, cx, y + 1, 0xFFE8E8F0, 0);
-        String comments = String.valueOf(post.get("comments").getAsInt());
-        ctx.drawText(textRenderer, comments, cx + 9, y + 1, TEXT, false);
-        hit(cx - 1, y - 1, 10 + textRenderer.getWidth(comments) + 2, 10,
-                () -> client.setScreen(new CommentsScreen(this, post)));
-
-        int rx = x + inner - 7;
-        if (post.get("canDelete").getAsBoolean()) {
-            SocialIcons.draw(ctx, SocialIcons.TRASH, rx, y + 1, 0xFFB0B0C0, 0);
-            hit(rx - 2, y - 1, 11, 10, () -> client.setScreen(new DeletePostScreen(this, post)));
-            rx -= 11;
-        }
-        JsonObject details = post.getAsJsonObject("details");
-        if (details != null && details.size() > 0) {
-            SocialIcons.draw(ctx, SocialIcons.INFO, rx, y + 1, 0xFFB0B0C0, 0);
-            hit(rx - 2, y - 1, 11, 10, () -> client.setScreen(new SharedDetailsScreen(this, post)));
-        }
-        y += 11;
-
-        // Caption.
-        String caption = post.get("caption").getAsString();
-        if (!caption.isEmpty()) {
-            y += drawWrapped(ctx, Text.literal(caption), x, y, inner, 0xFFD8D8E0) + 1;
-        }
-        y += PAD;
-        ctx.fill(left, y, left + width, y + 1, 0x20FFFFFF);
-        return y + 1 - top;
-    }
-
-    private void toggleLike(JsonObject post) {
-        boolean liked = !post.get("liked").getAsBoolean();
-        int before = post.get("likes").getAsInt();
-        // Show it at once; the server's answer corrects it if needed.
-        post.addProperty("liked", liked);
-        post.addProperty("likes", Math.max(0, before + (liked ? 1 : -1)));
-        JsonObject args = new JsonObject();
-        args.addProperty("post", post.get("id").getAsLong());
-        args.addProperty("liked", liked);
-        SocialClient.request("like", args).whenComplete((json, error) -> {
-            if (error != null) {
-                post.addProperty("liked", !liked);
-                post.addProperty("likes", before);
-                return;
-            }
-            post.addProperty("liked", json.get("liked").getAsBoolean());
-            post.addProperty("likes", json.get("likes").getAsInt());
-        });
     }
 }

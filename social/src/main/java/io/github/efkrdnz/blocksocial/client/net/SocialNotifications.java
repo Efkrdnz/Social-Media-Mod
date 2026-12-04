@@ -32,6 +32,7 @@ public final class SocialNotifications {
             case "like" -> show(client, ACTIVITY, Text.translatable("social.blocksocial.toast.like", name), null);
             case "comment" -> show(client, ACTIVITY, Text.translatable("social.blocksocial.toast.comment", name),
                     Text.literal(json.get("text").getAsString()));
+            case "follow" -> show(client, ACTIVITY, Text.translatable("social.blocksocial.toast.follow", name), null);
             case "post" -> show(client, ACTIVITY, Text.translatable("social.blocksocial.toast.post", name), null);
             default -> {
             }

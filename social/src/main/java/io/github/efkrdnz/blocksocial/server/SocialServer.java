@@ -30,6 +30,7 @@ public final class SocialServer {
     public static final int PROTOCOL = 1;
     private static final int FEED_PAGE = 10;
     private static final int THREAD_PAGE = 50;
+    private static final int PROFILE_PAGE = 30;
     private static final int MAX_UPLOAD_CHUNKS = (ImageStore.MAX_BYTES + SocialPayloads.UPLOAD_CHUNK - 1) / SocialPayloads.UPLOAD_CHUNK;
 
     /** Least time between two actions of one kind by one player, in milliseconds. */
@@ -38,6 +39,8 @@ public final class SocialServer {
             "comment", 2_000L,
             "send", 500L,
             "like", 150L,
+            "follow", 300L,
+            "set_bio", 2_000L,
             "image", 50L);
 
     private static final Map<UUID, Map<String, Long>> lastAction = new HashMap<>();
@@ -101,6 +104,15 @@ public final class SocialServer {
             case "delete_post" -> deletePost(player, data, args);
             case "image" -> image(player, args);
             case "players" -> players(player, data);
+            case "profile" -> profile(player, data, args);
+            case "follow" -> follow(player, data, args);
+            case "follow_list" -> followList(player, data, args);
+            case "set_bio" -> setBio(player, data, args);
+            case "get_post" -> {
+                JsonObject out = new JsonObject();
+                out.add("post", postJson(player, data, requirePost(data, args)));
+                yield out;
+            }
             case "conversations" -> conversations(player, data);
             case "thread" -> thread(player, data, args);
             case "send" -> send(player, data, args);
@@ -127,11 +139,17 @@ public final class SocialServer {
 
     private static JsonObject feed(ServerPlayerEntity player, SocialData data, JsonObject args) {
         long before = args.has("before") ? args.get("before").getAsLong() : Long.MAX_VALUE;
+        // "following": posts by people you follow, and your own.
+        boolean followingOnly = string(args, "scope").equals("following");
+        java.util.Set<UUID> follows = data.following(player.getUuid());
         JsonArray list = new JsonArray();
         boolean more = false;
         for (int i = data.posts.size() - 1; i >= 0; i--) {
             Post post = data.posts.get(i);
             if (post.id >= before) {
+                continue;
+            }
+            if (followingOnly && !post.author.equals(player.getUuid()) && !follows.contains(post.author)) {
                 continue;
             }
             if (list.size() == FEED_PAGE) {
@@ -282,6 +300,95 @@ public final class SocialServer {
         });
         JsonObject out = new JsonObject();
         out.add("players", list);
+        return out;
+    }
+
+    private static JsonObject profile(ServerPlayerEntity player, SocialData data, JsonObject args) {
+        UUID id = uuid(args, "id");
+        if (!data.names.containsKey(id)) {
+            throw new Refused("unknown_player");
+        }
+        long before = args.has("before") ? args.get("before").getAsLong() : Long.MAX_VALUE;
+        JsonArray posts = new JsonArray();
+        boolean more = false;
+        for (int i = data.posts.size() - 1; i >= 0; i--) {
+            Post post = data.posts.get(i);
+            if (!post.author.equals(id) || post.id >= before) {
+                continue;
+            }
+            if (posts.size() == PROFILE_PAGE) {
+                more = true;
+                break;
+            }
+            JsonObject entry = new JsonObject();
+            entry.addProperty("id", post.id);
+            entry.addProperty("image", post.imageId);
+            posts.add(entry);
+        }
+        JsonObject out = new JsonObject();
+        out.addProperty("id", id.toString());
+        out.addProperty("name", data.name(id));
+        out.addProperty("online", player.getServer().getPlayerManager().getPlayer(id) != null);
+        out.addProperty("bio", data.bios.getOrDefault(id, ""));
+        out.addProperty("self", id.equals(player.getUuid()));
+        out.addProperty("postCount", data.postCount(id));
+        out.addProperty("followers", data.followers(id).size());
+        out.addProperty("following", data.following(id).size());
+        out.addProperty("isFollowing", data.follows(player.getUuid(), id));
+        out.addProperty("followsYou", data.follows(id, player.getUuid()));
+        out.add("posts", posts);
+        out.addProperty("more", more);
+        return out;
+    }
+
+    private static JsonObject follow(ServerPlayerEntity player, SocialData data, JsonObject args) {
+        UUID target = uuid(args, "id");
+        if (target.equals(player.getUuid())) {
+            throw new Refused("follow_self");
+        }
+        if (!data.names.containsKey(target)) {
+            throw new Refused("unknown_player");
+        }
+        boolean follow = args.get("follow").getAsBoolean();
+        if (data.setFollowing(player.getUuid(), target, follow) && follow) {
+            JsonObject event = new JsonObject();
+            event.addProperty("id", player.getUuidAsString());
+            event.addProperty("name", player.getGameProfile().getName());
+            notify(player, target, "follow", event);
+        }
+        JsonObject out = new JsonObject();
+        out.addProperty("isFollowing", data.follows(player.getUuid(), target));
+        out.addProperty("followers", data.followers(target).size());
+        return out;
+    }
+
+    private static JsonObject followList(ServerPlayerEntity player, SocialData data, JsonObject args) {
+        UUID id = uuid(args, "id");
+        boolean followers = string(args, "kind").equals("followers");
+        java.util.Collection<UUID> ids = followers ? data.followers(id) : data.following(id);
+        JsonArray list = new JsonArray();
+        for (UUID other : ids) {
+            JsonObject entry = new JsonObject();
+            entry.addProperty("id", other.toString());
+            entry.addProperty("name", data.name(other));
+            entry.addProperty("online", player.getServer().getPlayerManager().getPlayer(other) != null);
+            list.add(entry);
+        }
+        JsonObject out = new JsonObject();
+        out.add("players", list);
+        return out;
+    }
+
+    private static JsonObject setBio(ServerPlayerEntity player, SocialData data, JsonObject args) {
+        String bio = TextRules.clean(string(args, "bio"), TextRules.BIO);
+        if (bio.isEmpty()) {
+            data.bios.remove(player.getUuid());
+        } else {
+            data.bios.put(player.getUuid(), bio);
+        }
+        data.markDirty();
+        JsonObject out = new JsonObject();
+        out.addProperty("bio", bio);
         return out;
     }
 

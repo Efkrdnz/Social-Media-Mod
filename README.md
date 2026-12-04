@@ -36,7 +36,7 @@ All keys can be changed under *Options → Controls → Key Binds → BlockPhone
 
 ## Blockgram and Messages
 
-Open **Blockgram** on the phone and tap **+** to post a photo from your Gallery. Write a caption and tick the photo details to share; coordinates and seed start unticked. Tap the heart to like, the bubble to comment, **i** to see shared details.
+Open **Blockgram** on the phone and tap **+** to post a photo from your Gallery. Write a caption and tick the photo details to share; coordinates and seed start unticked. Tap the heart to like, the bubble to comment, **i** to see shared details. Tap a name to see that player's profile and follow them; the **Following** tab shows only posts from people you follow. The person icon opens your own profile, where you can write a bio.
 
 Open **Messages** and tap **+** to write to anyone who has joined the world, online or not. New messages pop up as a notification and show as a badge on the app icon.
 

@@ -3,6 +3,7 @@ package io.github.efkrdnz.blocksocial.client.blockgram;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import io.github.efkrdnz.blocksocial.client.net.SocialClient;
+import io.github.efkrdnz.blocksocial.client.profile.ProfileScreen;
 import io.github.efkrdnz.blocksocial.client.net.SocialException;
 import io.github.efkrdnz.blocksocial.client.ui.InputBar;
 import io.github.efkrdnz.blocksocial.client.ui.SocialScreen;
@@ -82,10 +83,14 @@ public class CommentsScreen extends SocialScreen {
         }
         for (JsonObject comment : comments) {
             Text age = SocialTime.ago(comment.get("time").getAsLong());
+            Text name = Text.literal(comment.get("name").getAsString()).formatted(Formatting.BOLD);
             if (visible(y, 9)) {
-                ctx.drawText(textRenderer, Text.literal(comment.get("name").getAsString()).formatted(Formatting.BOLD), x, y, TEXT, false);
+                ctx.drawText(textRenderer, name, x, y, TEXT, false);
                 ctx.drawText(textRenderer, age, x + inner - textRenderer.getWidth(age), y, MUTED, false);
             }
+            String author = comment.get("author").getAsString();
+            String authorName = comment.get("name").getAsString();
+            hit(x, y - 1, textRenderer.getWidth(name) + 2, 10, () -> client.setScreen(new ProfileScreen(this, author, authorName)));
             y += 10;
             y += drawWrapped(ctx, Text.literal(comment.get("text").getAsString()), x, y, inner, 0xFFD8D8E0) + 4;
         }

@@ -37,6 +37,10 @@ public final class SocialData extends PersistentState {
     public final Map<UUID, Map<UUID, Long>> lastRead = new HashMap<>();
     /** The last known name of every player who has joined. */
     public final Map<UUID, String> names = new HashMap<>();
+    /** Who each player follows. */
+    public final Map<UUID, Set<UUID>> following = new HashMap<>();
+    /** Profile texts. */
+    public final Map<UUID, String> bios = new HashMap<>();
     private long nextId = 1;
 
     public static SocialData get(MinecraftServer server) {
@@ -100,6 +104,44 @@ public final class SocialData extends PersistentState {
         return total;
     }
 
+    public Set<UUID> following(UUID player) {
+        return following.getOrDefault(player, Set.of());
+    }
+
+    public boolean follows(UUID follower, UUID target) {
+        return following(follower).contains(target);
+    }
+
+    /** Returns whether anything changed. */
+    public boolean setFollowing(UUID follower, UUID target, boolean follow) {
+        boolean changed = follow ? following.computeIfAbsent(follower, k -> new LinkedHashSet<>()).add(target)
+                : following.containsKey(follower) && following.get(follower).remove(target);
+        if (changed) {
+            markDirty();
+        }
+        return changed;
+    }
+
+    public List<UUID> followers(UUID target) {
+        List<UUID> out = new ArrayList<>();
+        following.forEach((follower, targets) -> {
+            if (targets.contains(target)) {
+                out.add(follower);
+            }
+        });
+        return out;
+    }
+
+    public int postCount(UUID author) {
+        int count = 0;
+        for (Post post : posts) {
+            if (post.author.equals(author)) {
+                count++;
+            }
+        }
+        return count;
+    }
+
     public String name(UUID id) {
         return names.getOrDefault(id, "?");
     }
@@ -148,6 +190,24 @@ public final class SocialData extends PersistentState {
             nameList.add(n);
         });
         nbt.put("names", nameList);
+
+        NbtList followList = new NbtList();
+        following.forEach((follower, targets) -> targets.forEach(target -> {
+            NbtCompound f = new NbtCompound();
+            f.putUuid("follower", follower);
+            f.putUuid("target", target);
+            followList.add(f);
+        }));
+        nbt.put("follows", followList);
+
+        NbtList bioList = new NbtList();
+        bios.forEach((id, bio) -> {
+            NbtCompound b = new NbtCompound();
+            b.putUuid("id", id);
+            b.putString("bio", bio);
+            bioList.add(b);
+        });
+        nbt.put("bios", bioList);
         return nbt;
     }
 
@@ -172,6 +232,14 @@ public final class SocialData extends PersistentState {
         for (NbtElement e : nbt.getList("names", NbtElement.COMPOUND_TYPE)) {
             NbtCompound n = (NbtCompound) e;
             data.names.put(n.getUuid("id"), n.getString("name"));
+        }
+        for (NbtElement e : nbt.getList("follows", NbtElement.COMPOUND_TYPE)) {
+            NbtCompound f = (NbtCompound) e;
+            data.following.computeIfAbsent(f.getUuid("follower"), k -> new LinkedHashSet<>()).add(f.getUuid("target"));
+        }
+        for (NbtElement e : nbt.getList("bios", NbtElement.COMPOUND_TYPE)) {
+            NbtCompound b = (NbtCompound) e;
+            data.bios.put(b.getUuid("id"), b.getString("bio"));
         }
         return data;
     }

@@ -11,6 +11,7 @@ public final class TextRules {
     public static final int CAPTION = 200;
     public static final int COMMENT = 200;
     public static final int MESSAGE = 256;
+    public static final int BIO = 120;
     private static final int DETAIL_KEYS = 24;
     private static final int DETAIL_KEY_LENGTH = 32;
     private static final int DETAIL_VALUE_LENGTH = 96;

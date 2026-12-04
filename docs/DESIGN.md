@@ -100,7 +100,16 @@ Everything stays in the world: the Minecraft server (or the integrated server in
 - **Feed** of the world's posts, newest first, 10 at a time with *Load more*. A bar appears when someone else posts while the feed is open.
 - **Post** with **+**: pick a photo from the Gallery (picker mode), write a caption (200 characters), and tick which photo details to share. Coordinates and seed start unticked (see *Photo metadata*). Screenshots have no details.
 - **Like** with the heart (or tap the photo), **comment** with the bubble, **i** shows the shared details, the bin deletes. Authors can delete their own posts; operators (permission level 2) can delete any.
-- **Notifications** (toasts) when someone likes or comments on your post, or posts something new.
+- **Everyone / Following** tabs: everyone's posts, or only those of people you follow (and your own).
+- **Notifications** (toasts) when someone likes or comments on your post, follows you, or posts something new.
+
+### Profiles and follows
+
+- Tap a name (on a post, a comment, a chat title or a follower list) to open that player's **profile**: their skin face, online or not, a short **bio** (120 characters), counts of posts, followers and following, and a grid of their posts (tap one to open it).
+- **Follow** / **Following** toggles a follow; **Message** opens a chat. "Follows you" shows when they follow you back.
+- Your own profile (the person icon on the feed) has **Edit bio** instead.
+- Followers and following counts open the list of those players.
+- There are no follow requests or private accounts: everyone on the world can see every post.
 
 ### Messages
 
@@ -110,7 +119,7 @@ Everything stays in the world: the Minecraft server (or the integrated server in
 
 ### How it works
 
-- **Storage**: `<world>/data/blocksocial.dat` (vanilla saved-data NBT: posts, comments, likes, messages, read markers, player names) and `<world>/blocksocial/images/<id>.png`. The last 500 messages of each conversation are kept.
+- **Storage**: `<world>/data/blocksocial.dat` (vanilla saved-data NBT: posts, comments, likes, messages, read markers, player names, follows, bios) and `<world>/blocksocial/images/<id>.png`. The last 500 messages of each conversation are kept.
 - **Network**: Fabric custom payloads. JSON requests and responses (`request`/`response`), server events (`event`: message, like, comment, post), and photos in binary chunks: uploads in 30 KB chunks (the client packet limit is 32 KB), downloads in 250 KB chunks.
 - **Photos** are sent as PNG, scaled to at most 640 px (400 px if still over 1.4 MB). The server checks the PNG signature, decodes it, and refuses anything over 1.5 MB or 1024 px. Clients cache the last 24 downloaded photos as textures.
 - **Checks on the server**: texts are trimmed to length with formatting codes and control characters removed; shared details are limited to short, flat values; image ids must be 16 hex digits (no paths); messages only to players who have joined, not to yourself; rate limits per player (one post per 15 s, one comment per 2 s, and so on).
@@ -118,7 +127,7 @@ Everything stays in the world: the Minecraft server (or the integrated server in
 
 ### Later
 
-- Profiles, follows, stories; report, block and mute; deleting comments.
+- Stories; report, block and mute; deleting comments; private accounts.
 - **Between worlds** (a global feed, messages with friends on other servers) needs an outside service, with accounts verified through Mojang's session server, moderation, terms and a privacy policy, and someone to run it. Set aside for now; the data model (post, author, image, caption, likes, comments, messages) would carry over.
 
 ## Roadmap
@@ -126,7 +135,7 @@ Everything stays in the world: the Minecraft server (or the integrated server in
 1. **Phone 0.1**: phone item, home screen, app API, Camera, Gallery, Notes, Maps with the coordinate saver. *(Done: item, home screen, app API, Camera with selfie, zoom and filters, Gallery with viewer and photo details, phone in hand with minimap.)*
 2. **Phone 0.2**: BlockWeb, Browser (MCEF), Settings.
 3. **Social 0.1**: Blockgram (posts, likes, comments, shared details) and Messages, stored in the world. *(Done.)*
-4. **Social 0.2**: profiles, follows, stories, report and block.
+4. **Social 0.2**: profiles and follows *(done)*; stories, report and block.
 5. **Later, maybe**: sharing between worlds through an outside service.
 
 ## Build setup

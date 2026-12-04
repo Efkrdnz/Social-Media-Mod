@@ -3,6 +3,7 @@ package io.github.efkrdnz.blocksocial.client.messages;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import io.github.efkrdnz.blocksocial.client.net.SocialClient;
+import io.github.efkrdnz.blocksocial.client.profile.ProfileScreen;
 import io.github.efkrdnz.blocksocial.client.net.SocialException;
 import io.github.efkrdnz.blocksocial.client.ui.InputBar;
 import io.github.efkrdnz.blocksocial.client.ui.SocialScreen;
@@ -148,6 +149,9 @@ public class ChatScreen extends SocialScreen {
     protected void renderFixed(DrawContext ctx, int mouseX, int mouseY) {
         // Online dot after the name in the title bar.
         drawStatusDot(ctx, frame.screenLeft() + 6 + textRenderer.getWidth(title), frame.contentTop() + 6, online);
+        // The name in the title bar opens the profile.
+        hit(frame.screenLeft(), frame.contentTop(), textRenderer.getWidth(title) + 12, TITLE_BAR,
+                () -> client.setScreen(new ProfileScreen(this, peer, title.getString())));
         if (!SocialClient.available()) {
             return;
         }

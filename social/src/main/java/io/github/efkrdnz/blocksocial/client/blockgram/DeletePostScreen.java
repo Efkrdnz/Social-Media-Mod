@@ -10,11 +10,11 @@ import net.minecraft.text.Text;
 
 /** Asks before a post is deleted for everyone. */
 public class DeletePostScreen extends SocialScreen {
-    private final FeedScreen feed;
+    private final PostListScreen feed;
     private final JsonObject post;
     private boolean deleting;
 
-    public DeletePostScreen(FeedScreen feed, JsonObject post) {
+    public DeletePostScreen(PostListScreen feed, JsonObject post) {
         super(Text.translatable("blockgram.blocksocial.delete"), feed, FeedScreen.ACCENT);
         this.feed = feed;
         this.post = post;

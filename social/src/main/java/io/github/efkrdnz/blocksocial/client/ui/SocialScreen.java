@@ -26,10 +26,10 @@ public abstract class SocialScreen extends AppScreen {
     @Nullable
     protected Text status;
     private final List<Hit> hits = new ArrayList<>();
-    @Nullable
-    private String[] titleIcon;
-    @Nullable
-    private Runnable titleAction;
+    private final List<TitleButton> titleButtons = new ArrayList<>();
+
+    private record TitleButton(String[] icon, Runnable action) {
+    }
 
     /** {@code scrolled} regions only count where the scrolling area is visible. */
     private record Hit(int x, int y, int w, int h, boolean scrolled, Runnable action) {
@@ -42,9 +42,9 @@ public abstract class SocialScreen extends AppScreen {
         this.accent = accent;
     }
 
-    protected void setTitleButton(String[] icon, Runnable action) {
-        this.titleIcon = icon;
-        this.titleAction = action;
+    /** Adds an icon button to the title bar; the first one added is rightmost. */
+    protected void addTitleButton(String[] icon, Runnable action) {
+        titleButtons.add(new TitleButton(icon, action));
     }
 
     /** Top and bottom of the scrolling area; screens with a bar at the bottom shrink it. */
@@ -68,12 +68,14 @@ public abstract class SocialScreen extends AppScreen {
     @Override
     protected final void renderApp(DrawContext ctx, int mouseX, int mouseY, float delta) {
         hits.clear();
-        if (titleIcon != null) {
-            int x = frame.screenRight() - 12;
+        int buttonX = frame.screenRight() - 12;
+        for (TitleButton button : titleButtons) {
             int y = frame.contentTop() + 3;
-            boolean hover = mouseX >= x - 2 && mouseX < x + 9 && mouseY >= y - 2 && mouseY < y + 9;
-            SocialIcons.draw(ctx, titleIcon, x, y, hover ? 0xFFFFFFFF : 0xFFE8E8F0, 0);
-            hit(x - 3, y - 3, 13, 13, titleAction);
+            boolean hover = mouseX >= buttonX - 2 && mouseX < buttonX + 9 && mouseY >= y - 2 && mouseY < y + 9;
+            // The fill colour is used by icons such as the person; plain outline icons ignore it.
+            SocialIcons.draw(ctx, button.icon(), buttonX, y, hover ? 0xFFFFFFFF : 0xFFE8E8F0, hover ? 0xFFFFFFFF : 0xFFE8E8F0);
+            hit(buttonX - 2, y - 3, 11, 13, button.action());
+            buttonX -= 12;
         }
         if (!SocialClient.available()) {
             drawCentered(ctx, Text.translatable("social.blocksocial.unavailable"), appTop() + 30);

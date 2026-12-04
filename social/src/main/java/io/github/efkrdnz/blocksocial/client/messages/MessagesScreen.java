@@ -30,7 +30,7 @@ public class MessagesScreen extends SocialScreen {
 
     public MessagesScreen(Screen parent) {
         super(Text.translatable("app.blocksocial.messages"), parent, ACCENT);
-        setTitleButton(SocialIcons.PLUS, () -> client.setScreen(new PlayerPickerScreen(this)));
+        addTitleButton(SocialIcons.PLUS, () -> client.setScreen(new PlayerPickerScreen(this)));
     }
 
     @Override
