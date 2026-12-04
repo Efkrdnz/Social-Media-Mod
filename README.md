@@ -15,7 +15,7 @@ Hold the phone and it is up in front of you with a live screen. It stays steady 
 |---|---|
 | Right-click | Open the big phone (mouse controls) |
 | Arrow keys | Move around the phone in hand |
-| Enter | Open the selected app |
+| Enter | Open the selected app (hold to pick it up and move it) |
 | Backspace | Back |
 
 Open **Maps** in hand for a live minimap (↑/↓ to zoom) that stays on screen while you walk. On the big phone, **Maps** is a full map of everywhere you have explored (remembered between sessions): drag to look around, scroll to zoom, the target button follows you again. **+** saves where you stand (name and pin colour) and the list button shows your saved places with distance and direction; tap one to see it on the map.
@@ -36,7 +36,7 @@ All keys can be changed under *Options → Controls → Key Binds → BlockPhone
 ## Your phone
 
 - **Wallpaper**: Settings > Wallpaper. Pick a built-in picture, a colour, or one of your own photos or screenshots. Resource packs and mods can add more pictures.
-- **Home screen**: drag icons to move them (on the big phone). The **App Store** lists every app your installed mods add; **Get** puts one on your home screen and **Remove** takes it off. Settings and the App Store always stay.
+- **Home screen**: drag icons to move them on the big phone. On the phone in hand, hold **Enter** on an app to pick it up, move it with the arrow keys, and press Enter or Backspace to put it down. The **App Store** lists every app your installed mods add; **Get** puts one on your home screen and **Remove** takes it off. Settings and the App Store always stay.
 - **Notifications**: Settings > Notifications turns pop-ups off per app, or all at once with Do Not Disturb.
 
 ## Blockgram and Messages

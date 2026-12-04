@@ -30,7 +30,8 @@ import org.lwjgl.glfw.GLFW;
 /**
  * The phone in the player's hand, GTA style. While a phone is held it is up in front of
  * the player with a live screen (so the Maps app works as a minimap): the arrow keys move
- * around, Enter opens, and Backspace goes back. The player keeps moving and looking around
+ * around, Enter opens, and Backspace goes back. Holding Enter on an app picks it up to move
+ * it with the arrows. The player keeps moving and looking around
  * the whole time. Right-click opens the big phone screen instead.
  */
 public final class HandheldPhone {
@@ -38,6 +39,8 @@ public final class HandheldPhone {
     private static final float RAISE_TICKS = 4.0F;
 
     private static final Map<PhoneNav, KeyBinding> KEYS = new EnumMap<>(PhoneNav.class);
+    /** Ticks Enter is held on an app to pick it up and move it. */
+    private static final int HOLD_TO_MOVE_TICKS = 12;
 
     private static boolean raised;
     private static float raise;
@@ -45,6 +48,8 @@ public final class HandheldPhone {
     private static final HandheldHome HOME = new HandheldHome();
     @Nullable
     private static HandheldView view;
+    /** Ticks Enter has been held on the home screen; -1 when not waiting for a release. */
+    private static int selectHeld = -1;
 
     private HandheldPhone() {
     }
@@ -102,10 +107,35 @@ public final class HandheldPhone {
         for (PhoneNav nav : PhoneNav.values()) {
             KeyBinding key = KEYS.get(nav);
             while (key.wasPressed()) {
-                if (canUse) {
+                if (!canUse) {
+                    continue;
+                }
+                if (nav == PhoneNav.SELECT && view == null && !HOME.isMoving()) {
+                    // On the home screen Enter opens on release, or picks the app up if held.
+                    selectHeld = 0;
+                } else {
                     navigate(client, nav);
                 }
             }
+        }
+        if (selectHeld >= 0) {
+            if (!canUse || view != null) {
+                selectHeld = -1;
+            } else if (KEYS.get(PhoneNav.SELECT).isPressed()) {
+                if (++selectHeld >= HOLD_TO_MOVE_TICKS) {
+                    selectHeld = -1;
+                    if (HOME.startMoving()) {
+                        click(client, 0.8F);
+                    }
+                }
+            } else {
+                selectHeld = -1;
+                click(client, 1.6F);
+                openApp(client, HOME.selectedApp());
+            }
+        }
+        if (!holding) {
+            HOME.stopMoving();
         }
 
         lastRaise = raise;
@@ -125,6 +155,15 @@ public final class HandheldPhone {
         if (view != null) {
             if (!view.onNavigate(nav) && nav == PhoneNav.BACK) {
                 closeView();
+            }
+            return;
+        }
+        if (HOME.isMoving()) {
+            // Moving an app: arrows move it, Enter or Backspace puts it down.
+            if (nav == PhoneNav.SELECT || nav == PhoneNav.BACK) {
+                HOME.stopMoving();
+            } else {
+                HOME.move(nav);
             }
             return;
         }

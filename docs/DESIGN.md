@@ -42,7 +42,7 @@ PhoneApps.builder(id, name, icon).screen(MyAppScreen::new).handheld(MyView::new)
 
 or implement `PhoneApp` directly. App screens extend `AppScreen` (phone body, status bar, coloured title bar), `ScrollingAppScreen` (that, plus scrolling and click areas) or `PhoneScreen` (full screen). `PhoneNotifications.post` shows a pop-up with the app's icon, honouring the player's switches. BlockSocial uses this API for Blockgram and Messages, so it is proven by a real consumer.
 
-- **Home screen**: `PhoneApps.home()` is the player's home screen (order and which apps), `PhoneApps.all()` every registered app. BlockPhone's own apps come first for a new player; addon apps after, in the order they registered. Drag icons on the big phone to rearrange.
+- **Home screen**: `PhoneApps.home()` is the player's home screen (order and which apps), `PhoneApps.all()` every registered app. BlockPhone's own apps come first for a new player; addon apps after, in the order they registered. Drag icons on the big phone to rearrange; on the phone in hand, hold Enter (0.6 s) on an app to pick it up (blinking yellow frame, "Move <app>" in the name bar), move it with the arrows (it swaps into the next cell as you go, saved straight away) and press Enter or Backspace to put it down. A short tap on Enter still opens the app, on release.
 
 ### How the camera works
 
@@ -85,7 +85,7 @@ Holding the phone shows its screen live on the 3D phone in first person. It is d
 |---|---|
 | Right-click | Open the big phone (mouse controls) |
 | Arrow keys | Move around the home screen or inside an app |
-| Enter | Open the selected app |
+| Enter | Open the selected app; hold to pick it up and move it with the arrows |
 | Backspace | Back |
 
 - Holding the phone always holds it up, on the side of the hand holding it (right or left), turned a little toward your eyes so the middle of the view stays clear; there is no separate raised pose.

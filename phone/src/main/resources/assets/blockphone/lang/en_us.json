@@ -133,5 +133,6 @@
   "settings.blockphone.dnd": "Do Not Disturb",
   "settings.blockphone.dnd.hint": "Silences every app's pop-ups. Badges on the app icons still update.",
   "settings.blockphone.apps": "Apps",
-  "settings.blockphone.no_notifying_apps": "None of your apps send notifications."
+  "settings.blockphone.no_notifying_apps": "None of your apps send notifications.",
+  "hand.blockphone.moving": "Move %s"
 }
