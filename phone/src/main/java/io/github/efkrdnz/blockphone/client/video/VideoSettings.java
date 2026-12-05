@@ -9,11 +9,12 @@ import java.nio.file.Path;
 import java.util.Properties;
 import net.minecraft.client.MinecraftClient;
 
-/** The camera's video choices, kept in {@code .minecraft/blockphone/video.properties}. */
+/** The camera's video and flash choices, kept in {@code .minecraft/blockphone/video.properties}. */
 public final class VideoSettings {
     private static boolean loaded;
     private static Sound sound = Sound.GAME_AND_MIC;
     private static VideoRecorder.Shape shape = VideoRecorder.Shape.VERTICAL;
+    private static Flash flash = Flash.AUTO;
 
     private VideoSettings() {
     }
@@ -57,6 +58,43 @@ public final class VideoSettings {
         }
     }
 
+    /** The camera's flash: for photos a burst of light, for videos a light kept on while filming. */
+    public enum Flash {
+        AUTO("auto"),
+        ON("on"),
+        OFF("off");
+
+        public final String key;
+
+        Flash(String key) {
+            this.key = key;
+        }
+
+        public Flash next() {
+            return values()[(ordinal() + 1) % values().length];
+        }
+
+        static Flash byKey(String key) {
+            for (Flash f : values()) {
+                if (f.key.equals(key)) {
+                    return f;
+                }
+            }
+            return AUTO;
+        }
+    }
+
+    public static Flash flash() {
+        load();
+        return flash;
+    }
+
+    public static void setFlash(Flash value) {
+        load();
+        flash = value;
+        save();
+    }
+
     public static Sound sound() {
         load();
         return sound;
@@ -96,6 +134,7 @@ public final class VideoSettings {
         try (Reader reader = Files.newBufferedReader(file)) {
             properties.load(reader);
             sound = Sound.byKey(properties.getProperty("sound", ""));
+            flash = Flash.byKey(properties.getProperty("flash", ""));
             shape = "wide".equals(properties.getProperty("shape")) ? VideoRecorder.Shape.WIDE : VideoRecorder.Shape.VERTICAL;
         } catch (IOException e) {
             BlockPhone.LOGGER.warn("Could not read {}", file, e);
@@ -106,6 +145,7 @@ public final class VideoSettings {
         Path file = file();
         Properties properties = new Properties();
         properties.setProperty("sound", sound.key);
+        properties.setProperty("flash", flash.key);
         properties.setProperty("shape", shape == VideoRecorder.Shape.WIDE ? "wide" : "vertical");
         try {
             Files.createDirectories(file.getParent());

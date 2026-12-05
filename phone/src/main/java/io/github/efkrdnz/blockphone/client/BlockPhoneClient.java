@@ -2,6 +2,7 @@ package io.github.efkrdnz.blockphone.client;
 
 import io.github.efkrdnz.blockphone.client.app.BuiltinApps;
 import io.github.efkrdnz.blockphone.client.camera.CameraMode;
+import io.github.efkrdnz.blockphone.client.flashlight.Flashlight;
 import io.github.efkrdnz.blockphone.client.handheld.HandheldPhone;
 import io.github.efkrdnz.blockphone.client.maps.MapTerrain;
 import io.github.efkrdnz.blockphone.client.maps.Places;
@@ -23,6 +24,7 @@ public class BlockPhoneClient implements ClientModInitializer {
         // Right-click with the phone opens it full screen.
         PhoneItem.clientOpener = BlockPhoneClient::openPhone;
         CameraMode.init();
+        Flashlight.init();
         HandheldPhone.init();
         ClientChunkEvents.CHUNK_LOAD.register((world, chunk) -> MapTerrain.chunkLoaded(world, chunk.getPos()));
         ClientTickEvents.END_CLIENT_TICK.register(MapTerrain::tick);

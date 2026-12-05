@@ -5,6 +5,10 @@ import io.github.efkrdnz.blockphone.client.api.PhoneApp;
 import io.github.efkrdnz.blockphone.client.api.PhoneApps;
 import io.github.efkrdnz.blockphone.client.browser.BrowserApp;
 import io.github.efkrdnz.blockphone.client.camera.CameraMode;
+import io.github.efkrdnz.blockphone.client.flashlight.FlashlightHandheldView;
+import io.github.efkrdnz.blockphone.client.flashlight.FlashlightScreen;
+import io.github.efkrdnz.blockphone.client.games.GamesScreen;
+import io.github.efkrdnz.blockphone.client.paint.PaintHomeScreen;
 import io.github.efkrdnz.blockphone.client.gallery.GalleryScreen;
 import io.github.efkrdnz.blockphone.client.handheld.GalleryHandheldView;
 import io.github.efkrdnz.blockphone.client.handheld.MinimapView;
@@ -38,6 +42,14 @@ public final class BuiltinApps {
         PhoneApps.register(BlockPhone.id("maps"), Text.translatable("app.blockphone.maps"), icon("maps"),
                 MapScreen::new, MinimapView::new);
         BrowserApp.register(icon("browser"));
+        PhoneApps.register(BlockPhone.id("flashlight"), Text.translatable("app.blockphone.flashlight"), icon("flashlight"),
+                FlashlightScreen::new, FlashlightHandheldView::new);
+        PhoneApps.builder(BlockPhone.id("paint"), Text.translatable("app.blockphone.paint"), icon("paint"))
+                .screen(PaintHomeScreen::new)
+                .register();
+        PhoneApps.builder(BlockPhone.id("games"), Text.translatable("app.blockphone.games"), icon("games"))
+                .screen(GamesScreen::new)
+                .register();
         SpotifyApp.register(icon("spotify"));
         fixed("settings", SettingsScreen::new);
         fixed("store", StoreScreen::new);

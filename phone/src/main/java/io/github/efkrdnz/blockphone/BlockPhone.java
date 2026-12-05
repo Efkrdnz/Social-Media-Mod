@@ -1,6 +1,7 @@
 package io.github.efkrdnz.blockphone;
 
 import io.github.efkrdnz.blockphone.item.PhoneItems;
+import io.github.efkrdnz.blockphone.light.PhoneLights;
 import io.github.efkrdnz.blockphone.net.NotePayloads;
 import net.fabricmc.api.ModInitializer;
 import net.minecraft.util.Identifier;
@@ -20,6 +21,7 @@ public class BlockPhone implements ModInitializer {
     public void onInitialize() {
         PhoneItems.register();
         NotePayloads.register();
+        PhoneLights.register();
         LOGGER.info("BlockPhone initialized");
     }
 }

@@ -1,5 +1,6 @@
 package io.github.efkrdnz.blockphone.client.camera;
 
+import io.github.efkrdnz.blockphone.client.flashlight.Flashlight;
 import io.github.efkrdnz.blockphone.client.photo.PhotoDrawing;
 import io.github.efkrdnz.blockphone.client.photo.PhotoTexture;
 import io.github.efkrdnz.blockphone.client.photo.PhotoTextures;
@@ -61,6 +62,7 @@ final class CameraHud {
         if (CameraMode.isVideoMode()) {
             drawMic(ctx, font);
         }
+        drawFlash(ctx, font, width);
         drawZoomBar(ctx, width, height);
         drawLastPhoto(ctx, width, bottom);
         drawHints(ctx, font, client, width, height);
@@ -182,6 +184,22 @@ final class CameraHud {
         ctx.drawText(font, filter, width - font.getWidth(filter) - 5, 3, WHITE, false);
     }
 
+    /** Under the filter: the flash's setting, yellow when it will go off (or is lighting the video). */
+    private static void drawFlash(DrawContext ctx, TextRenderer font, int width) {
+        VideoSettings.Flash flash = VideoSettings.flash();
+        Text label = Text.translatable("camera.blockphone.flash_label." + flash.key);
+        boolean fires = CameraMode.isRecording() ? Flashlight.shining() : CameraMode.flashFires();
+        int w = font.getWidth(label) + 16;
+        int x = width - 3 - w;
+        ctx.fill(x, 16, width - 3, 28, BAR);
+        int color = fires ? 0xFFFFE060 : flash == VideoSettings.Flash.OFF ? 0xFFA0A0A0 : WHITE;
+        // A little lightning bolt.
+        ctx.fill(x + 6, 18, x + 8, 21, color);
+        ctx.fill(x + 4, 21, x + 9, 22, color);
+        ctx.fill(x + 5, 22, x + 7, 26, color);
+        ctx.drawText(font, label, x + 12, 18, color, false);
+    }
+
     /** Under the mode: whether the microphone is on, with a level meter while filming. */
     private static void drawMic(DrawContext ctx, TextRenderer font) {
         VideoSettings.Sound sound = VideoSettings.sound();
@@ -246,6 +264,7 @@ final class CameraHud {
         if (video) {
             hints.add(hint(CameraMode.micKey.getBoundKeyLocalizedText(), "camera.blockphone.hint.sound"));
         }
+        hints.add(hint(CameraMode.flashKey.getBoundKeyLocalizedText(), "camera.blockphone.hint.flash"));
         hints.add(hint(CameraMode.selfieKey.getBoundKeyLocalizedText(), "camera.blockphone.hint.selfie"));
         hints.add(hint(CameraMode.filterKey.getBoundKeyLocalizedText(), "camera.blockphone.hint.filter"));
         hints.add(hint(CameraMode.galleryKey.getBoundKeyLocalizedText(), "camera.blockphone.hint.gallery"));

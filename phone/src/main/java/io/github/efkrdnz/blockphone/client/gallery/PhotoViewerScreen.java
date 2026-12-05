@@ -2,6 +2,7 @@ package io.github.efkrdnz.blockphone.client.gallery;
 
 import com.google.gson.JsonObject;
 import io.github.efkrdnz.blockphone.BlockPhone;
+import io.github.efkrdnz.blockphone.client.paint.PaintScreen;
 import io.github.efkrdnz.blockphone.client.photo.PhotoDrawing;
 import io.github.efkrdnz.blockphone.client.photo.PhotoDates;
 import io.github.efkrdnz.blockphone.client.photo.PhotoMetadata;
@@ -49,6 +50,8 @@ public class PhotoViewerScreen extends PhoneScreen {
     private PixelButton infoButton;
     private PixelButton next;
     private final PostChooser post = new PostChooser(this, false, this::current);
+    /** Paints on a copy of the photo; on the Post button's row, left of it. */
+    private PixelButton edit;
     /** Shown over the details when posting cannot start. */
     @Nullable
     private Text problem;
@@ -72,6 +75,8 @@ public class PhotoViewerScreen extends PhoneScreen {
         infoButton = new PixelButton(left + small + 2 + wide + 2, top, wide, TOOLBAR - 3);
         next = new PixelButton(left + w - small, top, small, TOOLBAR - 3);
         post.layout(textRenderer, frame.screenLeft() + 2, frame.screenRight() - 2, top - 2);
+        int editW = textRenderer.getWidth(Text.translatable("gallery.blockphone.edit")) + 8;
+        edit = new PixelButton(post.postLeft() - 2 - editW, top - 14, editW, 12);
         if (image == null) {
             show(index);
         }
@@ -168,7 +173,8 @@ public class PhotoViewerScreen extends PhoneScreen {
             }
         } else if (!post.isOpen()) {
             for (Text line : info) {
-                int room = post.room(frame.screenLeft() + 3, y, frame.screenWidth() - 6);
+                int room = Math.min(post.room(frame.screenLeft() + 3, y, frame.screenWidth() - 6),
+                        y + 7 > edit.y() ? edit.x() - frame.screenLeft() - 6 : frame.screenWidth() - 6);
                 String trimmed = textRenderer.trimToWidth(line.getString(), room);
                 ctx.drawText(textRenderer, trimmed, frame.screenLeft() + 3, y, y == bottom + 3 ? 0xFFFFFFFF : 0xFFA0A0B0, false);
                 y += 9;
@@ -179,6 +185,9 @@ public class PhotoViewerScreen extends PhoneScreen {
         }
         if (problem == null) {
             post.render(ctx, textRenderer, frame.screenLeft(), frame.screenWidth(), mouseX, mouseY);
+            if (!post.isOpen()) {
+                edit.draw(ctx, textRenderer, Text.translatable("gallery.blockphone.edit"), 0xFFD06A28, mouseX, mouseY);
+            }
         }
 
         boolean armed = deleteArmedUntil > Util.getMeasuringTimeMs();
@@ -196,6 +205,13 @@ public class PhotoViewerScreen extends PhoneScreen {
         }
         if (fullScreen) {
             fullScreen = false;
+            return true;
+        }
+        if (problem == null && !post.isOpen() && edit.contains(mouseX, mouseY)) {
+            PhoneSounds.click();
+            if (client != null) {
+                client.setScreen(PaintScreen.photo(this, current()));
+            }
             return true;
         }
         PostChooser.Result posted = problem == null ? post.click(mouseX, mouseY) : null;

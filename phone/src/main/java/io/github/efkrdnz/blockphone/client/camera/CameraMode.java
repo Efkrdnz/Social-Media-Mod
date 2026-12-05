@@ -1,6 +1,7 @@
 package io.github.efkrdnz.blockphone.client.camera;
 
 import io.github.efkrdnz.blockphone.BlockPhone;
+import io.github.efkrdnz.blockphone.client.flashlight.Flashlight;
 import io.github.efkrdnz.blockphone.client.gallery.GalleryScreen;
 import io.github.efkrdnz.blockphone.client.photo.PhotoFilter;
 import io.github.efkrdnz.blockphone.client.photo.PhotoMetadata;
@@ -50,6 +51,7 @@ public final class CameraMode {
     static KeyBinding galleryKey;
     static KeyBinding modeKey;
     static KeyBinding micKey;
+    static KeyBinding flashKey;
 
     private static boolean active;
     private static float zoom = MIN_ZOOM;
@@ -57,6 +59,12 @@ public final class CameraMode {
     private static boolean selfie;
     private static Perspective perspectiveBefore = Perspective.FIRST_PERSON;
     private static boolean captureNextFrame;
+    /** A photo waiting for its flash to light the scene; -1 when none. */
+    private static long flashPhotoSince = -1L;
+    /** Frames drawn since the flash's light arrived. */
+    private static int litFrames;
+    /** Longest a photo waits for its flash, in case the light never comes (no room for it, say). */
+    private static final long FLASH_WAIT_MS = 450L;
     static long flashStartedAt = -1L;
     static long savedMessageUntil = -1L;
     @Nullable
@@ -88,6 +96,8 @@ public final class CameraMode {
                 "key.blockphone.camera.mode", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_B, KEY_CATEGORY));
         micKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
                 "key.blockphone.camera.mic", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_M, KEY_CATEGORY));
+        flashKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
+                "key.blockphone.camera.flash", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_H, KEY_CATEGORY));
 
         ClientTickEvents.END_CLIENT_TICK.register(CameraMode::tick);
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> client.execute(() -> exit(false)));
@@ -146,7 +156,8 @@ public final class CameraMode {
         setPerspective(client, Perspective.FIRST_PERSON);
         client.gameRenderer.setRenderHand(false);
         toggleRecording = false;
-        for (KeyBinding key : List.of(selfieKey, filterKey, galleryKey, modeKey, micKey)) {
+        flashPhotoSince = -1L;
+        for (KeyBinding key : List.of(selfieKey, filterKey, galleryKey, modeKey, micKey, flashKey)) {
             drain(key);
         }
         if (videoMode) {
@@ -172,6 +183,7 @@ public final class CameraMode {
         MinecraftClient client = MinecraftClient.getInstance();
         active = false;
         captureNextFrame = false;
+        flashPhotoSince = -1L;
         toggleRecording = false;
         stopRecording(client);
         setPerspective(client, perspectiveBefore);
@@ -211,6 +223,11 @@ public final class CameraMode {
         while (modeKey.wasPressed()) {
             cycleMode();
         }
+        while (flashKey.wasPressed()) {
+            VideoSettings.setFlash(VideoSettings.flash().next());
+            notice(Text.translatable(Flashlight.available() || VideoSettings.flash() == VideoSettings.Flash.OFF
+                    ? "camera.blockphone.flash." + VideoSettings.flash().key : "camera.blockphone.flash.no_server"), 1500L);
+        }
         while (micKey.wasPressed()) {
             if (recorder == null) {
                 VideoSettings.setSound(VideoSettings.sound().next());
@@ -235,10 +252,26 @@ public final class CameraMode {
 
         if (shoot && videoMode) {
             toggleRecording = true;
-        } else if (shoot && !captureNextFrame) {
-            captureNextFrame = true;
+        } else if (shoot && !captureNextFrame && flashPhotoSince < 0) {
             client.getSoundManager().play(PositionedSoundInstance.master(SoundEvents.UI_CARTOGRAPHY_TABLE_TAKE_RESULT, 1.4F, 0.8F));
+            if (flashFires() && Flashlight.available()) {
+                // Light first, then the photo once the light is there, as phones pre-flash.
+                Flashlight.flash(8);
+                flashPhotoSince = Util.getMeasuringTimeMs();
+                litFrames = 0;
+            } else {
+                captureNextFrame = true;
+            }
         }
+    }
+
+    /** Whether the flash goes off now: always when on, in the dark when automatic. */
+    static boolean flashFires() {
+        return switch (VideoSettings.flash()) {
+            case ON -> true;
+            case OFF -> false;
+            case AUTO -> Flashlight.isDark();
+        };
     }
 
     /** Mouse wheel while the camera is active: zoom in or out. */
@@ -256,6 +289,17 @@ public final class CameraMode {
      */
     public static void renderHud(DrawContext ctx, RenderTickCounter tickCounter) {
         MinecraftClient client = MinecraftClient.getInstance();
+        if (flashPhotoSince >= 0) {
+            // The flash's light has arrived once the block light at the player's head is bright;
+            // a few more frames let the world be redrawn with it.
+            if (Flashlight.blockLightAtHead() >= 14) {
+                litFrames++;
+            }
+            if (litFrames >= 3 || Util.getMeasuringTimeMs() - flashPhotoSince > FLASH_WAIT_MS) {
+                flashPhotoSince = -1L;
+                captureNextFrame = true;
+            }
+        }
         if (captureNextFrame) {
             captureNextFrame = false;
             capture(client);
@@ -273,6 +317,7 @@ public final class CameraMode {
             if (recorder.failed()) {
                 recorder.cancel();
                 recorder = null;
+                Flashlight.setVideoLight(false);
                 notice(Text.translatable("message.blockphone.video_failed"), 4000L);
             } else if (recorder.full()) {
                 stopRecording(client);
@@ -312,6 +357,8 @@ public final class CameraMode {
             recorder = VideoRecorder.start(VideoSettings.shape(), filter, client.getFramebuffer(),
                     PhotoMetadata.capture(client, filter, selfie, zoom));
             client.getSoundManager().play(PositionedSoundInstance.master(SoundEvents.BLOCK_NOTE_BLOCK_BELL.value(), 1.6F, 0.7F));
+            // The flash, for a video, is a light kept on while filming.
+            Flashlight.setVideoLight(flashFires());
             if (VideoSettings.sound().mic() && !recorder.hasMic()) {
                 notice(Text.translatable("camera.blockphone.no_mic"), 3000L);
             } else if (VideoSettings.sound().game() && !recorder.hasGameSound()) {
@@ -329,6 +376,7 @@ public final class CameraMode {
             return;
         }
         recorder = null;
+        Flashlight.setVideoLight(false);
         savingVideo = true;
         client.getSoundManager().play(PositionedSoundInstance.master(SoundEvents.BLOCK_NOTE_BLOCK_BELL.value(), 1.2F, 0.7F));
         stopping.stop().whenCompleteAsync((video, error) -> {

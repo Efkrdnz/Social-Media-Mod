@@ -60,6 +60,11 @@ final class PostChooser {
         open = false;
     }
 
+    /** Left edge of the Post button, for buttons placed beside it. */
+    int postLeft() {
+        return post.x();
+    }
+
     /**
      * How wide a line of details starting at {@code x}, {@code y} may be, so that it does
      * not run under the Post button.

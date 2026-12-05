@@ -1,5 +1,6 @@
 package io.github.efkrdnz.blockphone.client.handheld;
 
+import io.github.efkrdnz.blockphone.client.flashlight.Flashlight;
 import java.util.Locale;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
@@ -21,6 +22,11 @@ final class HandheldStatusBar {
         }
         ctx.drawText(client.textRenderer, time, 2, 1, 0xFFFFFFFF, false);
         int bx = width - 13;
+        if (Flashlight.shining()) {
+            ctx.fill(bx - 7, 1, bx - 2, 3, 0xFFFFE680);
+            ctx.fill(bx - 6, 3, bx - 3, 4, 0xFFFFFFFF);
+            ctx.fill(bx - 5, 4, bx - 4, 8, 0xFFFFFFFF);
+        }
         ctx.fill(bx, 2, bx + 10, 8, 0xFFFFFFFF);
         ctx.fill(bx + 10, 4, bx + 11, 6, 0xFFFFFFFF);
         ctx.fill(bx + 1, 3, bx + 9, 7, 0xFF000000);

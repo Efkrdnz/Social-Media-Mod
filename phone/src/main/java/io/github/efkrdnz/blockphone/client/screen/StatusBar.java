@@ -1,5 +1,6 @@
 package io.github.efkrdnz.blockphone.client.screen;
 
+import io.github.efkrdnz.blockphone.client.flashlight.Flashlight;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.gui.DrawContext;
@@ -19,11 +20,21 @@ final class StatusBar {
 
         // Battery: always full until batteries are implemented.
         int bx = frame.screenRight() - 15;
+        if (Flashlight.shining()) {
+            drawTorch(ctx, bx - 7, top + 2);
+        }
         int by = top + 3;
         ctx.fill(bx, by, bx + 11, by + 6, TEXT);
         ctx.fill(bx + 11, by + 2, bx + 12, by + 4, TEXT);
         ctx.fill(bx + 1, by + 1, bx + 10, by + 5, 0xFF000000);
         ctx.fill(bx + 2, by + 2, bx + 9, by + 4, 0xFF5BD75B);
+    }
+
+    /** A little lit torch, while the flashlight is on. */
+    static void drawTorch(DrawContext ctx, int x, int y) {
+        ctx.fill(x, y, x + 5, y + 2, 0xFFFFE680);
+        ctx.fill(x + 1, y + 2, x + 4, y + 3, TEXT);
+        ctx.fill(x + 2, y + 3, x + 3, y + 7, TEXT);
     }
 
     /** The world's time of day as HH:MM, where tick 0 is 06:00. */

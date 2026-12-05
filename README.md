@@ -28,12 +28,15 @@ Open **Maps** in hand for a live minimap (↑/↓ to zoom) that stays on screen 
 | Mouse wheel | Zoom |
 | B | Photo → video upright (9:16) → video sideways (16:9) → photo |
 | M | Video sound: game + mic → game → mic → off |
+| H | Flash: auto → on → off |
 | R | Selfie on/off (arm held out, GTA style; turn your head to move the phone around you) |
 | V | Next filter |
 | G | Open the Gallery |
 | Esc | Back to the phone |
 
 All keys can be changed under *Options → Controls → Key Binds → BlockPhone*. Photos are saved in `.minecraft/blockphone/photos/`, with their details (time, place, biome, seed, ...) in a JSON file next to each. Coordinates and seed are private by default when posting.
+
+**Flash**: with the flash on, a photo lights up the world for a moment (a real light, the same as the flashlight's), and the picture is taken once the light is there. In video mode the light stays on while you film. **Auto** (the default) fires only when it is dark where you stand. The badge at the top right shows the setting; it is yellow when the flash will fire. Like the flashlight, it needs BlockPhone on the server.
 
 ### Videos
 
@@ -48,6 +51,9 @@ Making videos uses **FFmpeg**. The first time you pick video mode, BlockPhone lo
 - **Wallpaper**: Settings > Wallpaper. Pick a built-in picture, a colour, or one of your own photos or screenshots. Resource packs and mods can add more pictures.
 - **Home screen**: drag icons to move them on the big phone. On the phone in hand, hold **Enter** on an app to pick it up, move it with the arrow keys, and press Enter or Backspace to put it down. The **App Store** lists every app your installed mods add; **Get** puts one on your home screen and **Remove** takes it off. Settings and the App Store always stay.
 - **Notes**: tap **+** to write; the first line is the title. Notes save as you type and are kept on your computer (`blockphone/notes.json`), so they are the same in every world. In a note, the pin keeps it at the top, the book icon turns it into a written book in your inventory (costs one book in survival), and the bin deletes it (tap twice). On the phone in hand, Notes lists your notes; Enter reads one, Up and Down scroll.
+- **Flashlight**: tap the switch (or press Enter on the phone in hand). It lights up the spot you look at, up to 32 blocks away, and the space around you, using vanilla's invisible light blocks. The server places them only in air or still water, moves them as you move, and takes them all away when you turn it off, drop the phone, change worlds or log out. So nothing is left behind, and it needs BlockPhone on the server (single player and LAN always have it). A small torch in the status bar shows it is on.
+- **Paint**: start a blank canvas (tall, wide or square) or **Draw on a photo** from the Gallery (also the **Edit** button when viewing a photo). Pen, eraser, fill and colour picker, 7 brush sizes and 16 colours. Left click paints, right click erases, the mouse wheel zooms, middle drag moves around, **F** or **Big** fills the whole game window, Ctrl+Z undoes. On a photo, the eraser brings back the original. **Save** adds a new photo to the Gallery and keeps the original, so a painting can be posted like any photo.
+- **Games**: Snake, Brick Breaker and Stack, with your best scores kept (`blockphone/games.json`). Space or a click starts, P pauses; arrows or WASD steer, and in Brick Breaker the mouse moves the paddle too.
 - **Notifications**: Settings > Notifications turns pop-ups off per app, or all at once with Do Not Disturb.
 
 ## Blockgram and Messages
