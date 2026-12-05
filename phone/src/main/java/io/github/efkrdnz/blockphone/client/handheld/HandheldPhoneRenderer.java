@@ -73,9 +73,14 @@ public final class HandheldPhoneRenderer {
 
         drawBody(matrices, consumers.getBuffer(RenderLayer.getEntityCutoutNoCull(BODY)), light, bodyW, bodyH);
         drawScreen(matrices, consumers.getBuffer(RenderLayer.getText(HandheldScreenTexture.ID)));
-        ScreenImage image = active && HandheldPhone.isLandscape() ? HandheldPhone.screenImage() : null;
+        ScreenImage image = active ? HandheldPhone.screenImage() : null;
         if (image != null) {
-            drawImage(matrices, consumers.getBuffer(RenderLayer.getText(image.texture())), image);
+            VertexConsumer vc = consumers.getBuffer(RenderLayer.getText(image.texture()));
+            if (HandheldPhone.isLandscape()) {
+                drawImage(matrices, vc, image);
+            } else {
+                drawUpright(matrices, vc, image);
+            }
         }
         matrices.pop();
     }
@@ -136,6 +141,25 @@ public final class HandheldPhoneRenderer {
         vc.vertex(m, SIDE + areaH - (t + h), TOP + l, z).color(-1).texture(0, 1).light(full);
         vc.vertex(m, SIDE + areaH - (t + h), TOP + l + w, z).color(-1).texture(1, 1).light(full);
         vc.vertex(m, SIDE + areaH - t, TOP + l + w, z).color(-1).texture(1, 0).light(full);
+    }
+
+    /** A picture fitted inside the upright screen, over the whole of it (no status bar). */
+    private static void drawUpright(MatrixStack matrices, VertexConsumer vc, ScreenImage image) {
+        Matrix4f m = matrices.peek().getPositionMatrix();
+        float areaW = HandheldScreenTexture.WIDTH;
+        float areaH = HandheldScreenTexture.HEIGHT;
+        float scale = Math.min(areaW / image.width(), areaH / image.height());
+        float w = image.width() * scale;
+        float h = image.height() * scale;
+        float x1 = SIDE + (areaW - w) / 2;
+        float y1 = TOP + (areaH - h) / 2;
+        float z = -0.45F;
+        int full = LightmapTextureManager.MAX_LIGHT_COORDINATE;
+        // Same winding as the screen: bottom left, bottom right, top right, top left.
+        vc.vertex(m, x1, y1 + h, z).color(-1).texture(0, 1).light(full);
+        vc.vertex(m, x1 + w, y1 + h, z).color(-1).texture(1, 1).light(full);
+        vc.vertex(m, x1 + w, y1, z).color(-1).texture(1, 0).light(full);
+        vc.vertex(m, x1, y1, z).color(-1).texture(0, 0).light(full);
     }
 
     /** A flat rectangle at a fixed depth, using colour block {@code color} of the body texture. */

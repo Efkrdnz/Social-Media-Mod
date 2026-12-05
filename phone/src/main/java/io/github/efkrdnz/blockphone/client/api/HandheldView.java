@@ -46,7 +46,8 @@ public interface HandheldView {
 
     /**
      * A picture shown over the whole screen at its own resolution instead of {@link #render},
-     * such as a video; null to draw with {@link #render}. It is fitted inside the screen.
+     * such as a video; null to draw with {@link #render}. It is fitted inside the screen, upright
+     * or sideways as {@link #landscape} says, and the status bar is hidden.
      */
     default @Nullable ScreenImage screenImage() {
         return null;

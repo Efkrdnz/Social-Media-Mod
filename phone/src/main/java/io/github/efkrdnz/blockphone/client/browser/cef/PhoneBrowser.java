@@ -5,18 +5,16 @@ import com.cinemamod.mcef.MCEFBrowser;
 import com.mojang.blaze3d.systems.RenderSystem;
 import io.github.efkrdnz.blockphone.BlockPhone;
 import io.github.efkrdnz.blockphone.client.browser.BrowserData;
+import java.net.URLDecoder;
+import java.nio.charset.StandardCharsets;
+import java.util.Collections;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.List;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.render.BufferBuilder;
-import net.minecraft.client.render.BufferRenderer;
-import net.minecraft.client.render.GameRenderer;
-import net.minecraft.client.render.Tessellator;
-import net.minecraft.client.render.VertexFormat;
-import net.minecraft.client.render.VertexFormats;
 import net.minecraft.client.texture.AbstractTexture;
 import net.minecraft.resource.ResourceManager;
 import net.minecraft.util.Identifier;
-import org.lwjgl.opengl.GL11;
 import org.cef.browser.CefBrowser;
 import org.cef.browser.CefFrame;
 import org.cef.handler.CefDisplayHandlerAdapter;
@@ -30,39 +28,26 @@ import org.cef.misc.BoolRef;
 import org.cef.network.CefCookieManager;
 import org.cef.network.CefRequest;
 import org.jetbrains.annotations.Nullable;
-import org.joml.Matrix4f;
+import org.lwjgl.opengl.GL11;
 
 /**
- * The phone's one browser tab: a Chromium browser from MCEF, drawn off screen into a texture.
- * It keeps running while the Browser is closed, so a video plays on in the phone in your hand
- * and the page is just as you left it when you come back. Leaving the world closes it; the
- * address is kept and loaded again next time.
+ * The phone's browser tabs. They keep running while the Browser is closed, so a video plays on
+ * in the phone in your hand and pages are as you left them when you come back. Leaving the world
+ * closes the pages; the tabs and their addresses are kept and load again when shown. The static
+ * methods without a tab work on the current one.
  */
 public final class PhoneBrowser {
+    public static final int MAX_TABS = 8;
     /** Chrome on Android, so sites send their phone version. */
     private static final String MOBILE_AGENT = "Mozilla/5.0 (Linux; Android 14; BlockPhone) AppleWebKit/537.36 "
             + "(KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36";
-    /** Pages narrower than this many CSS pixels are zoomed out to fit, like a phone does. */
-    private static final int MIN_CSS_WIDTH = 360;
-    /** Wider pages are zoomed in, so text stays a phone's size on a big monitor. */
-    private static final int MAX_CSS_WIDTH = 1000;
-    /** The page as a texture, for the phone in hand. */
+    /** The current tab's page as a texture, for the phone in hand. */
     public static final Identifier TEXTURE = BlockPhone.id("browser_page");
     private static boolean textureRegistered;
-
-    @Nullable
-    private static MCEFBrowser browser;
     private static boolean handlersAdded;
-    private static String url = "";
-    private static String title = "";
-    private static boolean loading;
-    private static boolean canGoBack;
-    private static boolean canGoForward;
-    @Nullable
-    private static String error;
-    private static int width;
-    private static int height;
-    private static double zoom;
+
+    private static final List<BrowserTab> TABS = new CopyOnWriteArrayList<>();
+    private static int current;
 
     private PhoneBrowser() {
     }
@@ -72,142 +57,174 @@ public final class PhoneBrowser {
         return MCEF.isInitialized();
     }
 
+    // ---- tabs ----
+
+    public static BrowserTab tab() {
+        if (TABS.isEmpty()) {
+            TABS.add(new BrowserTab());
+            current = 0;
+        }
+        return TABS.get(Math.min(current, TABS.size() - 1));
+    }
+
+    public static List<BrowserTab> tabs() {
+        tab();
+        return Collections.unmodifiableList(TABS);
+    }
+
+    public static int currentIndex() {
+        tab();
+        return current;
+    }
+
+    public static boolean canOpenTab() {
+        return TABS.size() < MAX_TABS;
+    }
+
+    /** Opens a new tab on the start page and switches to it. */
+    public static BrowserTab newTab() {
+        BrowserTab tab = new BrowserTab();
+        tab.tall = tab().tall;
+        add(tab);
+        return tab;
+    }
+
+    private static void add(BrowserTab tab) {
+        if (!canOpenTab()) {
+            // Full: the oldest tab that is not the current one makes room.
+            int victim = current == 0 ? 1 : 0;
+            TABS.get(victim).close();
+            TABS.remove(victim);
+            if (current > victim) {
+                current--;
+            }
+        }
+        tab().pauseMedia();
+        TABS.add(current + 1, tab);
+        current++;
+    }
+
+    public static void select(int index) {
+        if (index < 0 || index >= TABS.size() || index == current) {
+            return;
+        }
+        tab().pauseMedia();
+        current = index;
+        tab().restore();
+    }
+
+    public static void closeTab(int index) {
+        if (index < 0 || index >= TABS.size()) {
+            return;
+        }
+        TABS.get(index).close();
+        TABS.remove(index);
+        if (current > index || current >= TABS.size()) {
+            current = Math.max(0, current - 1);
+        }
+        tab();
+    }
+
+    private static @Nullable BrowserTab find(CefBrowser b) {
+        for (BrowserTab tab : TABS) {
+            if (tab.browser != null && tab.browser == b) {
+                return tab;
+            }
+        }
+        return null;
+    }
+
+    // ---- the current tab ----
+
     public static boolean exists() {
-        return browser != null;
+        return tab().browser != null;
     }
 
     public static String url() {
-        return url;
+        return tab().url;
     }
 
     public static String title() {
-        return title.isEmpty() ? BrowserData.shortUrl(url) : title;
+        return tab().title();
     }
 
     public static boolean loading() {
-        return loading;
+        return tab().loading;
     }
 
     public static boolean canGoBack() {
-        return browser != null && canGoBack;
+        return tab().browser != null && tab().canGoBack;
     }
 
     public static boolean canGoForward() {
-        return browser != null && canGoForward;
+        return tab().browser != null && tab().canGoForward;
     }
 
     public static @Nullable String error() {
-        return error;
+        return tab().error;
     }
 
-    /** Opens an address, starting the browser if needed. */
     public static void load(String address) {
-        if (!ready() || address.isEmpty()) {
-            return;
-        }
-        error = null;
-        url = address;
-        title = "";
-        if (browser == null) {
-            create(address);
-        } else {
-            browser.loadURL(address);
-        }
+        tab().load(address);
     }
 
-    private static void create(String address) {
-        addHandlers();
-        browser = MCEF.createBrowser(address, false, Math.max(1, width), Math.max(1, height));
-        zoom = Double.NaN;
-        canGoBack = canGoForward = false;
-        loading = true;
-    }
-
-    /** The browser was closed while hidden: bring the last page back. */
     public static void restore() {
-        if (browser == null && ready() && !url.isEmpty()) {
-            create(url);
-        }
+        tab().restore();
     }
 
-    /** The page's size in real pixels. */
     public static int pixelWidth() {
-        return width;
+        return tab().width;
     }
 
     public static int pixelHeight() {
-        return height;
+        return tab().height;
     }
 
     public static @Nullable MCEFBrowser browser() {
-        return browser;
+        return tab().browser;
     }
 
-    /** Sizes the page in real pixels, zooming out on narrow screens so sites fit. */
     public static void resize(int pixelWidth, int pixelHeight) {
-        width = Math.max(1, pixelWidth);
-        height = Math.max(1, pixelHeight);
-        if (browser == null) {
-            return;
-        }
-        browser.resize(width, height);
-        applyZoom();
-    }
-
-    private static void applyZoom() {
-        if (browser == null) {
-            return;
-        }
-        // Chromium zoom levels are powers of 1.2.
-        int css = Math.max(MIN_CSS_WIDTH, Math.min(MAX_CSS_WIDTH, width));
-        double level = Math.log(width / (double) css) / Math.log(1.2);
-        if (level != zoom) {
-            zoom = level;
-            browser.setZoomLevel(level);
-        }
+        tab().resize(pixelWidth, pixelHeight);
     }
 
     public static void goBack() {
-        if (browser != null) {
-            browser.goBack();
+        if (tab().browser != null) {
+            tab().browser.goBack();
         }
     }
 
     public static void goForward() {
-        if (browser != null) {
-            browser.goForward();
+        if (tab().browser != null) {
+            tab().browser.goForward();
         }
     }
 
     public static void reloadOrStop() {
-        if (browser == null) {
-            restore();
-        } else if (loading) {
-            browser.stopLoad();
-        } else {
-            error = null;
-            browser.reload();
-        }
+        tab().reloadOrStop();
     }
 
     /** Keys stop going to the page; it keeps playing. */
     public static void unfocus() {
-        if (browser != null) {
-            browser.setFocus(false);
+        if (tab().browser != null) {
+            tab().browser.setFocus(false);
         }
     }
 
     /** Plays or pauses the page's video, if it has one. */
     public static void togglePlay() {
-        if (browser != null) {
-            browser.executeJavaScript("(()=>{const v=[...document.querySelectorAll('video')].find(v=>v.currentTime>0)"
-                    + "||document.querySelector('video');if(v){v.paused?v.play():v.pause();}})()", "", 0);
-        }
+        tab().script("(()=>{const v=[...document.querySelectorAll('video')].find(v=>v.currentTime>0&&!v.paused)"
+                + "||[...document.querySelectorAll('video')].find(v=>v.currentTime>0)||document.querySelector('video');"
+                + "if(v){v.paused?v.play():v.pause();}})()");
     }
 
-    /** The page as a texture, or null before it has drawn anything. */
+    public static boolean draw(DrawContext ctx, int x, int y, int w, int h) {
+        return tab().draw(ctx, x, y, w, h, 1, 1);
+    }
+
+    /** The current page as a texture, or null before it has drawn anything. */
     public static @Nullable Identifier texture() {
-        if (browser == null || browser.getRenderer().getTextureID() == 0) {
+        if (tab().textureId() == 0) {
             return null;
         }
         if (!textureRegistered) {
@@ -217,11 +234,11 @@ public final class PhoneBrowser {
         return TEXTURE;
     }
 
-    /** Points the texture manager at MCEF's texture; smooth filtering, as it is shown smaller. */
+    /** Points the texture manager at the current tab's texture; smooth, as it is shown smaller. */
     private static final class PageTexture extends AbstractTexture {
         @Override
         public int getGlId() {
-            return browser == null ? 0 : browser.getRenderer().getTextureID();
+            return tab().textureId();
         }
 
         @Override
@@ -241,12 +258,9 @@ public final class PhoneBrowser {
         }
     }
 
+    /** Closes every page (leaving the world); the tabs stay and load again when shown. */
     public static void close() {
-        if (browser != null) {
-            browser.close();
-            browser = null;
-            loading = false;
-        }
+        TABS.forEach(BrowserTab::close);
     }
 
     /** Signs out of every site: deletes all cookies. */
@@ -259,39 +273,7 @@ public final class PhoneBrowser {
         }
     }
 
-    /**
-     * Draws the page's texture. {@code vBottom} below 1 shows only the top part, as the phone in
-     * hand does when its screen is shorter than the page.
-     */
-    public static boolean draw(DrawContext ctx, int x, int y, int w, int h, float vBottom) {
-        if (browser == null) {
-            return false;
-        }
-        int texture = browser.getRenderer().getTextureID();
-        if (texture == 0) {
-            return false;
-        }
-        ctx.draw();
-        RenderSystem.setShader(GameRenderer::getPositionTexProgram);
-        RenderSystem.setShaderTexture(0, texture);
-        RenderSystem.setShaderColor(1, 1, 1, 1);
-        RenderSystem.disableBlend();
-        Matrix4f matrix = ctx.getMatrices().peek().getPositionMatrix();
-        BufferBuilder buffer = Tessellator.getInstance().begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_TEXTURE);
-        buffer.vertex(matrix, x, y, 0).texture(0, 0);
-        buffer.vertex(matrix, x, y + h, 0).texture(0, vBottom);
-        buffer.vertex(matrix, x + w, y + h, 0).texture(1, vBottom);
-        buffer.vertex(matrix, x + w, y, 0).texture(1, 0);
-        BufferRenderer.drawWithGlobalProgram(buffer.end());
-        RenderSystem.enableBlend();
-        return true;
-    }
-
-    private static boolean ours(CefBrowser b) {
-        return b != null && b == browser;
-    }
-
-    private static void addHandlers() {
+    static void addHandlers() {
         if (handlersAdded) {
             return;
         }
@@ -300,47 +282,58 @@ public final class PhoneBrowser {
         MCEF.getClient().addDisplayHandler(new CefDisplayHandlerAdapter() {
             @Override
             public void onAddressChange(CefBrowser b, CefFrame frame, String address) {
-                if (ours(b) && (frame == null || frame.isMain())) {
-                    client.execute(() -> url = address);
-                }
-            }
-
-            @Override
-            public void onTitleChange(CefBrowser b, String newTitle) {
-                if (ours(b)) {
+                if (frame == null || frame.isMain()) {
                     client.execute(() -> {
-                        title = newTitle;
-                        BrowserData.titled(url, newTitle);
-                    });
-                }
-            }
-        });
-        MCEF.getClient().addLoadHandler(new CefLoadHandlerAdapter() {
-            @Override
-            public void onLoadingStateChange(CefBrowser b, boolean isLoading, boolean back, boolean forward) {
-                if (ours(b)) {
-                    client.execute(() -> {
-                        loading = isLoading;
-                        canGoBack = back;
-                        canGoForward = forward;
-                        if (isLoading) {
-                            error = null;
-                            zoom = Double.NaN;
-                            applyZoom();
+                        BrowserTab tab = find(b);
+                        if (tab != null) {
+                            tab.url = address;
                         }
                     });
                 }
             }
 
             @Override
+            public void onTitleChange(CefBrowser b, String newTitle) {
+                client.execute(() -> {
+                    BrowserTab tab = find(b);
+                    if (tab != null) {
+                        tab.title = newTitle;
+                        BrowserData.titled(tab.url, newTitle);
+                    }
+                });
+            }
+        });
+        MCEF.getClient().addLoadHandler(new CefLoadHandlerAdapter() {
+            @Override
+            public void onLoadingStateChange(CefBrowser b, boolean isLoading, boolean back, boolean forward) {
+                client.execute(() -> {
+                    BrowserTab tab = find(b);
+                    if (tab != null) {
+                        tab.loading = isLoading;
+                        tab.canGoBack = back;
+                        tab.canGoForward = forward;
+                        if (isLoading) {
+                            tab.error = null;
+                            tab.zoom = Double.NaN;
+                            tab.applyZoom();
+                        }
+                    }
+                });
+            }
+
+            @Override
             public void onLoadEnd(CefBrowser b, CefFrame frame, int status) {
-                if (ours(b) && frame.isMain()) {
+                if (frame.isMain()) {
                     String address = frame.getURL();
                     client.execute(() -> {
-                        // Chromium keeps zoom per site, so each new site needs it again.
-                        zoom = Double.NaN;
-                        applyZoom();
-                        BrowserData.visited(address, title);
+                        BrowserTab tab = find(b);
+                        if (tab != null) {
+                            // Chromium keeps zoom per site, so each new site needs it again.
+                            tab.zoom = Double.NaN;
+                            tab.applyZoom();
+                            tab.script(NEW_WINDOW_SCRIPT);
+                            BrowserData.visited(address, tab.title);
+                        }
                     });
                 }
             }
@@ -348,21 +341,26 @@ public final class PhoneBrowser {
             @Override
             public void onLoadError(CefBrowser b, CefFrame frame, CefLoadHandler.ErrorCode code, String text, String failedUrl) {
                 // ERR_ABORTED is a page replaced by another before it finished: not a failure.
-                if (ours(b) && frame.isMain() && code != CefLoadHandler.ErrorCode.ERR_ABORTED) {
-                    client.execute(() -> error = text == null || text.isEmpty() ? code.name() : text);
+                if (frame.isMain() && code != CefLoadHandler.ErrorCode.ERR_ABORTED) {
+                    client.execute(() -> {
+                        BrowserTab tab = find(b);
+                        if (tab != null) {
+                            tab.error = text == null || text.isEmpty() ? code.name() : text;
+                        }
+                    });
                 }
             }
         });
-        // MCEF does not use these handlers itself; other browsers are left as they were.
+        // MCEF does not use these handlers itself; other mods' browsers are left as they were.
         MCEF.getClient().getHandle().addLifeSpanHandler(new CefLifeSpanHandlerAdapter() {
             @Override
             public boolean onBeforePopup(CefBrowser b, CefFrame frame, String target, String name) {
-                if (ours(b)) {
-                    // A phone has one tab: links that want a new window open in this one.
-                    b.loadURL(target);
-                    return true;
+                if (find(b) == null) {
+                    return false;
                 }
-                return false;
+                // Links that want a new window open in a new tab.
+                client.execute(() -> openFrom(b, target));
+                return true;
             }
         });
         CefResourceRequestHandler mobile = new CefResourceRequestHandlerAdapter() {
@@ -374,11 +372,65 @@ public final class PhoneBrowser {
         };
         MCEF.getClient().getHandle().addRequestHandler(new CefRequestHandlerAdapter() {
             @Override
+            public boolean onBeforeBrowse(CefBrowser b, CefFrame frame, CefRequest request, boolean userGesture,
+                                          boolean isRedirect) {
+                // The page script below sends new windows here, as this build of Chromium does
+                // not always ask about them.
+                String address = request.getURL();
+                if (address != null && address.startsWith(NEW_TAB) && isOurs(b)) {
+                    String target = URLDecoder.decode(address.substring(NEW_TAB.length()), StandardCharsets.UTF_8);
+                    client.execute(() -> openFrom(b, target));
+                    return true;
+                }
+                return false;
+            }
+
+            @Override
             public CefResourceRequestHandler getResourceRequestHandler(CefBrowser b, CefFrame frame, CefRequest request,
                     boolean navigation, boolean download, String initiator, BoolRef disableDefault) {
-                return ours(b) && BrowserData.mobile() ? mobile : null;
+                return BrowserData.mobile() && isOurs(b) ? mobile : null;
             }
         });
         BlockPhone.LOGGER.info("BlockPhone browser ready");
+    }
+
+    /** Opens a page a tab asked to show in a new window, in a new tab next to it. */
+    private static void openFrom(CefBrowser b, @Nullable String target) {
+        BrowserTab opener = find(b);
+        if (opener == null || target == null || target.isEmpty() || target.startsWith("javascript:")) {
+            return;
+        }
+        BrowserTab tab = new BrowserTab(target, opener.tall);
+        tab.width = opener.width;
+        tab.height = opener.height;
+        if (TABS.get(current) == opener) {
+            add(tab);
+        } else {
+            TABS.add(tab);
+        }
+        tab.load(target);
+        BrowserScreen.tabOpened();
+    }
+
+    /**
+     * Run in each page: links that open a new window, and window.open, go to {@link #NEW_TAB}
+     * with the address, which opens it in a new tab.
+     */
+    static final String NEW_WINDOW_SCRIPT = "(()=>{if(window.__blockphone)return;window.__blockphone=1;"
+            + "const go=u=>{try{u=new URL(u,location.href).href}catch(e){return}location.href='" + "https://blockphone-new-tab.invalid/#"
+            + "'+encodeURIComponent(u)};"
+            + "document.addEventListener('click',e=>{const a=e.target&&e.target.closest&&e.target.closest('a[target]');"
+            + "if(a&&a.href&&!['_self','_top','_parent',''].includes(a.target)&&e.button===0){e.preventDefault();e.stopPropagation();go(a.href)}},true);"
+            + "window.open=function(u){if(u)go(u);return null};})()";
+    private static final String NEW_TAB = "https://blockphone-new-tab.invalid/#";
+
+    /** Called on Chromium's threads: compares without touching the list's order. */
+    private static boolean isOurs(CefBrowser b) {
+        for (BrowserTab tab : TABS) {
+            if (tab.browser == b) {
+                return true;
+            }
+        }
+        return false;
     }
 }

@@ -241,11 +241,12 @@ public final class HandheldPhone {
     private static void paint(DrawContext ctx) {
         int w = HandheldScreenTexture.WIDTH;
         int h = HandheldScreenTexture.HEIGHT;
+        if (view != null && view.screenImage() != null) {
+            ctx.fill(0, 0, w, h, 0xFF000000);
+            return; // Drawn straight onto the phone, at its own resolution.
+        }
         if (view != null && view.landscape()) {
             ctx.fill(0, 0, w, h, 0xFF000000);
-            if (view.screenImage() != null) {
-                return; // Drawn straight onto the phone, at its own resolution.
-            }
             // Sideways: draw on a wide area turned to fit the upright texture; the phone model
             // is turned the other way, so it reads upright.
             ctx.getMatrices().push();

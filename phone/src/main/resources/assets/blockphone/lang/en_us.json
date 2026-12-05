@@ -240,5 +240,9 @@
   "spotify.blockphone.premium_note": "Without Premium you can see what plays, search and browse, but Spotify does not let apps press play or skip.",
   "spotify.blockphone.connection": "Connection",
   "spotify.blockphone.no_client_id": "No Client ID yet",
-  "spotify.blockphone.privacy": "Your login is kept on this computer in blockphone/spotify.json. Log out to remove it."
+  "spotify.blockphone.privacy": "Your login is kept on this computer in blockphone/spotify.json. Log out to remove it.",
+  "browser.blockphone.tabs": "Tabs (%s)",
+  "browser.blockphone.new_tab": "New tab",
+  "browser.blockphone.new_tab_full": "New tab (closes the oldest)",
+  "browser.blockphone.new_tab_title": "New tab"
 }

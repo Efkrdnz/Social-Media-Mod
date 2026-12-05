@@ -54,7 +54,11 @@ The **Browser** is a real web browser (Chromium) on your phone. It needs the **M
 
 Type in the bar at the top to search (Google by default; DuckDuckGo and Bing in the app's settings) or to go to an address. Click and type in pages as on a computer; scroll with the mouse wheel. The top bar has back, forward, reload, bookmark, the start page and back to the phone; the start page shows shortcuts, bookmarks and recent pages. Sites get their phone versions and are zoomed to fit; that can be turned off in settings, where you can also clear history and sign out of all sites.
 
-Opening the Browser turns the phone on its side and zooms in until the browser fills your screen; closing it (Escape, or the phone button at the top right) turns it back. Pages keep running when you close the Browser: a video keeps playing on the phone in your hand, which is held sideways for it, so you can watch while you walk around. In hand, Enter plays or pauses, Up and Down scroll, Left and Right go back and forward, Backspace puts the page away, and right-click opens it full screen again. Leaving the world closes the page. Bookmarks and history are saved on your computer in `blockphone/browser.json`.
+Opening the Browser zooms the phone up until it fills your screen. Each tab is held **upright** (tall: a phone-shaped page down the middle of your screen, so sites use their phone layout and Instagram Reels, TikTok and YouTube Shorts fit) or **sideways** (wide: the whole screen, for videos); the rotate button turns it, and the phone turns with it. Upright, the address is at the top and the buttons at the bottom, as on a phone; sideways, they are all in the top bar. Close it with Escape or the phone button.
+
+**Tabs**: the box with a number shows all your tabs with live previews. Tap one to switch, **x** to close it, **New tab** for another (up to 8). Links that open a new window open in a new tab. Videos in a tab you leave are paused.
+
+Pages keep running when you close the Browser: the current tab plays on in the phone in your hand, held upright or sideways like the tab, so you can watch or scroll Reels while you walk around. In hand, Up and Down scroll (one Reel at a time), Enter plays or pauses, Left and Right go back and forward, Backspace puts the page away, and right-click opens it full screen again. Leaving the world closes the pages; the tabs stay and load again. Sites stay logged in between game sessions. Bookmarks and history are saved on your computer in `blockphone/browser.json`.
 
 ## Spotify
 

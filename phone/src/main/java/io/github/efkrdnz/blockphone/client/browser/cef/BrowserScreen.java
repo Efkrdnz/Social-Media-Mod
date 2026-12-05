@@ -10,6 +10,7 @@ import io.github.efkrdnz.blockphone.client.screen.ScrollingAppScreen;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.widget.TextFieldWidget;
@@ -22,11 +23,11 @@ import org.jetbrains.annotations.Nullable;
 import org.lwjgl.glfw.GLFW;
 
 /**
- * The Browser, full screen and sideways. Opening it turns the phone on its side and zooms in
- * until its screen fills yours; closing it does the same backwards. A bar at the top has the
- * address (which also searches) and the buttons; the page is a real Chromium page from MCEF,
- * with mouse and keyboard passed through. With no page open, a start page shows shortcuts,
- * bookmarks and recent pages.
+ * The Browser, zoomed up from the phone until it fills your screen. Each tab is held upright
+ * (tall, a phone-shaped page down the middle of your screen: sites use their phone layout, and
+ * Reels and Shorts fit) or sideways (wide, the whole screen, for videos); the rotate button
+ * turns it. Upright, the address is at the top and the buttons at the bottom, as on a phone;
+ * sideways, everything is in one bar at the top. The tabs button shows every tab.
  */
 public class BrowserScreen extends Screen {
     public static final int CHROME = 0xFF26262F;
@@ -38,7 +39,8 @@ public class BrowserScreen extends Screen {
     private static final int ROW = 20;
     private static final long OPEN_MS = 520;
     private static final long CLOSE_MS = 420;
-    /** Share of the animation spent turning; the rest zooms. */
+    private static final long TURN_MS = 260;
+    /** Share of the sideways animation spent turning; the rest zooms. */
     private static final float TURN_PART = 0.45F;
 
     private record Shortcut(String label, String url, int color) {
@@ -46,12 +48,10 @@ public class BrowserScreen extends Screen {
 
     private static final List<Shortcut> SHORTCUTS = List.of(
             new Shortcut("Google", "https://www.google.com", 0xFF3A6FC4),
-            new Shortcut("Wikipedia", "https://en.wikipedia.org", 0xFF6A6A78),
             new Shortcut("YouTube", "https://m.youtube.com", 0xFFC04040),
+            new Shortcut("Insta", "https://www.instagram.com", 0xFFC0407A),
+            new Shortcut("Wikipedia", "https://en.wikipedia.org", 0xFF6A6A78),
             new Shortcut("MC Wiki", "https://minecraft.wiki", 0xFF3F8F4F));
-
-    /** Whether the start page is showing instead of the page; kept between openings. */
-    private static boolean onStart = true;
 
     private record Hit(int x, int y, int w, int h, Runnable action) {
     }
@@ -63,34 +63,46 @@ public class BrowserScreen extends Screen {
     /** Keys go to the page after it was clicked, until the address bar is. */
     private boolean pageFocused;
     private double startScroll;
+    private double tabsScroll;
+    private boolean showingTabs;
     private boolean draggingPage;
     private long openedAt = -1;
     private long closingAt = -1;
-    @Nullable
-    private Screen closeTo;
+    /** When the phone was last turned between upright and sideways, for its little animation. */
+    private long turnedAt = -1;
+
+    // Layout, worked out in init: the phone-shaped panel and the page inside it.
+    private boolean tall;
+    private int panelX;
+    private int panelW;
+    private int pageTop;
+    private int pageBottom;
 
     public BrowserScreen(@Nullable Screen parent) {
         super(Text.translatable("app.blockphone.browser"));
         this.parent = parent;
-        if (!PhoneBrowser.exists() && PhoneBrowser.url().isEmpty()) {
-            onStart = true;
-        }
+    }
+
+    private static BrowserTab tab() {
+        return PhoneBrowser.tab();
     }
 
     @Override
     protected void init() {
-        address = new TextFieldWidget(textRenderer, 3 * BUTTON + 8, 4, Math.max(20, width - 6 * BUTTON - 16), 10,
+        layout();
+        int fieldLeft = fieldLeft();
+        address = new TextFieldWidget(textRenderer, fieldLeft + 4, 4, Math.max(20, fieldRight() - fieldLeft - 8), 10,
                 Text.translatable("browser.blockphone.address"));
         address.setMaxLength(2048);
         address.setDrawsBackground(false);
         address.setPlaceholder(Text.translatable("browser.blockphone.search_hint").formatted(Formatting.GRAY));
-        address.setText(onStart ? "" : addressText());
+        address.setText(tab().onStart() ? "" : addressText());
         addSelectableChild(address);
         if (openedAt < 0) {
             openedAt = Util.getMeasuringTimeMs();
             PhoneSounds.click();
         }
-        if (onStart) {
+        if (tab().onStart() && !showingTabs) {
             setInitialFocus(address);
         } else {
             PhoneBrowser.restore();
@@ -98,11 +110,51 @@ public class BrowserScreen extends Screen {
         resizeBrowser();
     }
 
+    /** The phone's screen shape, so the upright page has the shape the phone grows into. */
+    private float phoneShape() {
+        PhoneFrame frame = PhoneFrame.centered(width, height);
+        return frame.screenWidth() / (float) (frame.screenBottom() - frame.screenTop());
+    }
+
+    private void layout() {
+        tall = tab().tall();
+        panelW = tall ? Math.min(width, Math.round(height * phoneShape())) : width;
+        panelX = (width - panelW) / 2;
+        pageTop = BAR;
+        pageBottom = height - (tall ? BAR : 0);
+    }
+
+    private int fieldLeft() {
+        return tall ? panelX + 3 : panelX + 3 * BUTTON + 4;
+    }
+
+    private int fieldRight() {
+        return tall ? panelX + panelW - BUTTON - 3 : panelX + panelW - 5 * BUTTON - 4;
+    }
+
+    /** Lays everything out again after the tab or its shape changed. */
+    private void relayout() {
+        String typed = address != null && address.isFocused() ? address.getText() : null;
+        clearAndInit();
+        if (typed != null) {
+            address.setText(typed);
+        }
+    }
+
+    /** A page asked for a new window, which opened as a tab: show it. */
+    static void tabOpened() {
+        if (MinecraftClient.getInstance().currentScreen instanceof BrowserScreen screen) {
+            screen.showingTabs = false;
+            screen.pageFocused = true;
+            screen.relayout();
+        }
+    }
+
     @Override
     public void removed() {
         PhoneBrowser.unfocus();
-        // Leaving with a page open: it carries on, sideways, on the phone in your hand.
-        if (!onStart && PhoneBrowser.exists() && HandheldPhone.viewType() != BrowserHandheldView.class) {
+        // Leaving with a page open: it carries on in the phone in your hand.
+        if (!tab().onStart() && PhoneBrowser.exists() && HandheldPhone.viewType() != BrowserHandheldView.class) {
             HandheldPhone.show(new BrowserHandheldView());
         }
     }
@@ -138,7 +190,7 @@ public class BrowserScreen extends Screen {
             return;
         }
         PhoneSounds.click();
-        closeTo = parent;
+        showingTabs = false;
         closingAt = Util.getMeasuringTimeMs();
         setFocused(null);
         address.setFocused(false);
@@ -158,25 +210,23 @@ public class BrowserScreen extends Screen {
     }
 
     private void resizeBrowser() {
-        int w = client.getWindow().getFramebufferWidth();
-        int h = client.getWindow().getFramebufferHeight() - (int) Math.round(BAR * scale());
-        PhoneBrowser.resize(w, h);
+        PhoneBrowser.resize((int) Math.round(panelW * scale()), (int) Math.round((pageBottom - pageTop) * scale()));
     }
 
     private boolean inPage(double mouseX, double mouseY) {
-        return mouseY >= BAR && mouseY < height;
+        return mouseX >= panelX && mouseX < panelX + panelW && mouseY >= pageTop && mouseY < pageBottom;
     }
 
     private int pageX(double mouseX) {
-        return (int) (mouseX * scale());
+        return (int) ((mouseX - panelX) * scale());
     }
 
     private int pageY(double mouseY) {
-        return (int) ((mouseY - BAR) * scale());
+        return (int) ((mouseY - pageTop) * scale());
     }
 
     private boolean showingPage() {
-        return fullyOpen() && !onStart && PhoneBrowser.browser() != null;
+        return fullyOpen() && !showingTabs && !tab().onStart() && PhoneBrowser.browser() != null;
     }
 
     // ---- drawing ----
@@ -186,31 +236,60 @@ public class BrowserScreen extends Screen {
         hits.clear();
         float p = progress();
         if (closingAt >= 0 && p <= 0) {
-            client.setScreen(closeTo);
+            client.setScreen(parent);
             return;
         }
         if (p < 1) {
             renderBackground(ctx, mouseX, mouseY, delta);
-            renderTurning(ctx, p);
+            renderZooming(ctx, p);
             return;
         }
-        ctx.fill(0, 0, width, height, 0xFF15151C);
-        renderPage(ctx, 0, BAR, width, height, mouseX, mouseY);
-        renderBar(ctx, mouseX, mouseY);
-        address.render(ctx, mouseX, mouseY, delta);
+        if (tall) {
+            renderBackground(ctx, mouseX, mouseY, delta);
+        }
+        float turning = turnedAt < 0 ? 1 : MathHelper.clamp((Util.getMeasuringTimeMs() - turnedAt) / (float) TURN_MS, 0, 1);
+        var matrices = ctx.getMatrices();
+        matrices.push();
+        if (turning < 1) {
+            // Just turned: the new shape swings in from the old one.
+            float t = ease(turning);
+            matrices.translate(width / 2f, height / 2f, 0);
+            matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees((tall ? -90 : 90) * (1 - t)));
+            float s = MathHelper.lerp(t, 0.6F, 1);
+            matrices.scale(s, s, 1);
+            matrices.translate(-width / 2f, -height / 2f, 0);
+        }
+        ctx.fill(panelX, 0, panelX + panelW, height, 0xFF15151C);
+        if (tall) {
+            ctx.fill(panelX - 1, 0, panelX, height, 0xFF0B0B10);
+            ctx.fill(panelX + panelW, 0, panelX + panelW + 1, height, 0xFF0B0B10);
+        }
+        if (showingTabs) {
+            renderTabs(ctx, mouseX, mouseY);
+        } else {
+            renderPage(ctx, mouseX, mouseY);
+        }
+        renderBars(ctx, mouseX, mouseY);
+        if (!showingTabs) {
+            address.render(ctx, mouseX, mouseY, delta);
+        }
+        matrices.pop();
     }
 
-    /** The phone turning on its side and growing until its screen is yours. */
-    private void renderTurning(DrawContext ctx, float p) {
+    /**
+     * The phone growing until its screen is the browser. Sideways tabs turn the phone on its
+     * side first; upright ones grow straight up.
+     */
+    private void renderZooming(DrawContext ctx, float p) {
         PhoneFrame frame = PhoneFrame.centered(width, height);
-        float turn = ease(p / TURN_PART);
-        float zoom = ease((p - TURN_PART) / (1 - TURN_PART));
+        float turn = tall ? 0 : ease(p / TURN_PART);
+        float zoom = tall ? ease(p) : ease((p - TURN_PART) / (1 - TURN_PART));
         float sw = frame.screenWidth();
         float sh = frame.screenBottom() - frame.screenTop();
         float scx = frame.screenLeft() + sw / 2;
         float scy = frame.screenTop() + sh / 2;
-        // Sideways, the screen is sh wide and sw tall; grow it until it covers the window.
-        float target = Math.max(width / sh, height / sw);
+        // Upright the screen grows to the window's height; sideways (sh wide, sw tall) it covers the window.
+        float target = tall ? height / sh : Math.max(width / sh, height / sw);
         float scale = MathHelper.lerp(zoom, 1, target);
         float cx = MathHelper.lerp(zoom, scx, width / 2f);
         float cy = MathHelper.lerp(zoom, scy, height / 2f);
@@ -225,85 +304,135 @@ public class BrowserScreen extends Screen {
         ctx.fill(frame.screenLeft(), frame.screenTop(), frame.screenRight(), frame.screenBottom(), 0xFF15151C);
         matrices.pop();
 
-        if (turn >= 1) {
-            // Upright again on screen: draw the browser into the sideways screen.
-            int w = Math.round(sh * scale);
-            int h = Math.round(sw * scale);
+        if (tall || turn >= 1) {
+            // Square to the screen: draw the browser into the phone's screen as it grows.
+            int w = Math.round((tall ? sw : sh) * scale);
+            int h = Math.round((tall ? sh : sw) * scale);
             int x1 = Math.max(0, Math.round(cx - w / 2f));
             int y1 = Math.max(0, Math.round(cy - h / 2f));
             int x2 = Math.min(width, Math.round(cx + w / 2f));
             int y2 = Math.min(height, Math.round(cy + h / 2f));
             int bar = Math.max(2, Math.round(BAR * (y2 - y1) / (float) height));
+            int bottomBar = tall ? bar : 0;
             ctx.fill(x1, y1, x2, y1 + bar, CHROME);
-            if (!onStart) {
-                PhoneBrowser.draw(ctx, x1, y1 + bar, x2 - x1, y2 - y1 - bar, 1f);
+            ctx.fill(x1, y2 - bottomBar, x2, y2, CHROME);
+            if (!tab().onStart()) {
+                PhoneBrowser.draw(ctx, x1, y1 + bar, x2 - x1, y2 - y1 - bar - bottomBar);
             }
         }
     }
 
-    private void renderBar(DrawContext ctx, int mouseX, int mouseY) {
-        ctx.fill(0, 0, width, BAR, CHROME);
-        ctx.fill(0, BAR - 1, width, BAR, 0xFF0B0B10);
-        int fieldLeft = 3 * BUTTON + 4;
-        int fieldRight = width - 3 * BUTTON - 4;
-        ctx.fill(fieldLeft, 2, fieldRight, BAR - 3, address.isFocused() ? 0xFF101016 : 0xFF1A1A22);
-        if (!address.isFocused() && !onStart && !PhoneBrowser.url().isEmpty()) {
-            // Unfocused, show the address the way phones do: the site, or the words searched for.
-            String url = PhoneBrowser.url();
-            String search = BrowserData.searchText(url);
-            String shown = search != null ? search : url.startsWith("https://") ? BrowserData.shortUrl(url) : url;
-            address.setVisible(false);
-            ctx.drawText(textRenderer, textRenderer.trimToWidth(shown, fieldRight - fieldLeft - 8), fieldLeft + 4, 4, 0xFFD0D0D8, false);
-            hits.add(new Hit(fieldLeft, 0, fieldRight - fieldLeft, BAR, this::focusAddress));
-        } else {
-            address.setVisible(true);
-        }
-
-        boolean page = !onStart && !PhoneBrowser.url().isEmpty();
+    private void renderBars(DrawContext ctx, int mouseX, int mouseY) {
+        int right = panelX + panelW;
+        ctx.fill(panelX, 0, right, BAR, CHROME);
+        ctx.fill(panelX, BAR - 1, right, BAR, 0xFF0B0B10);
+        boolean start = tab().onStart();
+        boolean page = !start && !PhoneBrowser.url().isEmpty();
         boolean starred = page && BrowserData.isBookmarked(PhoneBrowser.url());
-        button(ctx, 0, BrowserIcons.BACK, onStart ? !PhoneBrowser.url().isEmpty() : true, 0, mouseX, mouseY, this::back);
-        button(ctx, BUTTON, BrowserIcons.FORWARD, !onStart && PhoneBrowser.canGoForward(), 0, mouseX, mouseY, PhoneBrowser::goForward);
-        button(ctx, 2 * BUTTON, PhoneBrowser.loading() && !onStart ? BrowserIcons.STOP : BrowserIcons.RELOAD, page, 0, mouseX, mouseY,
-                this::reload);
-        button(ctx, width - 3 * BUTTON, starred ? BrowserIcons.STAR_FULL : BrowserIcons.STAR, page, starred ? 0xFFE8C040 : 0,
-                mouseX, mouseY, this::star);
-        button(ctx, width - 2 * BUTTON, BrowserIcons.HOME, !onStart, 0, mouseX, mouseY, this::home);
-        button(ctx, width - BUTTON, BrowserIcons.PHONE, true, 0, mouseX, mouseY, this::close);
+        int fieldLeft = fieldLeft();
+        int fieldRight = fieldRight();
 
-        if (PhoneBrowser.loading() && !onStart) {
-            // A bar that sweeps along under the top bar while the page loads.
-            int seg = width / 4;
-            int x = (int) ((Util.getMeasuringTimeMs() / 3) % (width + seg)) - seg;
-            ctx.fill(Math.max(0, x), BAR - 2, Math.min(width, x + seg), BAR, ACCENT);
-        }
-    }
-
-    private void button(DrawContext ctx, int x, String[] icon, boolean enabled, int color, int mouseX, int mouseY, Runnable action) {
-        boolean hover = enabled && mouseX >= x && mouseX < x + BUTTON && mouseY >= 0 && mouseY < BAR;
-        if (hover) {
-            ctx.fill(x + 1, 1, x + BUTTON - 1, BAR - 2, 0xFF34343F);
-        }
-        int c = !enabled ? 0xFF4A4A56 : color != 0 ? color : hover ? 0xFFFFFFFF : 0xFFC8C8D0;
-        ScrollingAppScreen.drawPattern(ctx, icon, x + (BUTTON - 7) / 2, 4, c);
-        if (enabled) {
-            hits.add(new Hit(x, 0, BUTTON, BAR, action));
-        }
-    }
-
-    private void renderPage(DrawContext ctx, int left, int top, int w, int bottom, int mouseX, int mouseY) {
-        if (!PhoneBrowser.ready()) {
-            drawCentered(ctx, Text.translatable("browser.blockphone.engine_loading"), top + 40, MUTED);
-        } else if (onStart) {
-            renderStart(ctx, top, bottom, mouseX, mouseY);
+        if (showingTabs) {
+            Text heading = Text.translatable("browser.blockphone.tabs", PhoneBrowser.tabs().size());
+            ctx.drawText(textRenderer, heading, fieldLeft + 4, 4, TEXT, false);
         } else {
-            ctx.fill(left, top, left + w, bottom, 0xFFFFFFFF);
-            if (!PhoneBrowser.draw(ctx, left, top, w, bottom - top, 1f)) {
-                drawCentered(ctx, Text.translatable("browser.blockphone.loading"), top + 40, 0xFF707080);
+            ctx.fill(fieldLeft, 2, fieldRight, BAR - 3, address.isFocused() ? 0xFF101016 : 0xFF1A1A22);
+            if (!address.isFocused() && page) {
+                // Unfocused, show the address the way phones do: the site, or the words searched for.
+                String url = PhoneBrowser.url();
+                String search = BrowserData.searchText(url);
+                String shown = search != null ? search : url.startsWith("https://") ? BrowserData.shortUrl(url) : url;
+                address.setVisible(false);
+                ctx.drawText(textRenderer, textRenderer.trimToWidth(shown, fieldRight - fieldLeft - 8), fieldLeft + 4, 4, 0xFFD0D0D8, false);
+                hits.add(new Hit(fieldLeft, 0, fieldRight - fieldLeft, BAR, this::focusAddress));
+            } else {
+                address.setVisible(true);
+            }
+        }
+
+        boolean canBack = showingTabs || (start ? !PhoneBrowser.url().isEmpty() : true);
+        Button back = new Button(BrowserIcons.BACK, canBack, 0, this::back);
+        Button forward = new Button(BrowserIcons.FORWARD, !showingTabs && !start && PhoneBrowser.canGoForward(), 0, PhoneBrowser::goForward);
+        Button reload = new Button(PhoneBrowser.loading() && !start ? BrowserIcons.STOP : BrowserIcons.RELOAD,
+                !showingTabs && page, 0, this::reload);
+        Button star = new Button(starred ? BrowserIcons.STAR_FULL : BrowserIcons.STAR, !showingTabs && page,
+                starred ? 0xFFE8C040 : 0, this::star);
+        Button home = new Button(BrowserIcons.HOME, showingTabs || !start, 0, this::home);
+        Button tabs = new Button(null, true, showingTabs ? ACCENT : 0, this::toggleTabs);
+        Button rotate = new Button(BrowserIcons.ROTATE, true, 0, this::rotate);
+        Button phone = new Button(BrowserIcons.PHONE, true, 0, this::close);
+
+        if (tall) {
+            button(ctx, right - BUTTON, 0, phone, mouseX, mouseY);
+            // The other buttons go in a bar along the bottom, as on a phone.
+            int top = height - BAR;
+            ctx.fill(panelX, top, right, height, CHROME);
+            ctx.fill(panelX, top, right, top + 1, 0xFF0B0B10);
+            Button[] row = {back, forward, reload, star, home, tabs, rotate};
+            float slot = panelW / (float) row.length;
+            for (int i = 0; i < row.length; i++) {
+                button(ctx, panelX + Math.round(i * slot + (slot - BUTTON) / 2), top, row[i], mouseX, mouseY);
+            }
+        } else {
+            button(ctx, panelX, 0, back, mouseX, mouseY);
+            button(ctx, panelX + BUTTON, 0, forward, mouseX, mouseY);
+            button(ctx, panelX + 2 * BUTTON, 0, reload, mouseX, mouseY);
+            button(ctx, right - 5 * BUTTON, 0, star, mouseX, mouseY);
+            button(ctx, right - 4 * BUTTON, 0, home, mouseX, mouseY);
+            button(ctx, right - 3 * BUTTON, 0, tabs, mouseX, mouseY);
+            button(ctx, right - 2 * BUTTON, 0, rotate, mouseX, mouseY);
+            button(ctx, right - BUTTON, 0, phone, mouseX, mouseY);
+        }
+
+        if (PhoneBrowser.loading() && !start && !showingTabs) {
+            // A bar that sweeps along under the top bar while the page loads.
+            int seg = panelW / 4;
+            int x = (int) ((Util.getMeasuringTimeMs() / 3) % (panelW + seg)) - seg;
+            ctx.fill(panelX + Math.max(0, x), BAR - 2, panelX + Math.min(panelW, x + seg), BAR, ACCENT);
+        }
+    }
+
+    /** A toolbar button; a null icon draws the tab count in a box, as phones do. */
+    private record Button(String[] icon, boolean enabled, int color, Runnable action) {
+    }
+
+    private void button(DrawContext ctx, int x, int y, Button b, int mouseX, int mouseY) {
+        boolean hover = b.enabled() && mouseX >= x && mouseX < x + BUTTON && mouseY >= y && mouseY < y + BAR;
+        if (hover) {
+            ctx.fill(x + 1, y + 1, x + BUTTON - 1, y + BAR - 2, 0xFF34343F);
+        }
+        int c = !b.enabled() ? 0xFF4A4A56 : b.color() != 0 ? b.color() : hover ? 0xFFFFFFFF : 0xFFC8C8D0;
+        if (b.icon() != null) {
+            ScrollingAppScreen.drawPattern(ctx, b.icon(), x + (BUTTON - 7) / 2, y + 4, c);
+        } else {
+            int bx = x + 2;
+            int by = y + 2;
+            ctx.fill(bx, by, bx + 11, by + 11, c);
+            ctx.fill(bx + 1, by + 1, bx + 10, by + 10, CHROME);
+            String count = String.valueOf(PhoneBrowser.tabs().size());
+            ctx.drawText(textRenderer, count, bx + 6 - textRenderer.getWidth(count) / 2, by + 2, c, false);
+        }
+        if (b.enabled()) {
+            hits.add(new Hit(x, y, BUTTON, BAR, b.action()));
+        }
+    }
+
+    private void renderPage(DrawContext ctx, int mouseX, int mouseY) {
+        int left = panelX;
+        int w = panelW;
+        if (!PhoneBrowser.ready()) {
+            drawCentered(ctx, Text.translatable("browser.blockphone.engine_loading"), pageTop + 40, MUTED);
+        } else if (tab().onStart()) {
+            renderStart(ctx, mouseX, mouseY);
+        } else {
+            ctx.fill(left, pageTop, left + w, pageBottom, 0xFFFFFFFF);
+            if (!PhoneBrowser.draw(ctx, left, pageTop, w, pageBottom - pageTop)) {
+                drawCentered(ctx, Text.translatable("browser.blockphone.loading"), pageTop + 40, 0xFF707080);
             }
             String error = PhoneBrowser.error();
             if (error != null && !PhoneBrowser.loading()) {
-                ctx.fill(left, top, left + w, bottom, 0xFF15151C);
-                int y = top + 40;
+                ctx.fill(left, pageTop, left + w, pageBottom, 0xFF15151C);
+                int y = pageTop + 40;
                 y += drawCentered(ctx, Text.translatable("browser.blockphone.error"), y, TEXT) + 4;
                 y += drawCentered(ctx, Text.literal(error), y, MUTED) + 4;
                 drawCentered(ctx, Text.translatable("browser.blockphone.error_hint"), y, MUTED);
@@ -312,30 +441,37 @@ public class BrowserScreen extends Screen {
     }
 
     /** Shortcuts, bookmarks and recent pages, in a column down the middle. */
-    private void renderStart(DrawContext ctx, int top, int bottom, int mouseX, int mouseY) {
-        int width = Math.min(this.width - 16, 300);
-        int left = (this.width - width) / 2;
-        ctx.enableScissor(0, top, this.width, bottom);
+    private void renderStart(DrawContext ctx, int mouseX, int mouseY) {
+        int top = pageTop;
+        int bottom = pageBottom;
+        int width = Math.min(panelW - 16, 300);
+        int left = panelX + (panelW - width) / 2;
+        ctx.enableScissor(panelX, top, panelX + panelW, bottom);
         int y = top + 14 - (int) startScroll;
         int start = y;
 
+        // As many shortcuts in a row as fit with their names; more rows when narrow.
+        int perRow = Math.max(3, Math.min(SHORTCUTS.size(), width / 52));
+        int slot = width / perRow;
         int tile = 24;
-        int slot = width / SHORTCUTS.size();
+        int rows = (SHORTCUTS.size() + perRow - 1) / perRow;
         for (int i = 0; i < SHORTCUTS.size(); i++) {
             Shortcut s = SHORTCUTS.get(i);
-            int sx = left + i * slot;
+            int inRow = Math.min(perRow, SHORTCUTS.size() - (i / perRow) * perRow);
+            int sx = left + (width - inRow * slot) / 2 + (i % perRow) * slot;
+            int ty = y + (i / perRow) * (tile + 18);
             int x = sx + (slot - tile) / 2;
-            boolean hover = mouseX >= sx && mouseX < sx + slot && mouseY >= y && mouseY < y + tile + 12 && mouseY >= top;
-            ctx.fill(x - 1, y - 1, x + tile + 1, y + tile + 1, hover ? 0xFFFFFFFF : 0xFF0B0B10);
-            ctx.fill(x, y, x + tile, y + tile, s.color());
-            ctx.fill(x, y, x + tile, y + 1, 0x30FFFFFF);
+            boolean hover = mouseX >= sx && mouseX < sx + slot && mouseY >= ty && mouseY < ty + tile + 12 && mouseY >= top;
+            ctx.fill(x - 1, ty - 1, x + tile + 1, ty + tile + 1, hover ? 0xFFFFFFFF : 0xFF0B0B10);
+            ctx.fill(x, ty, x + tile, ty + tile, s.color());
+            ctx.fill(x, ty, x + tile, ty + 1, 0x30FFFFFF);
             String letter = s.label().substring(0, 1);
-            ctx.drawText(textRenderer, letter, x + (tile - textRenderer.getWidth(letter)) / 2, y + 8, TEXT, true);
-            String label = textRenderer.trimToWidth(s.label(), slot - 2);
-            ctx.drawText(textRenderer, label, sx + (slot - textRenderer.getWidth(label)) / 2, y + tile + 3, 0xFFC8C8D0, false);
-            hits.add(new Hit(sx, y, slot, tile + 12, () -> open(s.url())));
+            ctx.drawText(textRenderer, letter, x + (tile - textRenderer.getWidth(letter) + 1) / 2, ty + 8, TEXT, true);
+            String label = textRenderer.trimToWidth(s.label(), slot - 1);
+            ctx.drawText(textRenderer, label, sx + (slot - textRenderer.getWidth(label)) / 2, ty + tile + 3, 0xFFC8C8D0, false);
+            hits.add(new Hit(sx, ty, slot, tile + 12, () -> open(s.url())));
         }
-        y += tile + 22;
+        y += rows * (tile + 18) + 4;
 
         List<BrowserData.Page> bookmarks = BrowserData.bookmarks();
         if (!bookmarks.isEmpty()) {
@@ -377,10 +513,7 @@ public class BrowserScreen extends Screen {
             ctx.fill(left, y, left + width, y + ROW, 0xFF1E1E28);
         }
         String site = BrowserData.shortUrl(page.url());
-        int letterColor = 0xFF000000 | (site.hashCode() & 0x7F7F7F) | 0x303030;
-        ctx.fill(left + 4, y + 4, left + 16, y + 16, letterColor);
-        String letter = site.isEmpty() ? "?" : site.substring(0, 1).toUpperCase(Locale.ROOT);
-        ctx.drawText(textRenderer, letter, left + 10 - textRenderer.getWidth(letter) / 2, y + 6, TEXT, false);
+        drawLetter(ctx, site, left + 4, y + 4, 12);
         int room = width - 24;
         String title = page.title().isEmpty() ? site : page.title();
         ctx.drawText(textRenderer, textRenderer.trimToWidth(title, room), left + 20, y + 2, TEXT, false);
@@ -391,10 +524,80 @@ public class BrowserScreen extends Screen {
         return y + ROW;
     }
 
+    /** A coloured square with a site's first letter, standing in for its icon. */
+    private void drawLetter(DrawContext ctx, String site, int x, int y, int size) {
+        int color = 0xFF000000 | (site.hashCode() & 0x7F7F7F) | 0x303030;
+        ctx.fill(x, y, x + size, y + size, color);
+        String letter = site.isEmpty() ? "+" : site.substring(0, 1).toUpperCase(Locale.ROOT);
+        ctx.drawText(textRenderer, letter, x + (size - textRenderer.getWidth(letter) + 1) / 2, y + (size - 7) / 2, TEXT, false);
+    }
+
+    /** Every tab as a card with a live preview: tap one to switch, x to close, + for a new tab. */
+    private void renderTabs(DrawContext ctx, int mouseX, int mouseY) {
+        int top = pageTop;
+        int bottom = pageBottom;
+        ctx.enableScissor(panelX, top, panelX + panelW, bottom);
+        int pad = 6;
+        int y = top + pad - (int) tabsScroll;
+        int start = y;
+
+        // A "new tab" button across the top.
+        int nx = panelX + pad;
+        int nw = panelW - 2 * pad;
+        boolean canNew = PhoneBrowser.canOpenTab();
+        boolean nh = mouseX >= nx && mouseX < nx + nw && mouseY >= y && mouseY < y + 16 && mouseY >= top && mouseY < bottom;
+        ctx.fill(nx, y, nx + nw, y + 16, nh ? 0xFF2E2E3A : 0xFF22222C);
+        Text label = Text.translatable(canNew ? "browser.blockphone.new_tab" : "browser.blockphone.new_tab_full");
+        int lw = textRenderer.getWidth(label) + 10;
+        ScrollingAppScreen.drawPattern(ctx, BrowserIcons.PLUS, nx + (nw - lw) / 2, y + 4, ACCENT);
+        ctx.drawText(textRenderer, label, nx + (nw - lw) / 2 + 10, y + 4, TEXT, false);
+        hits.add(new Hit(nx, Math.max(y, top), nw, 16, this::newTab));
+        y += 16 + pad;
+
+        List<BrowserTab> tabs = PhoneBrowser.tabs();
+        int cols = tall ? 2 : Math.max(2, Math.min(4, panelW / 140));
+        int cardW = (panelW - pad * (cols + 1)) / cols;
+        int thumbH = Math.round(cardW * (tall ? 1.3F : 0.62F));
+        int cardH = 12 + thumbH;
+        for (int i = 0; i < tabs.size(); i++) {
+            BrowserTab t = tabs.get(i);
+            int index = i;
+            int cx = panelX + pad + (i % cols) * (cardW + pad);
+            int cy = y + (i / cols) * (cardH + pad);
+            if (cy + cardH < top || cy > bottom) {
+                continue;
+            }
+            boolean current = i == PhoneBrowser.currentIndex();
+            boolean hover = mouseX >= cx && mouseX < cx + cardW && mouseY >= cy && mouseY < cy + cardH && mouseY >= top && mouseY < bottom;
+            ctx.fill(cx - 1, cy - 1, cx + cardW + 1, cy + cardH + 1, current ? ACCENT : hover ? 0xFF6A6A78 : 0xFF0B0B10);
+            ctx.fill(cx, cy, cx + cardW, cy + 12, current ? 0xFF2C3E60 : 0xFF2A2A34);
+            String name = t.onStart() ? Text.translatable("browser.blockphone.new_tab_title").getString() : t.title();
+            ctx.drawText(textRenderer, textRenderer.trimToWidth(name, cardW - 16), cx + 3, cy + 2, TEXT, false);
+            int xx = cx + cardW - 10;
+            boolean xHover = mouseX >= xx - 2 && mouseX < xx + 9 && mouseY >= cy && mouseY < cy + 12;
+            ScrollingAppScreen.drawPattern(ctx, BrowserIcons.CLOSE, xx, cy + 3, xHover ? 0xFFFF8080 : 0xFFB0B0BC);
+            ctx.fill(cx, cy + 12, cx + cardW, cy + cardH, 0xFF1E1E28);
+            if (t.onStart() || !t.drawPreview(ctx, cx, cy + 12, cardW, thumbH)) {
+                drawLetter(ctx, t.onStart() ? "" : BrowserData.shortUrl(t.url()), cx + (cardW - 16) / 2, cy + 12 + (thumbH - 16) / 2, 16);
+            }
+            // The close button is checked first, as it sits on the card.
+            hits.add(new Hit(xx - 3, Math.max(cy, top), 13, 12, () -> {
+                PhoneBrowser.closeTab(index);
+                relayout();
+            }));
+            hits.add(new Hit(cx, Math.max(cy, top), cardW, Math.min(cy + cardH, bottom) - Math.max(cy, top), () -> selectTab(index)));
+        }
+        int rows = (tabs.size() + cols - 1) / cols;
+        y += rows * (cardH + pad);
+        ctx.disableScissor();
+        int contentHeight = y - start + pad;
+        tabsScroll = Math.max(0, Math.min(tabsScroll, Math.max(0, contentHeight - (bottom - top))));
+    }
+
     private int drawCentered(DrawContext ctx, Text text, int y, int color) {
         int h = 0;
-        for (var line : textRenderer.wrapLines(text, Math.min(width - 20, 300))) {
-            ctx.drawText(textRenderer, line, (width - textRenderer.getWidth(line)) / 2, y + h, color, false);
+        for (var line : textRenderer.wrapLines(text, Math.min(panelW - 20, 300))) {
+            ctx.drawText(textRenderer, line, panelX + (panelW - textRenderer.getWidth(line)) / 2, y + h, color, false);
             h += 10;
         }
         return h;
@@ -413,13 +616,13 @@ public class BrowserScreen extends Screen {
         PhoneBrowser.unfocus();
     }
 
-    /** Opens an address or searches for what was typed. */
+    /** Opens an address or searches for what was typed, in the current tab. */
     public void open(String typed) {
         String url = BrowserData.toUrl(typed);
         if (url.isEmpty() || !PhoneBrowser.ready()) {
             return;
         }
-        onStart = false;
+        showingTabs = false;
         resizeBrowser();
         PhoneBrowser.load(url);
         resizeBrowser();
@@ -430,11 +633,14 @@ public class BrowserScreen extends Screen {
     }
 
     private void back() {
-        if (onStart) {
-            // Back from the start page returns to the page that was open.
-            onStart = false;
+        if (showingTabs) {
+            showingTabs = false;
+            relayout();
+        } else if (tab().onStart()) {
+            // Back from the start page returns to the page that was open in this tab.
+            tab().start = false;
             PhoneBrowser.restore();
-            resizeBrowser();
+            relayout();
         } else if (PhoneBrowser.canGoBack()) {
             PhoneBrowser.goBack();
         } else {
@@ -452,13 +658,45 @@ public class BrowserScreen extends Screen {
     }
 
     private void home() {
-        onStart = true;
+        showingTabs = false;
+        tab().start = true;
         startScroll = 0;
-        address.setText("");
+        PhoneBrowser.unfocus();
+        relayout();
         setFocused(address);
         address.setFocused(true);
         pageFocused = false;
+    }
+
+    private void toggleTabs() {
+        showingTabs = !showingTabs;
+        tabsScroll = 0;
+        pageFocused = false;
         PhoneBrowser.unfocus();
+        relayout();
+    }
+
+    private void newTab() {
+        PhoneBrowser.newTab();
+        showingTabs = false;
+        startScroll = 0;
+        relayout();
+        setFocused(address);
+        address.setFocused(true);
+    }
+
+    private void selectTab(int index) {
+        PhoneBrowser.select(index);
+        showingTabs = false;
+        pageFocused = !tab().onStart();
+        relayout();
+    }
+
+    /** Turns the phone: upright for most sites, Reels and Shorts; sideways for videos. */
+    private void rotate() {
+        tab().tall = !tab().tall();
+        turnedAt = Util.getMeasuringTimeMs();
+        relayout();
     }
 
     // ---- input ----
@@ -483,6 +721,12 @@ public class BrowserScreen extends Screen {
             browser.setFocus(true);
             browser.sendMousePress(pageX(mouseX), pageY(mouseY), button);
             draggingPage = true;
+            return true;
+        }
+        if (tall && (mouseX < panelX || mouseX >= panelX + panelW)) {
+            // A click beside the phone puts the page away, like clicking outside a window.
+            pageFocused = false;
+            PhoneBrowser.unfocus();
             return true;
         }
         pageFocused = false;
@@ -521,7 +765,11 @@ public class BrowserScreen extends Screen {
             PhoneBrowser.browser().sendMouseWheel(pageX(mouseX), pageY(mouseY), verticalAmount, 0);
             return true;
         }
-        if (onStart) {
+        if (showingTabs) {
+            tabsScroll = Math.max(0, tabsScroll - verticalAmount * 24);
+            return true;
+        }
+        if (tab().onStart()) {
             startScroll = Math.max(0, startScroll - verticalAmount * 18);
             return true;
         }
@@ -533,12 +781,16 @@ public class BrowserScreen extends Screen {
         if (!fullyOpen()) {
             return true;
         }
+        if (showingTabs && keyCode == GLFW.GLFW_KEY_ESCAPE) {
+            back();
+            return true;
+        }
         if (address.isFocused()) {
             if (keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER) {
                 open(address.getText());
                 return true;
             }
-            if (keyCode == GLFW.GLFW_KEY_ESCAPE && !onStart) {
+            if (keyCode == GLFW.GLFW_KEY_ESCAPE && !tab().onStart()) {
                 // Escape leaves the address bar first, as in a desktop browser.
                 setFocused(null);
                 address.setFocused(false);

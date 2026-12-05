@@ -14,8 +14,8 @@ import net.minecraft.util.Identifier;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * The open page on the phone in your hand, held sideways like a phone playing a video, which
- * keeps playing as you walk. Enter plays or pauses, Up and Down scroll, Left and Right go back
+ * The open page on the phone in your hand, which keeps playing as you walk: held sideways for a
+ * wide tab, like a phone playing a video, and upright for a tall one (Reels, Shorts). Enter plays or pauses, Up and Down scroll, Left and Right go back
  * and forward; right-click opens the Browser full screen again.
  */
 public class BrowserHandheldView implements HandheldView {
@@ -27,7 +27,8 @@ public class BrowserHandheldView implements HandheldView {
 
     @Override
     public boolean landscape() {
-        return true;
+        // Held the way the tab is: sideways for a wide tab, upright for a tall one.
+        return !PhoneBrowser.tab().tall();
     }
 
     @Override

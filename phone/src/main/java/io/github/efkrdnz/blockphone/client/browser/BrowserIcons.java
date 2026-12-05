@@ -77,6 +77,35 @@ public final class BrowserIcons {
             "...o...",
     };
 
+    /** Turn the phone: upright or sideways. */
+    public static final String[] ROTATE = {
+            "oooo...",
+            "o..o...",
+            "o..o.o.",
+            "o..o..o",
+            "o..oooo",
+            "o.....o",
+            "ooooooo",
+    };
+    public static final String[] PLUS = {
+            "...o...",
+            "...o...",
+            "...o...",
+            "ooooooo",
+            "...o...",
+            "...o...",
+            "...o...",
+    };
+    public static final String[] CLOSE = {
+            "o.....o",
+            ".o...o.",
+            "..o.o..",
+            "...o...",
+            "..o.o..",
+            ".o...o.",
+            "o.....o",
+    };
+
     private BrowserIcons() {
     }
 }
