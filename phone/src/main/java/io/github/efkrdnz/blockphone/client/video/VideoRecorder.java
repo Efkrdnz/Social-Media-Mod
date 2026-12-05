@@ -35,7 +35,8 @@ import org.lwjgl.opengl.GL30;
 /**
  * Films the world into an MP4: each frame is cropped and scaled on the GPU, read back
  * without stalling (through pixel buffers, a frame late), and piped to FFmpeg on a
- * background thread. The microphone is recorded alongside and the two are put together
+ * background thread. The microphone and the game's own sounds ({@link GameAudioRecorder})
+ * are recorded alongside, and everything is put together
  * when filming stops.
  *
  * <p>Frames are taken at a steady {@value #FPS} per second of real time: when the game
@@ -77,11 +78,14 @@ public final class VideoRecorder {
     private final Path work;
     private final Path videoOnly;
     private final Path audio;
+    private final Path gameAudio;
     private final JsonObject metadata;
     private final Process ffmpeg;
     private final WritableByteChannel pipe;
     @Nullable
     private final MicRecorder mic;
+    @Nullable
+    private final GameAudioRecorder game;
     private final long startedAt;
 
     // Render thread.
@@ -119,6 +123,8 @@ public final class VideoRecorder {
         this.audio = work.resolve("audio.pcm");
         Files.deleteIfExists(videoOnly);
         Files.deleteIfExists(audio);
+        this.gameAudio = work.resolve("game.pcm");
+        Files.deleteIfExists(gameAudio);
 
         Path program = FFmpeg.program();
         if (program == null) {
@@ -152,7 +158,8 @@ public final class VideoRecorder {
         this.encoder = new Thread(this::encode, "BlockPhone video encoder");
         encoder.setDaemon(true);
         encoder.start();
-        this.mic = VideoSettings.mic() ? MicRecorder.start(audio) : null;
+        this.mic = VideoSettings.sound().mic() ? MicRecorder.start(audio) : null;
+        this.game = VideoSettings.sound().game() ? GameAudioRecorder.start(gameAudio) : null;
         this.startedAt = Util.getMeasuringTimeMs();
     }
 
@@ -176,6 +183,14 @@ public final class VideoRecorder {
 
     public float micLevel() {
         return mic == null ? 0 : mic.level();
+    }
+
+    public boolean hasGameSound() {
+        return game != null;
+    }
+
+    public float gameLevel() {
+        return game == null ? 0 : game.level();
     }
 
     public boolean failed() {
@@ -220,6 +235,9 @@ public final class VideoRecorder {
         pboCopies[slot] = copies;
         GlStateManager._glBindFramebuffer(GL30.GL_FRAMEBUFFER, previous);
 
+        if (game != null) {
+            game.snapshot();
+        }
         if (elapsedMs() >= MAX_MS) {
             stopping = true;
         }
@@ -322,6 +340,9 @@ public final class VideoRecorder {
         if (mic != null) {
             mic.stop();
         }
+        if (game != null) {
+            game.stop();
+        }
         return CompletableFuture.supplyAsync(this::finish, Util.getIoWorkerExecutor());
     }
 
@@ -338,12 +359,28 @@ public final class VideoRecorder {
             }
             Path out = VideoStorage.newVideoFile();
             double seconds = framesWritten / (double) FPS;
-            boolean sound = mic != null && Files.isRegularFile(audio) && Files.size(audio) > 0;
+            boolean hasMic = mic != null && Files.isRegularFile(audio) && Files.size(audio) > 0;
+            boolean hasGame = game != null && Files.isRegularFile(gameAudio) && Files.size(gameAudio) > 0;
+            boolean sound = hasMic || hasGame;
             if (sound) {
-                run(List.of("-y", "-i", videoOnly.toString(),
-                        "-f", "s16le", "-ar", String.valueOf(MicRecorder.RATE), "-ac", "1", "-i", audio.toString(),
-                        "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "128k",
-                        "-af", "apad", "-shortest", "-movflags", "+faststart", out.toString()));
+                List<String> args = new ArrayList<>(List.of("-y", "-i", videoOnly.toString()));
+                if (hasGame) {
+                    args.addAll(List.of("-f", "s16le", "-ar", String.valueOf(GameAudioRecorder.RATE), "-ac", "2",
+                            "-i", gameAudio.toString()));
+                }
+                if (hasMic) {
+                    args.addAll(List.of("-f", "s16le", "-ar", String.valueOf(MicRecorder.RATE), "-ac", "1",
+                            "-i", audio.toString()));
+                }
+                // Game and voice together at their own levels, kept from clipping; padded with
+                // silence so the sound is never shorter than the picture.
+                String mix = hasGame && hasMic
+                        ? "[1:a]aformat=channel_layouts=stereo[g];[2:a]aformat=channel_layouts=stereo[m];"
+                                + "[g][m]amix=inputs=2:duration=longest:normalize=0,alimiter=limit=0.95,apad[a]"
+                        : "[1:a]aformat=channel_layouts=stereo,apad[a]";
+                args.addAll(List.of("-filter_complex", mix, "-map", "0:v", "-map", "[a]",
+                        "-c:v", "copy", "-c:a", "aac", "-b:a", "160k", "-shortest", "-movflags", "+faststart", out.toString()));
+                run(args);
             } else {
                 Files.move(videoOnly, out, StandardCopyOption.REPLACE_EXISTING);
             }
@@ -360,6 +397,8 @@ public final class VideoRecorder {
             video.addProperty("height", outH);
             video.addProperty("fps", FPS);
             video.addProperty("sound", sound);
+            video.addProperty("gameSound", hasGame);
+            video.addProperty("microphone", hasMic);
             metadata.add("video", video);
             VideoStorage.writeMetadata(poster, metadata);
             return out;
@@ -386,6 +425,9 @@ public final class VideoRecorder {
         queue.offer(END);
         if (mic != null) {
             mic.stop();
+        }
+        if (game != null) {
+            game.stop();
         }
         Util.getIoWorkerExecutor().execute(() -> {
             try {

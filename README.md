@@ -27,7 +27,7 @@ Open **Maps** in hand for a live minimap (↑/↓ to zoom) that stays on screen 
 | Left or right click | Take a photo, or start and stop filming |
 | Mouse wheel | Zoom |
 | B | Photo → video upright (9:16) → video sideways (16:9) → photo |
-| M | Microphone on/off (video) |
+| M | Video sound: game + mic → game → mic → off |
 | R | Selfie on/off (arm held out, GTA style; turn your head to move the phone around you) |
 | V | Next filter |
 | G | Open the Gallery |
@@ -37,7 +37,7 @@ All keys can be changed under *Options → Controls → Key Binds → BlockPhone
 
 ### Videos
 
-Press **B** for video mode. The parts of the screen the video leaves out are shaded: upright 9:16 is the shape for Reels, TikTok and Shorts; press B again for sideways 16:9. Click to start filming and again to stop (up to 3 minutes); a red timer shows while it films. The picture is the game without the viewfinder or your hand, at 30 frames a second, up to 720p (smaller if your game window is). Filters and selfie mode work too. Your microphone is recorded with it; **M** turns it off. Game sounds are not recorded yet.
+Press **B** for video mode. The parts of the screen the video leaves out are shaded: upright 9:16 is the shape for Reels, TikTok and Shorts; press B again for sideways 16:9. Click to start filming and again to stop (up to 3 minutes); a red timer shows while it films. The picture is the game without the viewfinder or your hand, at 30 frames a second, up to 720p (smaller if your game window is). Filters and selfie mode work too. It records the game's sounds and your microphone; **M** switches between game + mic, game only, mic only and no sound. Game sounds are recorded the way you hear them, with your volume sliders: BlockPhone copies every playing sound onto a silent second OpenAL mix that only the recorder listens to, so nothing extra is downloaded and nothing plays twice.
 
 Videos are saved as MP4 (H.264 with AAC sound) in `.minecraft/blockphone/videos/`, with a picture and the same details as a photo next to each. They play in the Gallery's **Videos** tab, with sound: click the picture or press Space to pause, click the bar to jump, F for full screen.
 

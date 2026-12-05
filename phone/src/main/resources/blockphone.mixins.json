@@ -12,7 +12,11 @@
     "client.InGameHudMixin",
     "client.KeyboardMixin",
     "client.MinecraftClientMixin",
-    "client.MouseMixin"
+    "client.MouseMixin",
+    "client.SoundManagerAccessor",
+    "client.SoundSystemAccessor",
+    "client.SourceManagerAccessor",
+    "client.SourceMixin"
   ],
   "injectors": {
     "defaultRequire": 1

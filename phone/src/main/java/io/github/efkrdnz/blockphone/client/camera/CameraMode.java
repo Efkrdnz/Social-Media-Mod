@@ -213,8 +213,8 @@ public final class CameraMode {
         }
         while (micKey.wasPressed()) {
             if (recorder == null) {
-                VideoSettings.setMic(!VideoSettings.mic());
-                notice(Text.translatable(VideoSettings.mic() ? "camera.blockphone.mic_on" : "camera.blockphone.mic_off"), 1500L);
+                VideoSettings.setSound(VideoSettings.sound().next());
+                notice(Text.translatable("camera.blockphone.sound." + VideoSettings.sound().key), 1500L);
             }
         }
         if (galleryKey.wasPressed()) {
@@ -312,8 +312,10 @@ public final class CameraMode {
             recorder = VideoRecorder.start(VideoSettings.shape(), filter, client.getFramebuffer(),
                     PhotoMetadata.capture(client, filter, selfie, zoom));
             client.getSoundManager().play(PositionedSoundInstance.master(SoundEvents.BLOCK_NOTE_BLOCK_BELL.value(), 1.6F, 0.7F));
-            if (VideoSettings.mic() && !recorder.hasMic()) {
+            if (VideoSettings.sound().mic() && !recorder.hasMic()) {
                 notice(Text.translatable("camera.blockphone.no_mic"), 3000L);
+            } else if (VideoSettings.sound().game() && !recorder.hasGameSound()) {
+                notice(Text.translatable("camera.blockphone.no_game_sound"), 3000L);
             }
         } catch (Exception e) {
             BlockPhone.LOGGER.error("Could not start recording", e);

@@ -184,12 +184,13 @@ final class CameraHud {
 
     /** Under the mode: whether the microphone is on, with a level meter while filming. */
     private static void drawMic(DrawContext ctx, TextRenderer font) {
-        boolean on = VideoSettings.mic();
+        VideoSettings.Sound sound = VideoSettings.sound();
         VideoRecorder recorder = CameraMode.recorder;
-        if (recorder != null) {
-            on = recorder.hasMic();
-        }
-        Text label = Text.translatable(on ? "camera.blockphone.mic" : "camera.blockphone.mic_muted");
+        boolean game = recorder != null ? recorder.hasGameSound() : sound.game();
+        boolean mic = recorder != null ? recorder.hasMic() : sound.mic();
+        String key = game && mic ? "game_and_mic" : game ? "game" : mic ? "mic" : "none";
+        Text label = Text.translatable("camera.blockphone.sound_label." + key);
+        boolean on = game || mic;
         int w = font.getWidth(label) + (on ? 26 : 8);
         ctx.fill(3, 16, 3 + w, 28, BAR);
         ctx.drawText(font, label, 7, 18, on ? WHITE : 0xFFA0A0A0, false);
@@ -197,7 +198,7 @@ final class CameraHud {
             int mx = 7 + font.getWidth(label) + 4;
             ctx.fill(mx, 20, mx + 16, 24, 0xFF404040);
             if (recorder != null) {
-                float level = (float) Math.sqrt(recorder.micLevel());
+                float level = (float) Math.sqrt(Math.max(recorder.micLevel(), recorder.gameLevel()));
                 int lw = Math.round(16 * Math.min(1, level));
                 ctx.fill(mx, 20, mx + lw, 24, level > 0.9F ? RED : 0xFF60E060);
             }
@@ -243,7 +244,7 @@ final class CameraHud {
         hints.add(hint(Text.translatable("camera.blockphone.key.scroll"), "camera.blockphone.hint.zoom"));
         hints.add(hint(CameraMode.modeKey.getBoundKeyLocalizedText(), "camera.blockphone.hint.mode"));
         if (video) {
-            hints.add(hint(CameraMode.micKey.getBoundKeyLocalizedText(), "camera.blockphone.hint.mic"));
+            hints.add(hint(CameraMode.micKey.getBoundKeyLocalizedText(), "camera.blockphone.hint.sound"));
         }
         hints.add(hint(CameraMode.selfieKey.getBoundKeyLocalizedText(), "camera.blockphone.hint.selfie"));
         hints.add(hint(CameraMode.filterKey.getBoundKeyLocalizedText(), "camera.blockphone.hint.filter"));
