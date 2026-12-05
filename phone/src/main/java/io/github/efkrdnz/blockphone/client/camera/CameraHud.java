@@ -3,11 +3,16 @@ package io.github.efkrdnz.blockphone.client.camera;
 import io.github.efkrdnz.blockphone.client.photo.PhotoDrawing;
 import io.github.efkrdnz.blockphone.client.photo.PhotoTexture;
 import io.github.efkrdnz.blockphone.client.photo.PhotoTextures;
+import io.github.efkrdnz.blockphone.client.video.FFmpeg;
+import io.github.efkrdnz.blockphone.client.video.VideoRecorder;
+import io.github.efkrdnz.blockphone.client.video.VideoSettings;
+import io.github.efkrdnz.blockphone.client.video.VideoStorage;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.gui.DrawContext;
+import net.minecraft.text.OrderedText;
 import net.minecraft.text.Text;
 import net.minecraft.util.Util;
 
@@ -17,6 +22,7 @@ final class CameraHud {
     private static final int SHADOW = 0xFF000000;
     private static final int BAR = 0x99000000;
     private static final int ACCENT = 0xFFFFD84A;
+    private static final int RED = 0xFFE03A3A;
     private static final int MARGIN = 14;
     private static final int BOTTOM_BAR = 14;
 
@@ -35,20 +41,66 @@ final class CameraHud {
         }
 
         int bottom = height - BOTTOM_BAR;
-        drawCorners(ctx, MARGIN, MARGIN + 6, width - MARGIN, bottom - MARGIN);
+        if (CameraMode.isVideoMode()) {
+            // Shade what the video leaves out, and frame what it keeps.
+            VideoRecorder.Shape shape = VideoSettings.shape();
+            int cropW = Math.min(width, height * shape.ratioW / shape.ratioH);
+            int cropH = Math.min(height, width * shape.ratioH / shape.ratioW);
+            int x0 = (width - cropW) / 2;
+            int y0 = (height - cropH) / 2;
+            ctx.fill(0, 0, x0, height, 0xA0000000);
+            ctx.fill(x0 + cropW, 0, width, height, 0xA0000000);
+            ctx.fill(x0, 0, x0 + cropW, y0, 0xA0000000);
+            ctx.fill(x0, y0 + cropH, x0 + cropW, height, 0xA0000000);
+            drawCorners(ctx, x0 + 6, Math.max(y0, 13) + 6, x0 + cropW - 6, Math.min(y0 + cropH, bottom) - 6);
+        } else {
+            drawCorners(ctx, MARGIN, MARGIN + 6, width - MARGIN, bottom - MARGIN);
+        }
         drawFocus(ctx, width / 2, (MARGIN + 6 + bottom - MARGIN) / 2);
         drawTopLine(ctx, font, width);
+        if (CameraMode.isVideoMode()) {
+            drawMic(ctx, font);
+        }
         drawZoomBar(ctx, width, height);
         drawLastPhoto(ctx, width, bottom);
         drawHints(ctx, font, client, width, height);
 
         long now = Util.getMeasuringTimeMs();
+        Text message = null;
+        int color = ACCENT;
         if (CameraMode.savedMessageUntil > now) {
-            Text saved = Text.translatable("message.blockphone.photo_saved");
-            int x = (width - font.getWidth(saved)) / 2;
-            int y = bottom - MARGIN - 14;
-            ctx.fill(x - 4, y - 3, x + font.getWidth(saved) + 4, y + 11, BAR);
-            ctx.drawText(font, saved, x, y, ACCENT, false);
+            message = Text.translatable("message.blockphone.photo_saved");
+        } else if (CameraMode.notice != null && CameraMode.noticeUntil > now) {
+            message = CameraMode.notice;
+        } else if (CameraMode.savingVideo) {
+            message = Text.translatable("camera.blockphone.saving_video");
+            color = WHITE;
+        } else if (CameraMode.isVideoMode()) {
+            switch (FFmpeg.state()) {
+                case UNKNOWN, CHECKING -> message = Text.translatable("camera.blockphone.ffmpeg.checking");
+                case DOWNLOADING -> message = Text.translatable("camera.blockphone.ffmpeg.downloading",
+                        Math.round(FFmpeg.progress() * 100));
+                case FAILED -> {
+                    message = Text.translatable("camera.blockphone.ffmpeg.failed", String.valueOf(FFmpeg.problem()));
+                    color = 0xFFFF8080;
+                }
+                case READY -> {
+                }
+            }
+            if (message != null && color == ACCENT) {
+                color = WHITE;
+            }
+        }
+        if (message != null) {
+            List<OrderedText> lines = font.wrapLines(message, Math.min(width - 40, 260));
+            int y = bottom - MARGIN - 14 - (lines.size() - 1) * 10;
+            int w = lines.stream().mapToInt(font::getWidth).max().orElse(0);
+            int x = (width - w) / 2;
+            ctx.fill(x - 4, y - 3, x + w + 4, y + lines.size() * 10 + 1, BAR);
+            for (OrderedText line : lines) {
+                ctx.drawText(font, line, (width - font.getWidth(line)) / 2, y, color, false);
+                y += 10;
+            }
         }
 
         // Shutter flash: white that fades over a quarter second.
@@ -99,16 +151,57 @@ final class CameraHud {
     /** Mode on the left, zoom in the middle, filter on the right. */
     private static void drawTopLine(DrawContext ctx, TextRenderer font, int width) {
         ctx.fill(0, 0, width, 13, BAR);
-        Text mode = Text.translatable(CameraMode.isSelfie() ? "camera.blockphone.selfie" : "camera.blockphone.photo");
-        // Recording-style red dot before the mode.
-        ctx.fill(5, 4, 9, 8, 0xFFE03A3A);
+        Text mode;
+        if (CameraMode.isVideoMode()) {
+            VideoRecorder.Shape shape = VideoSettings.shape();
+            mode = Text.translatable(CameraMode.isSelfie() ? "camera.blockphone.video_selfie" : "camera.blockphone.video",
+                    shape.ratioW + ":" + shape.ratioH);
+        } else {
+            mode = Text.translatable(CameraMode.isSelfie() ? "camera.blockphone.selfie" : "camera.blockphone.photo");
+        }
+        VideoRecorder recorder = CameraMode.recorder;
+        // Red dot before the mode; it blinks while filming.
+        boolean blink = recorder != null && (Util.getMeasuringTimeMs() / 500) % 2 == 1;
+        if (!blink) {
+            ctx.fill(5, 4, 9, 8, RED);
+        }
         ctx.drawText(font, mode, 12, 3, WHITE, false);
 
-        Text zoom = Text.literal(String.format("%.1fx", CameraMode.zoom()));
-        ctx.drawText(font, zoom, (width - font.getWidth(zoom)) / 2, 3, CameraMode.zoom() > 1.0F ? ACCENT : WHITE, false);
+        if (recorder != null) {
+            Text time = Text.literal(VideoStorage.formatTime(recorder.elapsedMs() / 1000.0 - 0.49) + " / "
+                    + VideoStorage.formatTime(VideoRecorder.MAX_MS / 1000.0));
+            int tw = font.getWidth(time);
+            ctx.fill((width - tw) / 2 - 4, 0, (width + tw) / 2 + 4, 13, 0xFFB02020);
+            ctx.drawText(font, time, (width - tw) / 2, 3, WHITE, false);
+        } else {
+            Text zoom = Text.literal(String.format("%.1fx", CameraMode.zoom()));
+            ctx.drawText(font, zoom, (width - font.getWidth(zoom)) / 2, 3, CameraMode.zoom() > 1.0F ? ACCENT : WHITE, false);
+        }
 
         Text filter = Text.translatable("camera.blockphone.filter", CameraMode.filter().displayName());
         ctx.drawText(font, filter, width - font.getWidth(filter) - 5, 3, WHITE, false);
+    }
+
+    /** Under the mode: whether the microphone is on, with a level meter while filming. */
+    private static void drawMic(DrawContext ctx, TextRenderer font) {
+        boolean on = VideoSettings.mic();
+        VideoRecorder recorder = CameraMode.recorder;
+        if (recorder != null) {
+            on = recorder.hasMic();
+        }
+        Text label = Text.translatable(on ? "camera.blockphone.mic" : "camera.blockphone.mic_muted");
+        int w = font.getWidth(label) + (on ? 26 : 8);
+        ctx.fill(3, 16, 3 + w, 28, BAR);
+        ctx.drawText(font, label, 7, 18, on ? WHITE : 0xFFA0A0A0, false);
+        if (on) {
+            int mx = 7 + font.getWidth(label) + 4;
+            ctx.fill(mx, 20, mx + 16, 24, 0xFF404040);
+            if (recorder != null) {
+                float level = (float) Math.sqrt(recorder.micLevel());
+                int lw = Math.round(16 * Math.min(1, level));
+                ctx.fill(mx, 20, mx + lw, 24, level > 0.9F ? RED : 0xFF60E060);
+            }
+        }
     }
 
     /** Vertical zoom level bar on the right edge. */
@@ -143,8 +236,15 @@ final class CameraHud {
     /** Key hints along the bottom, on two rows if one does not fit. */
     private static void drawHints(DrawContext ctx, TextRenderer font, MinecraftClient client, int width, int height) {
         List<Text> hints = new ArrayList<>();
-        hints.add(hint(client.options.attackKey.getBoundKeyLocalizedText(), "camera.blockphone.hint.shoot"));
+        boolean video = CameraMode.isVideoMode();
+        String shoot = !video ? "camera.blockphone.hint.shoot"
+                : CameraMode.isRecording() ? "camera.blockphone.hint.stop" : "camera.blockphone.hint.record";
+        hints.add(hint(client.options.attackKey.getBoundKeyLocalizedText(), shoot));
         hints.add(hint(Text.translatable("camera.blockphone.key.scroll"), "camera.blockphone.hint.zoom"));
+        hints.add(hint(CameraMode.modeKey.getBoundKeyLocalizedText(), "camera.blockphone.hint.mode"));
+        if (video) {
+            hints.add(hint(CameraMode.micKey.getBoundKeyLocalizedText(), "camera.blockphone.hint.mic"));
+        }
         hints.add(hint(CameraMode.selfieKey.getBoundKeyLocalizedText(), "camera.blockphone.hint.selfie"));
         hints.add(hint(CameraMode.filterKey.getBoundKeyLocalizedText(), "camera.blockphone.hint.filter"));
         hints.add(hint(CameraMode.galleryKey.getBoundKeyLocalizedText(), "camera.blockphone.hint.gallery"));
@@ -154,7 +254,7 @@ final class CameraHud {
         int total = hints.stream().mapToInt(font::getWidth).sum() + gap * (hints.size() - 1);
         List<List<Text>> rows = total <= width - 8
                 ? List.of(hints)
-                : List.of(hints.subList(0, 3), hints.subList(3, hints.size()));
+                : List.of(hints.subList(0, hints.size() / 2), hints.subList(hints.size() / 2, hints.size()));
 
         int barTop = height - BOTTOM_BAR - (rows.size() - 1) * 10;
         ctx.fill(0, barTop, width, height, BAR);

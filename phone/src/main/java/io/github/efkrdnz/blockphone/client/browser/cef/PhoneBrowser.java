@@ -10,6 +10,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.Collections;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.List;
+import java.util.Locale;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.texture.AbstractTexture;
@@ -17,6 +18,7 @@ import net.minecraft.resource.ResourceManager;
 import net.minecraft.util.Identifier;
 import org.cef.browser.CefBrowser;
 import org.cef.browser.CefFrame;
+import org.cef.handler.CefDialogHandler;
 import org.cef.handler.CefDisplayHandlerAdapter;
 import org.cef.handler.CefLifeSpanHandlerAdapter;
 import org.cef.handler.CefLoadHandler;
@@ -41,6 +43,13 @@ public final class PhoneBrowser {
     /** Chrome on Android, so sites send their phone version. */
     private static final String MOBILE_AGENT = "Mozilla/5.0 (Linux; Android 14; BlockPhone) AppleWebKit/537.36 "
             + "(KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36";
+    /**
+     * Sent when sites are asked for their computer version. MCEF's own User-Agent names no
+     * known browser, which some sites turn away, so this is a plain Chrome one for this
+     * computer's system.
+     */
+    private static final String DESKTOP_AGENT = "Mozilla/5.0 (" + desktopPlatform() + ") AppleWebKit/537.36 "
+            + "(KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36";
     /** The current tab's page as a texture, for the phone in hand. */
     public static final Identifier TEXTURE = BlockPhone.id("browser_page");
     private static boolean textureRegistered;
@@ -363,10 +372,27 @@ public final class PhoneBrowser {
                 return true;
             }
         });
+        // Sites asking for a file to upload get the phone's gallery instead of the
+        // computer's file chooser (which a page drawn off screen cannot show anyway).
+        MCEF.getClient().getHandle().addDialogHandler((b, mode, title, defaultPath, accept, callback) -> {
+            if (!isOurs(b) || mode == CefDialogHandler.FileDialogMode.FILE_DIALOG_SAVE) {
+                return false;
+            }
+            boolean[] kinds = acceptedKinds(accept);
+            client.execute(() -> BrowserScreen.pickFile(kinds[0], kinds[1], callback));
+            return true;
+        });
         CefResourceRequestHandler mobile = new CefResourceRequestHandlerAdapter() {
             @Override
             public boolean onBeforeResourceLoad(CefBrowser b, CefFrame frame, CefRequest request) {
                 request.setHeaderByName("User-Agent", MOBILE_AGENT, true);
+                return false;
+            }
+        };
+        CefResourceRequestHandler computer = new CefResourceRequestHandlerAdapter() {
+            @Override
+            public boolean onBeforeResourceLoad(CefBrowser b, CefFrame frame, CefRequest request) {
+                request.setHeaderByName("User-Agent", DESKTOP_AGENT, true);
                 return false;
             }
         };
@@ -388,10 +414,25 @@ public final class PhoneBrowser {
             @Override
             public CefResourceRequestHandler getResourceRequestHandler(CefBrowser b, CefFrame frame, CefRequest request,
                     boolean navigation, boolean download, String initiator, BoolRef disableDefault) {
-                return BrowserData.mobile() && isOurs(b) ? mobile : null;
+                BrowserTab tab = findAnyThread(b);
+                if (tab == null) {
+                    return null;
+                }
+                return BrowserData.mobile() && !tab.desktop ? mobile : computer;
             }
         });
         BlockPhone.LOGGER.info("BlockPhone browser ready");
+    }
+
+    private static String desktopPlatform() {
+        String os = System.getProperty("os.name", "").toLowerCase(Locale.ROOT);
+        if (os.contains("win")) {
+            return "Windows NT 10.0; Win64; x64";
+        }
+        if (os.contains("mac")) {
+            return "Macintosh; Intel Mac OS X 10_15_7";
+        }
+        return "X11; Linux x86_64";
     }
 
     /** Opens a page a tab asked to show in a new window, in a new tab next to it. */
@@ -401,6 +442,7 @@ public final class PhoneBrowser {
             return;
         }
         BrowserTab tab = new BrowserTab(target, opener.tall);
+        tab.desktop = opener.desktop;
         tab.width = opener.width;
         tab.height = opener.height;
         if (TABS.get(current) == opener) {
@@ -426,11 +468,43 @@ public final class PhoneBrowser {
 
     /** Called on Chromium's threads: compares without touching the list's order. */
     private static boolean isOurs(CefBrowser b) {
+        return findAnyThread(b) != null;
+    }
+
+    @Nullable
+    private static BrowserTab findAnyThread(CefBrowser b) {
         for (BrowserTab tab : TABS) {
             if (tab.browser == b) {
-                return true;
+                return tab;
             }
         }
-        return false;
+        return null;
+    }
+
+    /**
+     * Which kinds of file a page's file input accepts, from its {@code accept} list
+     * ("image/*", "video/mp4", ".mov"...): {photos, videos}. Both when it does not say.
+     */
+    static boolean[] acceptedKinds(@Nullable List<String> accept) {
+        boolean photos = false;
+        boolean videos = false;
+        boolean known = false;
+        if (accept != null) {
+            for (String raw : accept) {
+                for (String part : raw.toLowerCase(Locale.ROOT).split("[,;|\\s]+")) {
+                    if (part.isEmpty()) {
+                        continue;
+                    }
+                    if (part.startsWith("image/") || part.matches("\\.?(png|jpe?g|gif|webp|heic|heif|bmp)")) {
+                        photos = true;
+                        known = true;
+                    } else if (part.startsWith("video/") || part.matches("\\.?(mp4|mov|m4v|webm|mkv|avi|3gp)")) {
+                        videos = true;
+                        known = true;
+                    }
+                }
+            }
+        }
+        return known ? new boolean[] {photos, videos} : new boolean[] {true, true};
     }
 }

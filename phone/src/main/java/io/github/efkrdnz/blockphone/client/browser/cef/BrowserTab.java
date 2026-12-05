@@ -26,6 +26,9 @@ public final class BrowserTab {
     private static final int MAX_CSS_WIDTH_TALL = 430;
     /** Sideways, wider pages are zoomed in, so text stays a phone's size on a big monitor. */
     private static final int MAX_CSS_WIDTH_WIDE = 1000;
+    /** A computer site is laid out at least this wide, zoomed out to fit if need be. */
+    private static final int DESKTOP_MIN_CSS_WIDTH = 1024;
+    private static final int DESKTOP_MAX_CSS_WIDTH = 1366;
 
     @Nullable
     MCEFBrowser browser;
@@ -43,6 +46,12 @@ public final class BrowserTab {
     boolean tall = true;
     /** Showing the start page rather than the page. */
     boolean start = true;
+    /**
+     * Asking sites for their computer version: no phone User-Agent, and laid out at least
+     * as wide as a laptop screen. Instagram and TikTok only take video uploads there.
+     * Read on Chromium's threads.
+     */
+    volatile boolean desktop;
 
     BrowserTab() {
     }
@@ -63,6 +72,21 @@ public final class BrowserTab {
 
     public boolean tall() {
         return tall;
+    }
+
+    public boolean desktop() {
+        return desktop;
+    }
+
+    /** Switches between the phone and computer versions of sites, and reloads. */
+    void setDesktop(boolean value) {
+        desktop = value;
+        zoom = Double.NaN;
+        applyZoom();
+        if (browser != null && !start) {
+            error = null;
+            browser.reload();
+        }
     }
 
     public boolean onStart() {
@@ -118,7 +142,8 @@ public final class BrowserTab {
             return;
         }
         // Chromium zoom levels are powers of 1.2.
-        int css = Math.max(MIN_CSS_WIDTH, Math.min(tall ? MAX_CSS_WIDTH_TALL : MAX_CSS_WIDTH_WIDE, width));
+        int css = desktop ? Math.max(DESKTOP_MIN_CSS_WIDTH, Math.min(DESKTOP_MAX_CSS_WIDTH, width))
+                : Math.max(MIN_CSS_WIDTH, Math.min(tall ? MAX_CSS_WIDTH_TALL : MAX_CSS_WIDTH_WIDE, width));
         double level = Math.log(width / (double) css) / Math.log(1.2);
         if (level != zoom) {
             zoom = level;

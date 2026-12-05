@@ -106,6 +106,16 @@ public final class BrowserIcons {
             "o.....o",
     };
 
+    public static final String[] DESKTOP = {
+            "ooooooo",
+            "o.....o",
+            "o.....o",
+            "o.....o",
+            "ooooooo",
+            "...o...",
+            ".ooooo.",
+    };
+
     private BrowserIcons() {
     }
 }

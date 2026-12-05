@@ -6,6 +6,10 @@ import io.github.efkrdnz.blockphone.client.photo.PhotoFilter;
 import io.github.efkrdnz.blockphone.client.photo.PhotoMetadata;
 import io.github.efkrdnz.blockphone.client.photo.PhotoStorage;
 import io.github.efkrdnz.blockphone.client.screen.PhoneHomeScreen;
+import io.github.efkrdnz.blockphone.client.video.FFmpeg;
+import io.github.efkrdnz.blockphone.client.video.VideoRecorder;
+import io.github.efkrdnz.blockphone.client.video.VideoSettings;
+import io.github.efkrdnz.blockphone.client.video.VideoStorage;
 import java.nio.file.Path;
 import java.util.List;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -44,6 +48,8 @@ public final class CameraMode {
     static KeyBinding selfieKey;
     static KeyBinding filterKey;
     static KeyBinding galleryKey;
+    static KeyBinding modeKey;
+    static KeyBinding micKey;
 
     private static boolean active;
     private static float zoom = MIN_ZOOM;
@@ -56,6 +62,18 @@ public final class CameraMode {
     @Nullable
     static Path lastPhoto;
 
+    /** Filming videos rather than taking photos. */
+    private static boolean videoMode;
+    private static boolean toggleRecording;
+    @Nullable
+    static VideoRecorder recorder;
+    /** True while a finished video is being put together. */
+    static boolean savingVideo;
+    /** A message over the bottom of the viewfinder, until a time. */
+    @Nullable
+    static Text notice;
+    static long noticeUntil = -1L;
+
     private CameraMode() {
     }
 
@@ -66,6 +84,10 @@ public final class CameraMode {
                 "key.blockphone.camera.filter", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_V, KEY_CATEGORY));
         galleryKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
                 "key.blockphone.camera.gallery", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_G, KEY_CATEGORY));
+        modeKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
+                "key.blockphone.camera.mode", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_B, KEY_CATEGORY));
+        micKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
+                "key.blockphone.camera.mic", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_M, KEY_CATEGORY));
 
         ClientTickEvents.END_CLIENT_TICK.register(CameraMode::tick);
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> client.execute(() -> exit(false)));
@@ -92,6 +114,19 @@ public final class CameraMode {
         return selfie;
     }
 
+    static boolean isVideoMode() {
+        return videoMode;
+    }
+
+    static boolean isRecording() {
+        return recorder != null;
+    }
+
+    static void notice(Text text, long ms) {
+        notice = text;
+        noticeUntil = Util.getMeasuringTimeMs() + ms;
+    }
+
     /** True while the camera is open in selfie mode (used by the selfie camera and arm pose). */
     public static boolean isSelfieActive() {
         return active && selfie;
@@ -110,11 +145,19 @@ public final class CameraMode {
         perspectiveBefore = client.options.getPerspective();
         setPerspective(client, Perspective.FIRST_PERSON);
         client.gameRenderer.setRenderHand(false);
-        for (KeyBinding key : List.of(selfieKey, filterKey, galleryKey)) {
+        toggleRecording = false;
+        for (KeyBinding key : List.of(selfieKey, filterKey, galleryKey, modeKey, micKey)) {
             drain(key);
         }
-        List<Path> photos = PhotoStorage.list(PhotoStorage.photosDir());
-        lastPhoto = photos.isEmpty() ? null : photos.get(0);
+        if (videoMode) {
+            FFmpeg.ensure();
+        }
+        showLast();
+    }
+
+    private static void showLast() {
+        List<Path> files = videoMode ? VideoStorage.listPosters() : PhotoStorage.list(PhotoStorage.photosDir());
+        lastPhoto = files.isEmpty() ? null : files.get(0);
     }
 
     /**
@@ -129,6 +172,8 @@ public final class CameraMode {
         MinecraftClient client = MinecraftClient.getInstance();
         active = false;
         captureNextFrame = false;
+        toggleRecording = false;
+        stopRecording(client);
         setPerspective(client, perspectiveBefore);
         client.gameRenderer.setRenderHand(true);
         if (backToPhone) {
@@ -163,10 +208,20 @@ public final class CameraMode {
         while (filterKey.wasPressed()) {
             filter = filter.next();
         }
+        while (modeKey.wasPressed()) {
+            cycleMode();
+        }
+        while (micKey.wasPressed()) {
+            if (recorder == null) {
+                VideoSettings.setMic(!VideoSettings.mic());
+                notice(Text.translatable(VideoSettings.mic() ? "camera.blockphone.mic_on" : "camera.blockphone.mic_off"), 1500L);
+            }
+        }
         if (galleryKey.wasPressed()) {
             drain(galleryKey);
+            boolean videos = videoMode;
             exit(false);
-            client.setScreen(new GalleryScreen(new PhoneHomeScreen()));
+            client.setScreen(new GalleryScreen(new PhoneHomeScreen(), videos ? GalleryScreen.Tab.VIDEOS : null));
             return;
         }
 
@@ -178,7 +233,9 @@ public final class CameraMode {
             }
         }
 
-        if (shoot && !captureNextFrame) {
+        if (shoot && videoMode) {
+            toggleRecording = true;
+        } else if (shoot && !captureNextFrame) {
             captureNextFrame = true;
             client.getSoundManager().play(PositionedSoundInstance.master(SoundEvents.UI_CARTOGRAPHY_TABLE_TAKE_RESULT, 1.4F, 0.8F));
         }
@@ -198,11 +255,101 @@ public final class CameraMode {
      * so this is where a requested photo is captured, before the viewfinder is drawn.
      */
     public static void renderHud(DrawContext ctx, RenderTickCounter tickCounter) {
+        MinecraftClient client = MinecraftClient.getInstance();
         if (captureNextFrame) {
             captureNextFrame = false;
-            capture(MinecraftClient.getInstance());
+            capture(client);
+        }
+        if (toggleRecording) {
+            toggleRecording = false;
+            if (recorder != null) {
+                stopRecording(client);
+            } else {
+                startRecording(client);
+            }
+        }
+        if (recorder != null) {
+            recorder.frame(client.getFramebuffer());
+            if (recorder.failed()) {
+                recorder.cancel();
+                recorder = null;
+                notice(Text.translatable("message.blockphone.video_failed"), 4000L);
+            } else if (recorder.full()) {
+                stopRecording(client);
+            }
         }
         CameraHud.render(ctx);
+    }
+
+    /** Photo, then video upright (9:16), then video sideways (16:9), then photo again. */
+    private static void cycleMode() {
+        if (recorder != null) {
+            return;
+        }
+        if (!videoMode) {
+            videoMode = true;
+            VideoSettings.setShape(VideoRecorder.Shape.VERTICAL);
+            FFmpeg.ensure();
+        } else if (VideoSettings.shape() == VideoRecorder.Shape.VERTICAL) {
+            VideoSettings.setShape(VideoRecorder.Shape.WIDE);
+        } else {
+            videoMode = false;
+        }
+        showLast();
+    }
+
+    private static void startRecording(MinecraftClient client) {
+        if (savingVideo) {
+            notice(Text.translatable("camera.blockphone.still_saving"), 2000L);
+            return;
+        }
+        if (FFmpeg.state() != FFmpeg.State.READY) {
+            // The first time, FFmpeg is fetched; recording can start once it is there.
+            FFmpeg.ensure();
+            return;
+        }
+        try {
+            recorder = VideoRecorder.start(VideoSettings.shape(), filter, client.getFramebuffer(),
+                    PhotoMetadata.capture(client, filter, selfie, zoom));
+            client.getSoundManager().play(PositionedSoundInstance.master(SoundEvents.BLOCK_NOTE_BLOCK_BELL.value(), 1.6F, 0.7F));
+            if (VideoSettings.mic() && !recorder.hasMic()) {
+                notice(Text.translatable("camera.blockphone.no_mic"), 3000L);
+            }
+        } catch (Exception e) {
+            BlockPhone.LOGGER.error("Could not start recording", e);
+            notice(Text.translatable("message.blockphone.video_failed"), 4000L);
+        }
+    }
+
+    private static void stopRecording(MinecraftClient client) {
+        VideoRecorder stopping = recorder;
+        if (stopping == null) {
+            return;
+        }
+        recorder = null;
+        savingVideo = true;
+        client.getSoundManager().play(PositionedSoundInstance.master(SoundEvents.BLOCK_NOTE_BLOCK_BELL.value(), 1.2F, 0.7F));
+        stopping.stop().whenCompleteAsync((video, error) -> {
+            savingVideo = false;
+            if (error != null) {
+                BlockPhone.LOGGER.error("Could not save video", error);
+                Text message = Text.translatable("message.blockphone.video_failed");
+                if (active) {
+                    notice(message, 4000L);
+                } else if (client.player != null) {
+                    client.player.sendMessage(message, true);
+                }
+                return;
+            }
+            if (videoMode) {
+                lastPhoto = VideoStorage.posterFor(video);
+            }
+            if (active) {
+                notice(Text.translatable("message.blockphone.video_saved"), 2000L);
+            } else if (client.player != null) {
+                client.player.sendMessage(Text.translatable("message.blockphone.video_saved"), true);
+            }
+        }, client);
     }
 
     private static void capture(MinecraftClient client) {

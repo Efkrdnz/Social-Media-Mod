@@ -38,6 +38,7 @@ Or implement `PhoneApp` yourself and call `PhoneApps.register(app)`; every metho
 - `ScrollingAppScreen`: an `AppScreen` with scrolling. Draw in `renderScrolled` and register clickable areas with `hit(x, y, w, h, action)` while drawing. It also has `addTitleButton` (and `clearTitleButtons` to swap them), `drawWrapped`, `drawHeading` and the colours `TEXT`, `MUTED` and `CARD`.
 - `PhoneScreen`: the whole phone screen, for apps without a title bar.
 - `PixelButton`: a flat button in the phone's style.
+- `GalleryScreen.picker(parent, title, onPick)`: the Gallery as a photo picker. `GalleryScreen.mediaPicker(parent, title, photos, videos, onPick, onCancel)` can offer videos too (a chosen video is passed as its MP4 file) and tells you if the player backs out. `VideoStorage` lists the camera's videos.
 
 Use `frame` (`PhoneFrame`) for the screen's bounds. Keep everything inside the phone screen: `PhoneScreen` clips to it, and any `enableScissor` you call must be matched by `disableScissor` in the same frame.
 

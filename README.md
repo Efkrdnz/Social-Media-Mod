@@ -5,7 +5,7 @@ A pixel-art phone for Minecraft (Fabric 1.21.1), and a social media add-on for i
 - **BlockPhone** (`phone/`): camera, gallery, notes, maps with a coordinate saver, a real browser and an in-game web. Other mods can add apps.
 - **BlockSocial** (`social/`): Blockgram (share photos, like, comment), Messages (chat with players of your world) and BlockWeb (make little websites). Everything is saved in the world, no outside service.
 
-Status: early development. Working: the phone item, home screen, app API, **Camera** (zoom, filters, selfie), **Gallery** (photos and screenshots, viewer, photo details), the **phone in hand** with a live screen and a minimap, **Maps** with saved places, **Notes**, **Settings** (wallpapers, notifications), the **App Store**, **Browser** (the real web, with the MCEF mod), **Blockgram**, **Messages** and **BlockWeb**. Want to make your own apps? See [docs/ADDONS.md](docs/ADDONS.md). See [docs/DESIGN.md](docs/DESIGN.md) for the plan.
+Status: early development. Working: the phone item, home screen, app API, **Camera** (photos and videos with sound, zoom, filters, selfie), **Gallery** (photos, videos and screenshots, viewer, video player, photo details), the **phone in hand** with a live screen and a minimap, **Maps** with saved places, **Notes**, **Settings** (wallpapers, notifications), the **App Store**, **Browser** (the real web, with the MCEF mod), **Blockgram**, **Messages** and **BlockWeb**. Want to make your own apps? See [docs/ADDONS.md](docs/ADDONS.md). See [docs/DESIGN.md](docs/DESIGN.md) for the plan.
 
 ## Phone in hand
 
@@ -24,14 +24,24 @@ Open **Maps** in hand for a live minimap (↑/↓ to zoom) that stays on screen 
 
 | Key | Action |
 |---|---|
-| Left or right click | Take a photo |
+| Left or right click | Take a photo, or start and stop filming |
 | Mouse wheel | Zoom |
+| B | Photo → video upright (9:16) → video sideways (16:9) → photo |
+| M | Microphone on/off (video) |
 | R | Selfie on/off (arm held out, GTA style; turn your head to move the phone around you) |
 | V | Next filter |
 | G | Open the Gallery |
 | Esc | Back to the phone |
 
 All keys can be changed under *Options → Controls → Key Binds → BlockPhone*. Photos are saved in `.minecraft/blockphone/photos/`, with their details (time, place, biome, seed, ...) in a JSON file next to each. Coordinates and seed are private by default when posting.
+
+### Videos
+
+Press **B** for video mode. The parts of the screen the video leaves out are shaded: upright 9:16 is the shape for Reels, TikTok and Shorts; press B again for sideways 16:9. Click to start filming and again to stop (up to 3 minutes); a red timer shows while it films. The picture is the game without the viewfinder or your hand, at 30 frames a second, up to 720p (smaller if your game window is). Filters and selfie mode work too. Your microphone is recorded with it; **M** turns it off. Game sounds are not recorded yet.
+
+Videos are saved as MP4 (H.264 with AAC sound) in `.minecraft/blockphone/videos/`, with a picture and the same details as a photo next to each. They play in the Gallery's **Videos** tab, with sound: click the picture or press Space to pause, click the bar to jump, F for full screen.
+
+Making videos uses **FFmpeg**. The first time you pick video mode, BlockPhone looks for FFmpeg on your computer, and if there is none it downloads it (25 to 35 MB, once, like MCEF downloads Chromium) into `.minecraft/blockphone/ffmpeg/`. The download is the FFmpeg build JavaCPP publishes on Maven Central, checked against a fixed checksum; it includes the x264 encoder (GPL). To use your own FFmpeg instead, start the game with `-Dblockphone.ffmpeg=/path/to/ffmpeg`. On macOS, the game (Java) needs permission to use the microphone (System Settings > Privacy & Security > Microphone); without it the video has no sound.
 
 ## Your phone
 
@@ -57,6 +67,8 @@ Type in the bar at the top to search (Google by default; DuckDuckGo and Bing in 
 Opening the Browser zooms the phone up until it fills your screen. Each tab is held **upright** (tall: a phone-shaped page down the middle of your screen, so sites use their phone layout and Instagram Reels, TikTok and YouTube Shorts fit) or **sideways** (wide: the whole screen, for videos); the rotate button turns it, and the phone turns with it. Upright, the address is at the top and the buttons at the bottom, as on a phone; sideways, they are all in the top bar. Close it with Escape or the phone button.
 
 **Tabs**: the box with a number shows all your tabs with live previews. Tap one to switch, **x** to close it, **New tab** for another (up to 8). Links that open a new window open in a new tab. Videos in a tab you leave are paused.
+
+**Posting your videos and photos**: when a site asks you to choose a file (Instagram's or TikTok's upload button, say), your Gallery opens instead of the computer's file window. Tap a video or photo and the site gets it; close the Gallery to cancel. Instagram and TikTok only let you upload videos on their computer sites, so tap the **monitor** button first: it asks sites for their computer version (with a desktop browser's User-Agent) and turns the tab sideways to make room. Tap it again for the phone version. Each tab remembers its choice.
 
 Pages keep running when you close the Browser: the current tab plays on in the phone in your hand, held upright or sideways like the tab, so you can watch or scroll Reels while you walk around. In hand, Up and Down scroll (one Reel at a time), Enter plays or pauses, Left and Right go back and forward, Backspace puts the page away, and right-click opens it full screen again. Leaving the world closes the pages; the tabs stay and load again. Sites stay logged in between game sessions. Bookmarks and history are saved on your computer in `blockphone/browser.json`.
 

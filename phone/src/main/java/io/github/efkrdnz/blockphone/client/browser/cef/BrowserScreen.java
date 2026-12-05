@@ -3,6 +3,7 @@ package io.github.efkrdnz.blockphone.client.browser.cef;
 import com.cinemamod.mcef.MCEFBrowser;
 import io.github.efkrdnz.blockphone.client.browser.BrowserData;
 import io.github.efkrdnz.blockphone.client.browser.BrowserIcons;
+import io.github.efkrdnz.blockphone.client.gallery.GalleryScreen;
 import io.github.efkrdnz.blockphone.client.handheld.HandheldPhone;
 import io.github.efkrdnz.blockphone.client.screen.PhoneFrame;
 import io.github.efkrdnz.blockphone.client.screen.PhoneSounds;
@@ -10,6 +11,7 @@ import io.github.efkrdnz.blockphone.client.screen.ScrollingAppScreen;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Vector;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
@@ -19,6 +21,7 @@ import net.minecraft.util.Formatting;
 import net.minecraft.util.Util;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.RotationAxis;
+import org.cef.callback.CefFileDialogCallback;
 import org.jetbrains.annotations.Nullable;
 import org.lwjgl.glfw.GLFW;
 
@@ -129,7 +132,7 @@ public class BrowserScreen extends Screen {
     }
 
     private int fieldRight() {
-        return tall ? panelX + panelW - BUTTON - 3 : panelX + panelW - 5 * BUTTON - 4;
+        return tall ? panelX + panelW - BUTTON - 3 : panelX + panelW - 6 * BUTTON - 4;
     }
 
     /** Lays everything out again after the tab or its shape changed. */
@@ -148,6 +151,33 @@ public class BrowserScreen extends Screen {
             screen.pageFocused = true;
             screen.relayout();
         }
+    }
+
+    /**
+     * A page asked for a file to upload: let the player choose one of their photos or
+     * videos from the gallery, then come back to the page.
+     */
+    static void pickFile(boolean photos, boolean videos, CefFileDialogCallback callback) {
+        MinecraftClient client = MinecraftClient.getInstance();
+        if (!(client.currentScreen instanceof BrowserScreen screen) || !screen.fullyOpen()) {
+            callback.Cancel();
+            return;
+        }
+        if (!FileDialogFix.ensure()) {
+            // This build of Chromium cannot be handed files: say so rather than pretend.
+            callback.Cancel();
+            if (client.player != null) {
+                client.player.sendMessage(Text.translatable("browser.blockphone.upload_unsupported"), true);
+            }
+            return;
+        }
+        client.setScreen(GalleryScreen.mediaPicker(screen, Text.translatable("browser.blockphone.pick_file"), photos, videos,
+                file -> {
+                    callback.Continue(new Vector<>(List.of(file.toAbsolutePath().toString())));
+                    client.setScreen(screen);
+                    screen.pageFocused = true;
+                },
+                callback::Cancel));
     }
 
     @Override
@@ -360,6 +390,8 @@ public class BrowserScreen extends Screen {
         Button home = new Button(BrowserIcons.HOME, showingTabs || !start, 0, this::home);
         Button tabs = new Button(null, true, showingTabs ? ACCENT : 0, this::toggleTabs);
         Button rotate = new Button(BrowserIcons.ROTATE, true, 0, this::rotate);
+        boolean desktop = tab().desktop();
+        Button desktopSite = new Button(BrowserIcons.DESKTOP, !showingTabs, desktop ? ACCENT : 0, this::toggleDesktop);
         Button phone = new Button(BrowserIcons.PHONE, true, 0, this::close);
 
         if (tall) {
@@ -368,7 +400,7 @@ public class BrowserScreen extends Screen {
             int top = height - BAR;
             ctx.fill(panelX, top, right, height, CHROME);
             ctx.fill(panelX, top, right, top + 1, 0xFF0B0B10);
-            Button[] row = {back, forward, reload, star, home, tabs, rotate};
+            Button[] row = {back, forward, reload, star, home, tabs, desktopSite, rotate};
             float slot = panelW / (float) row.length;
             for (int i = 0; i < row.length; i++) {
                 button(ctx, panelX + Math.round(i * slot + (slot - BUTTON) / 2), top, row[i], mouseX, mouseY);
@@ -377,7 +409,8 @@ public class BrowserScreen extends Screen {
             button(ctx, panelX, 0, back, mouseX, mouseY);
             button(ctx, panelX + BUTTON, 0, forward, mouseX, mouseY);
             button(ctx, panelX + 2 * BUTTON, 0, reload, mouseX, mouseY);
-            button(ctx, right - 5 * BUTTON, 0, star, mouseX, mouseY);
+            button(ctx, right - 6 * BUTTON, 0, star, mouseX, mouseY);
+            button(ctx, right - 5 * BUTTON, 0, desktopSite, mouseX, mouseY);
             button(ctx, right - 4 * BUTTON, 0, home, mouseX, mouseY);
             button(ctx, right - 3 * BUTTON, 0, tabs, mouseX, mouseY);
             button(ctx, right - 2 * BUTTON, 0, rotate, mouseX, mouseY);
@@ -690,6 +723,21 @@ public class BrowserScreen extends Screen {
         showingTabs = false;
         pageFocused = !tab().onStart();
         relayout();
+    }
+
+    /**
+     * Asks sites for their computer version (or back to the phone one). The computer
+     * version needs room, so an upright phone is turned sideways.
+     */
+    private void toggleDesktop() {
+        boolean desktop = !tab().desktop();
+        if (desktop && tab().tall()) {
+            tab().tall = false;
+            turnedAt = Util.getMeasuringTimeMs();
+        }
+        // Lay out the new shape first, so the page reloads at the size it will be shown.
+        relayout();
+        tab().setDesktop(desktop);
     }
 
     /** Turns the phone: upright for most sites, Reels and Shorts; sideways for videos. */
