@@ -26,7 +26,8 @@ import org.lwjgl.glfw.GLFW;
 
 /**
  * One photo at a time, with previous/next, delete and details. Click the photo or
- * press F to see it full screen, I for details; arrow keys move between photos.
+ * press F to see it full screen, I for details; arrow keys move between photos. Post
+ * opens Instagram in the Browser with the photo ready to upload.
  */
 public class PhotoViewerScreen extends PhoneScreen {
     private static final int TOOLBAR = 16;
@@ -47,6 +48,10 @@ public class PhotoViewerScreen extends PhoneScreen {
     private PixelButton delete;
     private PixelButton infoButton;
     private PixelButton next;
+    private final PostChooser post = new PostChooser(this, false, this::current);
+    /** Shown over the details when posting cannot start. */
+    @Nullable
+    private Text problem;
 
     public PhotoViewerScreen(GalleryScreen parent, List<Path> files, int index) {
         super(Text.translatable("app.blockphone.gallery"), parent);
@@ -66,6 +71,7 @@ public class PhotoViewerScreen extends PhoneScreen {
         delete = new PixelButton(left + small + 2, top, wide, TOOLBAR - 3);
         infoButton = new PixelButton(left + small + 2 + wide + 2, top, wide, TOOLBAR - 3);
         next = new PixelButton(left + w - small, top, small, TOOLBAR - 3);
+        post.layout(textRenderer, frame.screenLeft() + 2, frame.screenRight() - 2, top - 2);
         if (image == null) {
             show(index);
         }
@@ -74,6 +80,8 @@ public class PhotoViewerScreen extends PhoneScreen {
     private void show(int newIndex) {
         index = newIndex;
         deleteArmedUntil = -1L;
+        post.close();
+        problem = null;
         PhotoTextures.release(image);
         image = null;
         Path path = files.get(index);
@@ -153,13 +161,24 @@ public class PhotoViewerScreen extends PhoneScreen {
         ctx.drawText(textRenderer, counter, frame.screenRight() - cw - 4, top + 3, 0xFFFFFFFF, false);
 
         int y = bottom + 3;
-        for (Text line : info) {
-            String trimmed = textRenderer.trimToWidth(line.getString(), frame.screenWidth() - 6);
-            ctx.drawText(textRenderer, trimmed, frame.screenLeft() + 3, y, y == bottom + 3 ? 0xFFFFFFFF : 0xFFA0A0B0, false);
-            y += 9;
-            if (y > frame.screenBottom() - TOOLBAR - 6) {
-                break;
+        if (problem != null) {
+            for (var line : textRenderer.wrapLines(problem, frame.screenWidth() - 6)) {
+                ctx.drawText(textRenderer, line, frame.screenLeft() + 3, y, 0xFFFF9090, false);
+                y += 9;
             }
+        } else if (!post.isOpen()) {
+            for (Text line : info) {
+                int room = post.room(frame.screenLeft() + 3, y, frame.screenWidth() - 6);
+                String trimmed = textRenderer.trimToWidth(line.getString(), room);
+                ctx.drawText(textRenderer, trimmed, frame.screenLeft() + 3, y, y == bottom + 3 ? 0xFFFFFFFF : 0xFFA0A0B0, false);
+                y += 9;
+                if (y > frame.screenBottom() - TOOLBAR - 6) {
+                    break;
+                }
+            }
+        }
+        if (problem == null) {
+            post.render(ctx, textRenderer, frame.screenLeft(), frame.screenWidth(), mouseX, mouseY);
         }
 
         boolean armed = deleteArmedUntil > Util.getMeasuringTimeMs();
@@ -177,6 +196,13 @@ public class PhotoViewerScreen extends PhoneScreen {
         }
         if (fullScreen) {
             fullScreen = false;
+            return true;
+        }
+        PostChooser.Result posted = problem == null ? post.click(mouseX, mouseY) : null;
+        if (posted != null) {
+            if (posted == PostChooser.Result.NO_BROWSER) {
+                problem = Text.translatable("gallery.blockphone.post_no_browser");
+            }
             return true;
         }
         if (previous.contains(mouseX, mouseY)) {
@@ -204,6 +230,10 @@ public class PhotoViewerScreen extends PhoneScreen {
             return true;
         }
         return super.mouseClicked(mouseX, mouseY, button);
+    }
+
+    private Path current() {
+        return files.get(index);
     }
 
     private void openDetails() {

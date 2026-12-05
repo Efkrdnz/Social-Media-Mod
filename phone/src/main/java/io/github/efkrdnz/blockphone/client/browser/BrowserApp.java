@@ -44,7 +44,7 @@ public final class BrowserApp {
     }
 
     /**
-     * Opens the Browser on {@code target} with a video from the gallery ready to post, or
+     * Opens the Browser on {@code target} with a photo or video from the gallery ready to post, or
      * returns null without MCEF.
      */
     public static @Nullable Screen share(Screen parent, Path file, ShareTarget target) {

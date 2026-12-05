@@ -358,8 +358,8 @@ public class BrowserScreen extends Screen {
     }
 
     /**
-     * While a video from the gallery waits for the page to ask for it: a strip along the
-     * bottom of the page saying how to get there. Its X drops the video.
+     * While a photo or video from the gallery waits for the page to ask for it: a strip along
+     * the bottom of the page saying how to get there. Its X drops it.
      */
     private void renderShareHint(DrawContext ctx) {
         Text hint = PhoneBrowser.shareHint(tab());

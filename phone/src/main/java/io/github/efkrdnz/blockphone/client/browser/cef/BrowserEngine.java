@@ -23,7 +23,7 @@ public final class BrowserEngine {
         return new BrowserScreen(parent);
     }
 
-    /** Opens the Browser on {@code target} with {@code file} ready to upload. */
+    /** Opens the Browser on {@code target} with {@code file} (a photo or video) ready to upload. */
     public static Screen share(Screen parent, Path file, ShareTarget target) {
         PhoneBrowser.share(file, target);
         return new BrowserScreen(parent);

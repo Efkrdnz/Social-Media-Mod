@@ -64,11 +64,11 @@ public final class PhoneBrowser {
 
     private static final List<BrowserTab> TABS = new CopyOnWriteArrayList<>();
     private static int current;
-    /** How long a video waits to be asked for after "Post" was pressed in the gallery. */
+    /** How long a file waits to be asked for after "Post" was pressed in the gallery. */
     private static final long SHARE_MS = 20 * 60 * 1000L;
 
-    /** A video from the gallery, handed to the next upload {@code tab} asks for. */
-    private record PendingShare(BrowserTab tab, Path file, ShareTarget target, long until) {
+    /** A photo or video from the gallery, handed to the next upload {@code tab} asks for. */
+    private record PendingShare(BrowserTab tab, Path file, boolean video, ShareTarget target, long until) {
     }
 
     @Nullable
@@ -159,7 +159,7 @@ public final class PhoneBrowser {
         return null;
     }
 
-    // ---- posting a video from the gallery ----
+    // ---- posting from the gallery ----
 
     /**
      * Opens {@code target} in a new tab, as the computer site, with {@code file} ready: the
@@ -172,13 +172,15 @@ public final class PhoneBrowser {
         tab.height = tab().height;
         add(tab);
         tab.load(target.url());
-        share = new PendingShare(tab, file, target, Util.getMeasuringTimeMs() + SHARE_MS);
+        boolean video = file.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".mp4");
+        share = new PendingShare(tab, file, video, target, Util.getMeasuringTimeMs() + SHARE_MS);
     }
 
     /** The hint to show over {@code tab} while it has a video waiting, or null. */
     static @Nullable Text shareHint(BrowserTab tab) {
         PendingShare pending = pendingFor(tab);
-        return pending == null ? null : Text.translatable(pending.target().hintKey());
+        return pending == null ? null : Text.translatable(pending.target().hintKey(),
+                Text.translatable(pending.video() ? "browser.blockphone.share_kind.video" : "browser.blockphone.share_kind.photo"));
     }
 
     static void cancelShare() {
@@ -193,10 +195,13 @@ public final class PhoneBrowser {
         return pending;
     }
 
-    /** Hands the waiting video to a page that asked for a file, if it is the page it waits for. */
-    private static boolean handOver(@Nullable BrowserTab tab, boolean videos, CefFileDialogCallback callback) {
+    /**
+     * Hands the waiting file to a page that asked for one, if it is the page it waits for and
+     * the upload takes that kind of file.
+     */
+    private static boolean handOver(@Nullable BrowserTab tab, boolean photos, boolean videos, CefFileDialogCallback callback) {
         PendingShare pending = tab == null ? null : pendingFor(tab);
-        if (pending == null || !videos || !Files.isRegularFile(pending.file())) {
+        if (pending == null || !(pending.video() ? videos : photos) || !Files.isRegularFile(pending.file())) {
             return false;
         }
         if (!FileDialogFix.ensure()) {
@@ -473,7 +478,7 @@ public final class PhoneBrowser {
             }
             boolean[] kinds = acceptedKinds(accept);
             client.execute(() -> {
-                if (!handOver(find(b), kinds[1], callback)) {
+                if (!handOver(find(b), kinds[0], kinds[1], callback)) {
                     BrowserScreen.pickFile(kinds[0], kinds[1], callback);
                 }
             });
