@@ -5,12 +5,15 @@ import io.github.efkrdnz.blockphone.client.api.HandheldView;
 import io.github.efkrdnz.blockphone.client.api.PhoneApps;
 import io.github.efkrdnz.blockphone.client.browser.cef.BrowserEngine;
 import io.github.efkrdnz.blockphone.client.screen.PlaceholderAppScreen;
+import java.nio.file.Path;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.text.OrderedText;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * Registers the Browser. It runs Chromium through the MCEF mod, which is optional: without it
@@ -38,6 +41,14 @@ public final class BrowserApp {
                 .handheld(() -> engine ? BrowserEngine.handheld() : new NoEngineView())
                 .settings(BrowserSettingsScreen::new)
                 .register();
+    }
+
+    /**
+     * Opens the Browser on {@code target} with a video from the gallery ready to post, or
+     * returns null without MCEF.
+     */
+    public static @Nullable Screen share(Screen parent, Path file, ShareTarget target) {
+        return engineInstalled() ? BrowserEngine.share(parent, file, target) : null;
     }
 
     /** The phone in hand without MCEF. */

@@ -1,6 +1,8 @@
 package io.github.efkrdnz.blockphone.client.browser.cef;
 
 import io.github.efkrdnz.blockphone.client.api.HandheldView;
+import io.github.efkrdnz.blockphone.client.browser.ShareTarget;
+import java.nio.file.Path;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.minecraft.client.gui.screen.Screen;
 
@@ -18,6 +20,12 @@ public final class BrowserEngine {
     }
 
     public static Screen screen(Screen parent) {
+        return new BrowserScreen(parent);
+    }
+
+    /** Opens the Browser on {@code target} with {@code file} ready to upload. */
+    public static Screen share(Screen parent, Path file, ShareTarget target) {
+        PhoneBrowser.share(file, target);
         return new BrowserScreen(parent);
     }
 

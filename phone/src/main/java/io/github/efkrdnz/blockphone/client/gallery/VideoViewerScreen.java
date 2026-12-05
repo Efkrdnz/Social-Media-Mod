@@ -2,6 +2,8 @@ package io.github.efkrdnz.blockphone.client.gallery;
 
 import com.google.gson.JsonObject;
 import io.github.efkrdnz.blockphone.BlockPhone;
+import io.github.efkrdnz.blockphone.client.browser.BrowserApp;
+import io.github.efkrdnz.blockphone.client.browser.ShareTarget;
 import io.github.efkrdnz.blockphone.client.photo.PhotoDates;
 import io.github.efkrdnz.blockphone.client.photo.PhotoDrawing;
 import io.github.efkrdnz.blockphone.client.photo.PhotoStorage;
@@ -21,6 +23,7 @@ import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.text.OrderedText;
 import net.minecraft.text.Text;
 import net.minecraft.util.Util;
@@ -30,6 +33,7 @@ import org.lwjgl.glfw.GLFW;
 /**
  * Plays the camera's videos, one at a time: click the picture or press Space to pause,
  * click the bar under it to jump, F for full screen, arrow keys for the next video.
+ * Post opens Instagram or TikTok in the Browser with the video ready to upload.
  */
 public class VideoViewerScreen extends PhoneScreen {
     private static final int TOOLBAR = 16;
@@ -55,6 +59,10 @@ public class VideoViewerScreen extends PhoneScreen {
     private PixelButton delete;
     private PixelButton infoButton;
     private PixelButton next;
+    private PixelButton post;
+    /** Showing the sites to post to, in place of the video's details. */
+    private boolean choosingSite;
+    private final List<PixelButton> siteButtons = new ArrayList<>();
 
     public VideoViewerScreen(GalleryScreen parent, List<Path> posters, int index) {
         super(Text.translatable("app.blockphone.gallery"), parent);
@@ -75,6 +83,16 @@ public class VideoViewerScreen extends PhoneScreen {
         delete = new PixelButton(left + 2 * small + 4, top, wide, TOOLBAR - 3);
         infoButton = new PixelButton(left + 2 * small + 6 + wide, top, wide, TOOLBAR - 3);
         next = new PixelButton(left + w - small, top, small, TOOLBAR - 3);
+        int infoTop = videoBottom() + SEEK + 2;
+        int postW = textRenderer.getWidth(Text.translatable("gallery.blockphone.post")) + 8;
+        post = new PixelButton(frame.screenRight() - 2 - postW, infoTop, postW, 12);
+        siteButtons.clear();
+        ShareTarget[] sites = ShareTarget.values();
+        int siteLeft = frame.screenLeft() + 2;
+        int siteW = (post.x() - 2 - siteLeft - (sites.length - 1) * 2) / sites.length;
+        for (int i = 0; i < sites.length; i++) {
+            siteButtons.add(new PixelButton(siteLeft + i * (siteW + 2), infoTop, siteW, 12));
+        }
         if (poster == null && playback == null) {
             show(index);
         }
@@ -86,6 +104,7 @@ public class VideoViewerScreen extends PhoneScreen {
 
     private void show(int newIndex) {
         stopPlayback();
+        choosingSite = false;
         index = newIndex;
         deleteArmedUntil = -1L;
         problem = null;
@@ -235,11 +254,25 @@ public class VideoViewerScreen extends PhoneScreen {
         }
 
         int y = bottom + SEEK + 2;
-        for (Text line : describe()) {
-            String trimmed = textRenderer.trimToWidth(line.getString(), w - 6);
-            ctx.drawText(textRenderer, trimmed, left + 3, y, y == bottom + SEEK + 2 ? 0xFFFFFFFF : 0xFFA0A0B0, false);
-            y += 9;
+        if (choosingSite) {
+            ShareTarget[] sites = ShareTarget.values();
+            for (int i = 0; i < sites.length; i++) {
+                PixelButton b = siteButtons.get(i);
+                String label = textRenderer.trimToWidth(sites[i].shortLabel(), b.width() - 4);
+                b.draw(ctx, textRenderer, Text.literal(label), sites[i].color(), mouseX, mouseY);
+            }
+            ctx.drawText(textRenderer, textRenderer.trimToWidth(Text.translatable("gallery.blockphone.post_where").getString(), w - 6),
+                    left + 3, y + 13, 0xFFA0A0B0, false);
+        } else {
+            for (Text line : describe()) {
+                int room = y == bottom + SEEK + 2 ? post.x() - left - 5 : w - 6;
+                String trimmed = textRenderer.trimToWidth(line.getString(), room);
+                ctx.drawText(textRenderer, trimmed, left + 3, y, y == bottom + SEEK + 2 ? 0xFFFFFFFF : 0xFFA0A0B0, false);
+                y += 9;
+            }
         }
+        post.draw(ctx, textRenderer, Text.translatable(choosingSite ? "gallery.blockphone.post_cancel" : "gallery.blockphone.post"),
+                choosingSite ? 0xFF3A3A48 : GalleryScreen.ACCENT, mouseX, mouseY);
 
         boolean armed = deleteArmedUntil > Util.getMeasuringTimeMs();
         previous.draw(ctx, textRenderer, Text.literal("<"), 0xFF3A3A48, mouseX, mouseY);
@@ -279,6 +312,21 @@ public class VideoViewerScreen extends PhoneScreen {
         if (fullScreen) {
             fullScreen = false;
             return true;
+        }
+        if (post.contains(mouseX, mouseY)) {
+            PhoneSounds.click();
+            choosingSite = !choosingSite;
+            return true;
+        }
+        if (choosingSite) {
+            ShareTarget[] sites = ShareTarget.values();
+            for (int i = 0; i < sites.length; i++) {
+                if (siteButtons.get(i).contains(mouseX, mouseY)) {
+                    PhoneSounds.click();
+                    share(sites[i]);
+                    return true;
+                }
+            }
         }
         if (previous.contains(mouseX, mouseY)) {
             PhoneSounds.click();
@@ -323,6 +371,20 @@ public class VideoViewerScreen extends PhoneScreen {
             return true;
         }
         return super.mouseClicked(mouseX, mouseY, button);
+    }
+
+    /** Opens the site in the Browser, with this video ready for its upload button. */
+    private void share(ShareTarget target) {
+        choosingSite = false;
+        if (client == null) {
+            return;
+        }
+        Screen browser = BrowserApp.share(this, VideoStorage.videoFor(current()), target);
+        if (browser == null) {
+            problem = Text.translatable("gallery.blockphone.post_no_browser");
+            return;
+        }
+        client.setScreen(browser);
     }
 
     private void openDetails() {

@@ -5,19 +5,26 @@ import com.cinemamod.mcef.MCEFBrowser;
 import com.mojang.blaze3d.systems.RenderSystem;
 import io.github.efkrdnz.blockphone.BlockPhone;
 import io.github.efkrdnz.blockphone.client.browser.BrowserData;
+import io.github.efkrdnz.blockphone.client.browser.ShareTarget;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Collections;
-import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Vector;
+import java.util.concurrent.CopyOnWriteArrayList;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.texture.AbstractTexture;
 import net.minecraft.resource.ResourceManager;
+import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
+import net.minecraft.util.Util;
 import org.cef.browser.CefBrowser;
 import org.cef.browser.CefFrame;
+import org.cef.callback.CefFileDialogCallback;
 import org.cef.handler.CefDialogHandler;
 import org.cef.handler.CefDisplayHandlerAdapter;
 import org.cef.handler.CefLifeSpanHandlerAdapter;
@@ -57,6 +64,15 @@ public final class PhoneBrowser {
 
     private static final List<BrowserTab> TABS = new CopyOnWriteArrayList<>();
     private static int current;
+    /** How long a video waits to be asked for after "Post" was pressed in the gallery. */
+    private static final long SHARE_MS = 20 * 60 * 1000L;
+
+    /** A video from the gallery, handed to the next upload {@code tab} asks for. */
+    private record PendingShare(BrowserTab tab, Path file, ShareTarget target, long until) {
+    }
+
+    @Nullable
+    private static PendingShare share;
 
     private PhoneBrowser() {
     }
@@ -143,6 +159,55 @@ public final class PhoneBrowser {
         return null;
     }
 
+    // ---- posting a video from the gallery ----
+
+    /**
+     * Opens {@code target} in a new tab, as the computer site, with {@code file} ready: the
+     * next time that page asks for a file to upload, it gets this one without the picker.
+     */
+    static void share(Path file, ShareTarget target) {
+        BrowserTab tab = new BrowserTab(target.url(), false);
+        tab.desktop = true;
+        tab.width = tab().width;
+        tab.height = tab().height;
+        add(tab);
+        tab.load(target.url());
+        share = new PendingShare(tab, file, target, Util.getMeasuringTimeMs() + SHARE_MS);
+    }
+
+    /** The hint to show over {@code tab} while it has a video waiting, or null. */
+    static @Nullable Text shareHint(BrowserTab tab) {
+        PendingShare pending = pendingFor(tab);
+        return pending == null ? null : Text.translatable(pending.target().hintKey());
+    }
+
+    static void cancelShare() {
+        share = null;
+    }
+
+    private static @Nullable PendingShare pendingFor(BrowserTab tab) {
+        PendingShare pending = share;
+        if (pending == null || pending.tab() != tab || !TABS.contains(tab) || Util.getMeasuringTimeMs() > pending.until()) {
+            return null;
+        }
+        return pending;
+    }
+
+    /** Hands the waiting video to a page that asked for a file, if it is the page it waits for. */
+    private static boolean handOver(@Nullable BrowserTab tab, boolean videos, CefFileDialogCallback callback) {
+        PendingShare pending = tab == null ? null : pendingFor(tab);
+        if (pending == null || !videos || !Files.isRegularFile(pending.file())) {
+            return false;
+        }
+        if (!FileDialogFix.ensure()) {
+            return false; // The picker says why.
+        }
+        share = null;
+        callback.Continue(new Vector<>(List.of(pending.file().toAbsolutePath().toString())));
+        BlockPhone.LOGGER.info("Handed {} to {}", pending.file().getFileName(), pending.target().label());
+        return true;
+    }
+
     // ---- the current tab ----
 
     public static boolean exists() {
@@ -211,6 +276,25 @@ public final class PhoneBrowser {
 
     public static void reloadOrStop() {
         tab().reloadOrStop();
+    }
+
+    /**
+     * The Browser was put away with the page carrying on in your hand: the page keeps focus
+     * (keys only reach it from the Browser anyway), and whatever was playing when it was put
+     * away plays on, as some sites pause videos when their window loses focus.
+     */
+    static void keepPlaying() {
+        BrowserTab tab = tab();
+        if (tab.browser != null) {
+            tab.browser.setFocus(true);
+            tab.script("setTimeout(()=>{(window.__blockphonePlaying||[]).forEach(m=>{if(m.isConnected&&m.paused&&!m.ended)"
+                    + "m.play().catch(()=>{})});window.__blockphonePlaying=null},250)");
+        }
+    }
+
+    /** Remembers what the page is playing, for {@link #keepPlaying}. */
+    static void notePlaying() {
+        tab().script("window.__blockphonePlaying=[...document.querySelectorAll('video,audio')].filter(m=>!m.paused&&!m.ended)");
     }
 
     /** Keys stop going to the page; it keeps playing. */
@@ -331,6 +415,14 @@ public final class PhoneBrowser {
             }
 
             @Override
+            public void onLoadStart(CefBrowser b, CefFrame frame, CefRequest.TransitionType type) {
+                // As early as possible, before the page's own scripts look.
+                if (frame.isMain() && isOurs(b)) {
+                    frame.executeJavaScript(ALWAYS_VISIBLE_SCRIPT, "", 0);
+                }
+            }
+
+            @Override
             public void onLoadEnd(CefBrowser b, CefFrame frame, int status) {
                 if (frame.isMain()) {
                     String address = frame.getURL();
@@ -341,6 +433,7 @@ public final class PhoneBrowser {
                             tab.zoom = Double.NaN;
                             tab.applyZoom();
                             tab.script(NEW_WINDOW_SCRIPT);
+                            tab.script(ALWAYS_VISIBLE_SCRIPT);
                             BrowserData.visited(address, tab.title);
                         }
                     });
@@ -379,7 +472,11 @@ public final class PhoneBrowser {
                 return false;
             }
             boolean[] kinds = acceptedKinds(accept);
-            client.execute(() -> BrowserScreen.pickFile(kinds[0], kinds[1], callback));
+            client.execute(() -> {
+                if (!handOver(find(b), kinds[1], callback)) {
+                    BrowserScreen.pickFile(kinds[0], kinds[1], callback);
+                }
+            });
             return true;
         });
         CefResourceRequestHandler mobile = new CefResourceRequestHandlerAdapter() {
@@ -465,6 +562,23 @@ public final class PhoneBrowser {
             + "if(a&&a.href&&!['_self','_top','_parent',''].includes(a.target)&&e.button===0){e.preventDefault();e.stopPropagation();go(a.href)}},true);"
             + "window.open=function(u){if(u)go(u);return null};})()";
     private static final String NEW_TAB = "https://blockphone-new-tab.invalid/#";
+
+    /**
+     * Run in each page: it is always shown and focused, as far as it can tell. The page is on
+     * the phone's screen even with the Browser put away, but sites such as Instagram pause
+     * Reels when their window is hidden or loses focus.
+     */
+    static final String ALWAYS_VISIBLE_SCRIPT = "(()=>{if(window.__blockphoneVisible)return;window.__blockphoneVisible=1;"
+            + "try{const d=Document.prototype;"
+            + "Object.defineProperty(d,'hidden',{configurable:true,get:()=>false});"
+            + "Object.defineProperty(d,'webkitHidden',{configurable:true,get:()=>false});"
+            + "Object.defineProperty(d,'visibilityState',{configurable:true,get:()=>'visible'});"
+            + "Object.defineProperty(d,'webkitVisibilityState',{configurable:true,get:()=>'visible'});"
+            + "d.hasFocus=function(){return true};}catch(e){}"
+            + "const stop=e=>{if(e.target===window||e.target===document)e.stopImmediatePropagation()};"
+            + "window.addEventListener('blur',stop,true);"
+            + "document.addEventListener('visibilitychange',stop,true);"
+            + "document.addEventListener('webkitvisibilitychange',stop,true);})()";
 
     /** Called on Chromium's threads: compares without touching the list's order. */
     private static boolean isOurs(CefBrowser b) {

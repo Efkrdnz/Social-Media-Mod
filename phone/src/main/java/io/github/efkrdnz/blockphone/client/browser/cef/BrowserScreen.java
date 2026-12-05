@@ -182,10 +182,14 @@ public class BrowserScreen extends Screen {
 
     @Override
     public void removed() {
-        PhoneBrowser.unfocus();
-        // Leaving with a page open: it carries on in the phone in your hand.
-        if (!tab().onStart() && PhoneBrowser.exists() && HandheldPhone.viewType() != BrowserHandheldView.class) {
-            HandheldPhone.show(new BrowserHandheldView());
+        // Leaving with a page open: it carries on in the phone in your hand, still playing.
+        if (!tab().onStart() && PhoneBrowser.exists()) {
+            if (HandheldPhone.viewType() != BrowserHandheldView.class) {
+                HandheldPhone.show(new BrowserHandheldView());
+            }
+            PhoneBrowser.keepPlaying();
+        } else {
+            PhoneBrowser.unfocus();
         }
     }
 
@@ -225,7 +229,7 @@ public class BrowserScreen extends Screen {
         setFocused(null);
         address.setFocused(false);
         pageFocused = false;
-        PhoneBrowser.unfocus();
+        PhoneBrowser.notePlaying();
     }
 
     private static float ease(float t) {
@@ -302,6 +306,7 @@ public class BrowserScreen extends Screen {
         renderBars(ctx, mouseX, mouseY);
         if (!showingTabs) {
             address.render(ctx, mouseX, mouseY, delta);
+            renderShareHint(ctx);
         }
         matrices.pop();
     }
@@ -350,6 +355,31 @@ public class BrowserScreen extends Screen {
                 PhoneBrowser.draw(ctx, x1, y1 + bar, x2 - x1, y2 - y1 - bar - bottomBar);
             }
         }
+    }
+
+    /**
+     * While a video from the gallery waits for the page to ask for it: a strip along the
+     * bottom of the page saying how to get there. Its X drops the video.
+     */
+    private void renderShareHint(DrawContext ctx) {
+        Text hint = PhoneBrowser.shareHint(tab());
+        if (hint == null || tab().onStart()) {
+            return;
+        }
+        int left = panelX + 4;
+        int right = panelX + panelW - 4;
+        var lines = textRenderer.wrapLines(hint, right - left - 18);
+        int h = lines.size() * 9 + 6;
+        int top = pageBottom - h - 4;
+        ctx.fill(left, top, right, top + h, 0xE0101016);
+        ctx.fill(left, top, left + 2, top + h, ACCENT);
+        int y = top + 4;
+        for (var line : lines) {
+            ctx.drawText(textRenderer, line, left + 6, y, TEXT, false);
+            y += 9;
+        }
+        ctx.drawText(textRenderer, "x", right - 9, top + 4, MUTED, false);
+        hits.add(new Hit(right - 14, top, 14, h, PhoneBrowser::cancelShare));
     }
 
     private void renderBars(DrawContext ctx, int mouseX, int mouseY) {
