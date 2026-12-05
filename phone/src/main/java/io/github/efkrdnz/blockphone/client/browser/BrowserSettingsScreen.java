@@ -44,18 +44,13 @@ public class BrowserSettingsScreen extends ScrollingAppScreen {
         y += 4;
         y += drawHeading(ctx, Text.translatable("browser.blockphone.sites"), left + 4, y);
         boolean mobile = BrowserData.mobile();
-        boolean hover = hovered(left, y, width, ROW - 2, mouseX, mouseY);
-        ctx.fill(left + 2, y, left + width - 2, y + ROW - 2, hover ? 0xFF2A2A36 : CARD);
-        ctx.drawText(textRenderer, Text.translatable("browser.blockphone.mobile"), left + 8, y + 5, TEXT, false);
-        int sx = left + width - 24;
-        int sy = y + 4;
-        ctx.fill(sx - 1, sy - 1, sx + 19, sy + 11, 0xFF0B0B10);
-        ctx.fill(sx, sy, sx + 18, sy + 10, mobile ? 0xFF3F9F5F : 0xFF5A5A6A);
-        int knob = mobile ? sx + 9 : sx + 1;
-        ctx.fill(knob, sy + 1, knob + 8, sy + 9, mobile ? 0xFFFFFFFF : 0xFFB0B0BC);
-        hit(left, y, width, ROW - 2, () -> BrowserData.setMobile(!mobile));
-        y += ROW;
+        y = toggle(ctx, Text.translatable("browser.blockphone.mobile"), mobile, left, y, width, mouseX, mouseY,
+                () -> BrowserData.setMobile(!mobile));
         y += drawWrapped(ctx, Text.translatable("browser.blockphone.mobile_hint"), left + 6, y, width - 12, MUTED) + 6;
+        boolean sharp = BrowserData.sharp();
+        y = toggle(ctx, Text.translatable("browser.blockphone.sharp"), sharp, left, y, width, mouseX, mouseY,
+                () -> BrowserData.setSharp(!sharp));
+        y += drawWrapped(ctx, Text.translatable("browser.blockphone.sharp_hint"), left + 6, y, width - 12, MUTED) + 6;
 
         y += drawHeading(ctx, Text.translatable("browser.blockphone.privacy"), left + 4, y);
         y = button(ctx, Text.translatable(clearedHistory > 0 ? "browser.blockphone.cleared" : "browser.blockphone.clear_history"),
@@ -71,6 +66,22 @@ public class BrowserSettingsScreen extends ScrollingAppScreen {
                     });
         }
         return y - top + 4;
+    }
+
+    /** A row with a switch on the right; returns the y below it. */
+    private int toggle(DrawContext ctx, Text label, boolean on, int left, int y, int width, int mouseX, int mouseY,
+                       Runnable flip) {
+        boolean hover = hovered(left, y, width, ROW - 2, mouseX, mouseY);
+        ctx.fill(left + 2, y, left + width - 2, y + ROW - 2, hover ? 0xFF2A2A36 : CARD);
+        ctx.drawText(textRenderer, label, left + 8, y + 5, TEXT, false);
+        int sx = left + width - 24;
+        int sy = y + 4;
+        ctx.fill(sx - 1, sy - 1, sx + 19, sy + 11, 0xFF0B0B10);
+        ctx.fill(sx, sy, sx + 18, sy + 10, on ? 0xFF3F9F5F : 0xFF5A5A6A);
+        int knob = on ? sx + 9 : sx + 1;
+        ctx.fill(knob, sy + 1, knob + 8, sy + 9, on ? 0xFFFFFFFF : 0xFFB0B0BC);
+        hit(left, y, width, ROW - 2, flip);
+        return y + ROW;
     }
 
     private int button(DrawContext ctx, Text label, int left, int y, int width, int mouseX, int mouseY, Runnable action) {

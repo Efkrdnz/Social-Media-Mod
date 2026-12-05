@@ -174,6 +174,8 @@
   "browser.blockphone.sites": "Sites",
   "browser.blockphone.mobile": "Phone versions",
   "browser.blockphone.mobile_hint": "Ask sites for their phone version, which fits the small screen better.",
+  "browser.blockphone.sharp": "Sharp pages",
+  "browser.blockphone.sharp_hint": "Draw pages at a higher resolution, like a phone's screen, so text is crisp and Reels and videos play in better quality. Turn off if the Browser is slow.",
   "browser.blockphone.privacy": "Privacy",
   "browser.blockphone.clear_history": "Clear history",
   "browser.blockphone.clear_cookies": "Sign out of all sites",

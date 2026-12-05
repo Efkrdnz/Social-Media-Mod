@@ -63,11 +63,12 @@ public class BrowserHandheldView implements HandheldView {
         if (browser == null) {
             return false;
         }
+        double scroll = SCROLL * PhoneBrowser.tab().renderScale;
         int x = PhoneBrowser.pixelWidth() / 2;
         int y = PhoneBrowser.pixelHeight() / 2;
         switch (nav) {
-            case UP -> browser.sendMouseWheel(x, y, SCROLL, 0);
-            case DOWN -> browser.sendMouseWheel(x, y, -SCROLL, 0);
+            case UP -> browser.sendMouseWheel(x, y, scroll, 0);
+            case DOWN -> browser.sendMouseWheel(x, y, -scroll, 0);
             case LEFT -> PhoneBrowser.goBack();
             case RIGHT -> PhoneBrowser.goForward();
             case SELECT -> PhoneBrowser.togglePlay();

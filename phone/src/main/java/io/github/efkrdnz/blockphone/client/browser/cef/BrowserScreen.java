@@ -251,12 +251,13 @@ public class BrowserScreen extends Screen {
         return mouseX >= panelX && mouseX < panelX + panelW && mouseY >= pageTop && mouseY < pageBottom;
     }
 
+    /** In the page's own pixels, which may be more than the screen's (see {@link BrowserTab#renderScale}). */
     private int pageX(double mouseX) {
-        return (int) ((mouseX - panelX) * scale());
+        return (int) ((mouseX - panelX) * scale() * tab().renderScale);
     }
 
     private int pageY(double mouseY) {
-        return (int) ((mouseY - pageTop) * scale());
+        return (int) ((mouseY - pageTop) * scale() * tab().renderScale);
     }
 
     private boolean showingPage() {
@@ -840,7 +841,8 @@ public class BrowserScreen extends Screen {
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
         if (showingPage() && inPage(mouseX, mouseY)) {
-            PhoneBrowser.browser().sendMouseWheel(pageX(mouseX), pageY(mouseY), verticalAmount, 0);
+            // Scrolling is in the page's pixels: scale it so a notch scrolls as far however sharp the page is.
+            PhoneBrowser.browser().sendMouseWheel(pageX(mouseX), pageY(mouseY), verticalAmount * tab().renderScale, 0);
             return true;
         }
         if (showingTabs) {

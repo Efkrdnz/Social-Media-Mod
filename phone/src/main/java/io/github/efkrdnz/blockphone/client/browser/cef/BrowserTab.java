@@ -29,6 +29,15 @@ public final class BrowserTab {
     /** A computer site is laid out at least this wide, zoomed out to fit if need be. */
     private static final int DESKTOP_MIN_CSS_WIDTH = 1024;
     private static final int DESKTOP_MAX_CSS_WIDTH = 1366;
+    /**
+     * Sharp pages are drawn with about this many pixels per CSS pixel, like a phone's screen.
+     * Sites see it as the screen's pixel ratio and pick images and video quality to match.
+     */
+    private static final double SHARP_PIXEL_RATIO = 2.5;
+    /** Sharp pages are drawn at most this many times the screen's resolution... */
+    private static final double MAX_RENDER_SCALE = 3;
+    /** ...and with at most this many pixels, so big screens do not cost too much. */
+    private static final double MAX_PIXELS = 4_200_000;
 
     @Nullable
     MCEFBrowser browser;
@@ -39,8 +48,14 @@ public final class BrowserTab {
     boolean canGoForward;
     @Nullable
     String error;
+    /** The page's size in the pixels it is drawn with (its texture's size). */
     int width = 1;
     int height = 1;
+    /** The size it is shown at on the screen, in screen pixels. */
+    int screenWidth = 1;
+    int screenHeight = 1;
+    /** Pixels drawn per screen pixel: above 1 when the page is drawn sharp and scaled down. */
+    double renderScale = 1;
     double zoom = Double.NaN;
     /** Held upright (tall) rather than sideways (wide). */
     boolean tall = true;
@@ -82,7 +97,7 @@ public final class BrowserTab {
     void setDesktop(boolean value) {
         desktop = value;
         zoom = Double.NaN;
-        applyZoom();
+        resize(screenWidth, screenHeight); // A computer site is laid out wider, so drawn differently.
         if (browser != null && !start) {
             error = null;
             browser.reload();
@@ -127,9 +142,24 @@ public final class BrowserTab {
         }
     }
 
+    /** Takes the size of another tab, for a tab opened from it. */
+    void copySize(BrowserTab other) {
+        screenWidth = other.screenWidth;
+        screenHeight = other.screenHeight;
+        renderScale = other.renderScale;
+        width = other.width;
+        height = other.height;
+    }
+
+    /** Sizes the page to be shown {@code pixelWidth} by {@code pixelHeight} screen pixels. */
     void resize(int pixelWidth, int pixelHeight) {
-        width = Math.max(1, pixelWidth);
-        height = Math.max(1, pixelHeight);
+        screenWidth = Math.max(1, pixelWidth);
+        screenHeight = Math.max(1, pixelHeight);
+        renderScale = renderScale(screenWidth, screenHeight);
+        int w = Math.max(1, (int) Math.round(screenWidth * renderScale));
+        int h = Math.max(1, (int) Math.round(screenHeight * renderScale));
+        width = w;
+        height = h;
         if (browser == null) {
             return;
         }
@@ -137,13 +167,34 @@ public final class BrowserTab {
         applyZoom();
     }
 
+    /** How many CSS pixels wide the page is laid out when shown {@code screenW} pixels wide. */
+    private int cssWidth(int screenW) {
+        return desktop ? Math.max(DESKTOP_MIN_CSS_WIDTH, Math.min(DESKTOP_MAX_CSS_WIDTH, screenW))
+                : Math.max(MIN_CSS_WIDTH, Math.min(tall ? MAX_CSS_WIDTH_TALL : MAX_CSS_WIDTH_WIDE, screenW));
+    }
+
+    /**
+     * Drawn at the screen's resolution, a phone-shaped page has only one or two pixels per CSS
+     * pixel, and video sites such as Instagram pick a low quality for it. Sharp pages are drawn
+     * bigger, up to a phone's pixel ratio, and scaled down to fit.
+     */
+    private double renderScale(int screenW, int screenH) {
+        if (!BrowserData.sharp()) {
+            return 1;
+        }
+        double ratio = screenW / (double) cssWidth(screenW);
+        double scale = Math.min(MAX_RENDER_SCALE, SHARP_PIXEL_RATIO / ratio);
+        scale = Math.min(scale, Math.sqrt(MAX_PIXELS / ((double) screenW * screenH)));
+        return Math.max(1, scale);
+    }
+
     void applyZoom() {
         if (browser == null) {
             return;
         }
         // Chromium zoom levels are powers of 1.2.
-        int css = desktop ? Math.max(DESKTOP_MIN_CSS_WIDTH, Math.min(DESKTOP_MAX_CSS_WIDTH, width))
-                : Math.max(MIN_CSS_WIDTH, Math.min(tall ? MAX_CSS_WIDTH_TALL : MAX_CSS_WIDTH_WIDE, width));
+        // The page's pixel ratio is its pixels per CSS pixel; zoom is how Chromium sets it here.
+        int css = cssWidth(screenWidth);
         double level = Math.log(width / (double) css) / Math.log(1.2);
         if (level != zoom) {
             zoom = level;

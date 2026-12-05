@@ -47,6 +47,7 @@ public final class BrowserData {
     private static final class Stored {
         String engine = Engine.GOOGLE.name();
         boolean mobile = true;
+        boolean sharp = true;
         List<Page> bookmarks = new ArrayList<>();
         List<Page> history = new ArrayList<>();
     }
@@ -114,6 +115,19 @@ public final class BrowserData {
 
     public static void setMobile(boolean mobile) {
         data().mobile = mobile;
+        save();
+    }
+
+    /**
+     * Whether pages are drawn at a higher resolution than the screen and scaled down, so
+     * they look sharp and video sites send their better quality.
+     */
+    public static boolean sharp() {
+        return data().sharp;
+    }
+
+    public static void setSharp(boolean sharp) {
+        data().sharp = sharp;
         save();
     }
 

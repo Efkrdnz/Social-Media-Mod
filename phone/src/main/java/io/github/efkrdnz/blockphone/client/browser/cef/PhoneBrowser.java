@@ -168,8 +168,7 @@ public final class PhoneBrowser {
     static void share(Path file, ShareTarget target) {
         BrowserTab tab = new BrowserTab(target.url(), false);
         tab.desktop = true;
-        tab.width = tab().width;
-        tab.height = tab().height;
+        tab.copySize(tab());
         add(tab);
         tab.load(target.url());
         boolean video = file.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".mp4");
@@ -545,8 +544,7 @@ public final class PhoneBrowser {
         }
         BrowserTab tab = new BrowserTab(target, opener.tall);
         tab.desktop = opener.desktop;
-        tab.width = opener.width;
-        tab.height = opener.height;
+        tab.copySize(opener);
         if (TABS.get(current) == opener) {
             add(tab);
         } else {
