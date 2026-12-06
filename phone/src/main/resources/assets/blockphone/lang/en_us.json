@@ -358,5 +358,15 @@
   "browser.blockphone.menu.save_video": "Save video to Gallery",
   "browser.blockphone.menu.video_streamed": "This video streams in pieces and can't be saved",
   "browser.blockphone.menu.open_photo": "Open picture in new tab",
-  "browser.blockphone.menu.open_link": "Open link in new tab"
+  "browser.blockphone.menu.open_link": "Open link in new tab",
+  "settings.blockphone.ringtone": "Ringtone",
+  "settings.blockphone.ringtone.hint": "Tap a ringtone to hear it. People near you hear your phone ring too.",
+  "settings.blockphone.ringtone.dnd": "Do Not Disturb is on: calls come in without ringing.",
+  "ringtone.blockphone.classic": "Classic",
+  "ringtone.blockphone.chime": "Chime",
+  "ringtone.blockphone.marimba": "Marimba",
+  "ringtone.blockphone.retro": "Retro",
+  "ringtone.blockphone.pling": "Pling",
+  "ringtone.blockphone.harp": "Harp",
+  "ringtone.blockphone.silent": "Silent"
 }

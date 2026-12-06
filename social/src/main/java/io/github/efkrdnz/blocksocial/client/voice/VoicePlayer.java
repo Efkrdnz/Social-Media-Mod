@@ -115,7 +115,7 @@ public final class VoicePlayer {
     }
 
     /** Follows the game's master and voice volume sliders. */
-    private static void volume(SourceDataLine out) {
+    static void volume(SourceDataLine out) {
         if (!out.isControlSupported(FloatControl.Type.MASTER_GAIN)) {
             return;
         }

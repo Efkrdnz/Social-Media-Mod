@@ -27,6 +27,8 @@ public final class PhoneSettings {
         /** App ids whose notifications are turned off. */
         public List<String> muted = new ArrayList<>();
         public boolean doNotDisturb;
+        /** See {@link io.github.efkrdnz.blockphone.sound.Ringtones}. */
+        public String ringtone = io.github.efkrdnz.blockphone.sound.Ringtones.DEFAULT;
     }
 
     private static Data data;

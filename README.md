@@ -55,6 +55,7 @@ Making videos uses **FFmpeg**. The first time you pick video mode, BlockPhone lo
 - **Paint**: start a blank canvas (tall, wide or square) or **Draw on a photo** from the Gallery (also the **Edit** button when viewing a photo). Pen, eraser, fill and colour picker, 7 brush sizes and 16 colours. Left click paints, right click erases, the mouse wheel zooms, middle drag moves around, **F** or **Big** fills the whole game window, Ctrl+Z undoes. On a photo, the eraser brings back the original. **Save** adds a new photo to the Gallery and keeps the original, so a painting can be posted like any photo.
 - **Games**: Snake, Brick Breaker and Stack, with your best scores kept (`blockphone/games.json`). Space or a click starts, P pauses; arrows or WASD steer, and in Brick Breaker the mouse moves the paddle too.
 - **Notifications**: Settings > Notifications turns pop-ups off per app, or all at once with Do Not Disturb.
+- **Ringtone**: Settings > Ringtone picks how the phone rings for calls: Classic, Chime, Marimba, Retro, Pling, Harp (note block tunes) or Silent. Tap one to hear it. Do Not Disturb silences it too.
 
 ## Blockgram and Messages
 
@@ -63,6 +64,8 @@ Open **Blockgram** on the phone and tap **+** to post a photo from your Gallery.
 Open **Messages** and tap **+** to write to anyone who has joined the world, online or not. New messages pop up as a notification and show as a badge on the app icon.
 
 **Voice messages**: with nothing typed, the send button in a chat is a microphone. Hold it and talk, then let go to send; slide left before letting go to cancel (Esc cancels too). A voice message can be up to a minute long and must be longer than half a second. Tap one to play it, and tap again to stop. They play at your Master volume times your Voice/Speech volume. Each conversation keeps the sound of its newest 50 voice messages; older ones show as "Voice expired". Server owners can turn voice messages off with `/gamerule blocksocialVoice false`.
+
+**Calls**: tap the phone at the top right of a chat to call that player. Their phone rings with their ringtone (the players around them hear it too) and shows who is calling; they answer or decline on the phone, or with **Y** (Answer / hang up a call, in Controls) with the phone put away. A call can only reach a player who is online and carries a phone. During a call, **Mute** (or M) stops your microphone, and **End** or Y hangs up. You can leave the call screen and keep talking: a green bar at the top of the phone, or of your game screen, shows the call and leads back to it. Calls nobody answers stop after 30 seconds and show as a missed call. Call sound goes through the server to the other player only and is never saved; it plays at your Master volume times your Voice/Speech volume. Server owners can turn calls off with `/gamerule blocksocialCalls false`.
 
 Posts and messages are stored in the world (`<world>/data/blocksocial.dat`, `<world>/blocksocial/images/` and `<world>/blocksocial/voice/`), so the server needs BlockSocial too. Works in single player, LAN and on servers.
 

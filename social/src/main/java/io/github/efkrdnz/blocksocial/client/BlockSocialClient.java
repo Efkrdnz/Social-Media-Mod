@@ -13,6 +13,7 @@ public class BlockSocialClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         SocialClient.init();
+        io.github.efkrdnz.blocksocial.client.call.Calls.init();
         // The apps join the phone's home screen through BlockPhone's app API.
         PhoneApps.builder(BlockSocial.id("blockgram"), Text.translatable("app.blocksocial.blockgram"),
                         BlockSocial.id("textures/gui/app/blockgram.png"))

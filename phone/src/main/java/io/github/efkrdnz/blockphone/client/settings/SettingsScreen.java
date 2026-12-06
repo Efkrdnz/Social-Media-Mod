@@ -42,6 +42,9 @@ public class SettingsScreen extends ScrollingAppScreen {
         y = row(ctx, Text.translatable("settings.blockphone.notifications"),
                 Text.translatable(PhoneSettings.get().doNotDisturb ? "settings.blockphone.dnd_on" : "settings.blockphone.notifications.hint"),
                 null, left, y, width, mouseX, mouseY, () -> client.setScreen(new NotificationsScreen(this)));
+        y = row(ctx, Text.translatable("settings.blockphone.ringtone"),
+                io.github.efkrdnz.blockphone.client.api.PhoneRingtones.name(io.github.efkrdnz.blockphone.client.api.PhoneRingtones.selected()),
+                null, left, y, width, mouseX, mouseY, () -> client.setScreen(new RingtoneScreen(this)));
         y += 4;
 
         // Apps with their own settings page.

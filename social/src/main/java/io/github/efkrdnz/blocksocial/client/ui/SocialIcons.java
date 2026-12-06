@@ -94,6 +94,15 @@ public final class SocialIcons {
             ".o.o.o.",
             ".ooooo.",
     };
+    public static final String[] PHONE = {
+            "ooo....",
+            "oo.....",
+            "oo.....",
+            "oo.....",
+            ".oo....",
+            "..oo.oo",
+            "...oooo",
+    };
     public static final String[] LOCK = {
             ".ooo.",
             "o...o",

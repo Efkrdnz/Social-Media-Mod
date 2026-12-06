@@ -56,55 +56,7 @@ public final class VoiceFormat {
         out.putInt(RATE);
         out.putInt(samples);
         for (int start = 0; start < samples; start += BLOCK) {
-            int n = Math.min(BLOCK, samples - start);
-            int predicted = pcm[start];
-            int index = 0;
-            // Start each block with a step that suits how loud it is.
-            int firstDiff = n > 1 ? Math.abs(pcm[start + 1] - pcm[start]) : 0;
-            while (index < 88 && STEP_TABLE[index] < firstDiff / 2) {
-                index++;
-            }
-            out.putShort((short) predicted);
-            out.put((byte) index);
-            out.put((byte) 0);
-            int pending = -1;
-            for (int i = 1; i < n; i++) {
-                int step = STEP_TABLE[index];
-                int diff = pcm[start + i] - predicted;
-                int code = 0;
-                if (diff < 0) {
-                    code = 8;
-                    diff = -diff;
-                }
-                int delta = step >> 3;
-                if (diff >= step) {
-                    code |= 4;
-                    diff -= step;
-                    delta += step;
-                }
-                step >>= 1;
-                if (diff >= step) {
-                    code |= 2;
-                    diff -= step;
-                    delta += step;
-                }
-                step >>= 1;
-                if (diff >= step) {
-                    code |= 1;
-                    delta += step;
-                }
-                predicted = clamp((code & 8) != 0 ? predicted - delta : predicted + delta);
-                index = Math.max(0, Math.min(88, index + INDEX_TABLE[code]));
-                if (pending < 0) {
-                    pending = code;
-                } else {
-                    out.put((byte) (pending | code << 4));
-                    pending = -1;
-                }
-            }
-            if (pending >= 0) {
-                out.put((byte) pending);
-            }
+            encodeBlock(out, pcm, start, Math.min(BLOCK, samples - start));
         }
         return out.array();
     }
@@ -119,35 +71,7 @@ public final class VoiceFormat {
         in.position(HEADER);
         short[] pcm = new short[samples];
         for (int start = 0; start < samples; start += BLOCK) {
-            int n = Math.min(BLOCK, samples - start);
-            int predicted = in.getShort();
-            int index = Math.max(0, Math.min(88, in.get()));
-            in.get();
-            pcm[start] = (short) predicted;
-            int bits = 0;
-            for (int i = 1; i < n; i++) {
-                int code;
-                if ((i & 1) == 1) {
-                    bits = in.get() & 0xFF;
-                    code = bits & 0x0F;
-                } else {
-                    code = bits >> 4;
-                }
-                int step = STEP_TABLE[index];
-                int delta = step >> 3;
-                if ((code & 4) != 0) {
-                    delta += step;
-                }
-                if ((code & 2) != 0) {
-                    delta += step >> 1;
-                }
-                if ((code & 1) != 0) {
-                    delta += step >> 2;
-                }
-                predicted = clamp((code & 8) != 0 ? predicted - delta : predicted + delta);
-                index = Math.max(0, Math.min(88, index + INDEX_TABLE[code]));
-                pcm[start + i] = (short) predicted;
-            }
+            decodeBlock(in, pcm, start, Math.min(BLOCK, samples - start));
         }
         return pcm;
     }
@@ -199,6 +123,109 @@ public final class VoiceFormat {
 
     public static boolean isWave(String wave) {
         return wave != null && wave.length() == WAVE_BARS && wave.chars().allMatch(c -> c >= 'a' && c <= 'p');
+    }
+
+    /** Samples in one piece of a call's sound: 40 ms. */
+    public static final int FRAME = 640;
+
+    /** One piece of a call's sound, on its own: {@code 4 + n / 2} bytes ({@code n} even). */
+    public static byte[] encodeFrame(short[] pcm, int start, int n) {
+        ByteBuffer out = ByteBuffer.allocate(4 + n / 2).order(ByteOrder.LITTLE_ENDIAN);
+        encodeBlock(out, pcm, start, n);
+        return out.array();
+    }
+
+    /** The samples of a piece made by {@link #encodeFrame}, or null if it is not one. */
+    public static short[] decodeFrame(byte[] data) {
+        if (data == null || data.length < 5 || data.length > 4 + FRAME) {
+            return null;
+        }
+        int n = (data.length - 4) * 2;
+        short[] pcm = new short[n];
+        decodeBlock(ByteBuffer.wrap(data).order(ByteOrder.LITTLE_ENDIAN), pcm, 0, n);
+        return pcm;
+    }
+
+    private static void encodeBlock(ByteBuffer out, short[] pcm, int start, int n) {
+        int predicted = pcm[start];
+        int index = 0;
+        // Start each block with a step that suits how loud it is.
+        int firstDiff = n > 1 ? Math.abs(pcm[start + 1] - pcm[start]) : 0;
+        while (index < 88 && STEP_TABLE[index] < firstDiff / 2) {
+            index++;
+        }
+        out.putShort((short) predicted);
+        out.put((byte) index);
+        out.put((byte) 0);
+        int pending = -1;
+        for (int i = 1; i < n; i++) {
+            int step = STEP_TABLE[index];
+            int diff = pcm[start + i] - predicted;
+            int code = 0;
+            if (diff < 0) {
+                code = 8;
+                diff = -diff;
+            }
+            int delta = step >> 3;
+            if (diff >= step) {
+                code |= 4;
+                diff -= step;
+                delta += step;
+            }
+            step >>= 1;
+            if (diff >= step) {
+                code |= 2;
+                diff -= step;
+                delta += step;
+            }
+            step >>= 1;
+            if (diff >= step) {
+                code |= 1;
+                delta += step;
+            }
+            predicted = clamp((code & 8) != 0 ? predicted - delta : predicted + delta);
+            index = Math.max(0, Math.min(88, index + INDEX_TABLE[code]));
+            if (pending < 0) {
+                pending = code;
+            } else {
+                out.put((byte) (pending | code << 4));
+                pending = -1;
+            }
+        }
+        if (pending >= 0) {
+            out.put((byte) pending);
+        }
+    }
+
+    private static void decodeBlock(ByteBuffer in, short[] pcm, int start, int n) {
+        int predicted = in.getShort();
+        int index = Math.max(0, Math.min(88, in.get()));
+        in.get();
+        pcm[start] = (short) predicted;
+        int bits = 0;
+        for (int i = 1; i < n; i++) {
+            int code;
+            if ((i & 1) == 1) {
+                bits = in.get() & 0xFF;
+                code = bits & 0x0F;
+            } else {
+                code = bits >> 4;
+            }
+            int step = STEP_TABLE[index];
+            int delta = step >> 3;
+            if ((code & 4) != 0) {
+                delta += step;
+            }
+            if ((code & 2) != 0) {
+                delta += step >> 1;
+            }
+            if ((code & 1) != 0) {
+                delta += step >> 2;
+            }
+            predicted = clamp((code & 8) != 0 ? predicted - delta : predicted + delta);
+            index = Math.max(0, Math.min(88, index + INDEX_TABLE[code]));
+            pcm[start + i] = (short) predicted;
+        }
     }
 
     private static int clamp(int sample) {

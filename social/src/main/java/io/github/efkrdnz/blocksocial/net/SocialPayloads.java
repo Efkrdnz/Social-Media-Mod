@@ -96,7 +96,23 @@ public final class SocialPayloads {
         }
     }
 
+    /** Both ways: one piece of a call's sound (see VoiceFormat#encodeFrame), numbered in order. */
+    public record CallAudio(int seq, byte[] data) implements CustomPayload {
+        public static final Id<CallAudio> ID = new Id<>(BlockSocial.id("call_audio"));
+        public static final PacketCodec<io.netty.buffer.ByteBuf, CallAudio> CODEC = PacketCodec.tuple(
+                PacketCodecs.VAR_INT, CallAudio::seq,
+                PacketCodecs.byteArray(1024), CallAudio::data,
+                CallAudio::new);
+
+        @Override
+        public Id<? extends CustomPayload> getId() {
+            return ID;
+        }
+    }
+
     public static void register() {
+        PayloadTypeRegistry.playC2S().register(CallAudio.ID, CallAudio.CODEC);
+        PayloadTypeRegistry.playS2C().register(CallAudio.ID, CallAudio.CODEC);
         PayloadTypeRegistry.playC2S().register(Request.ID, Request.CODEC);
         PayloadTypeRegistry.playC2S().register(UploadChunk.ID, UploadChunk.CODEC);
         PayloadTypeRegistry.playS2C().register(Response.ID, Response.CODEC);

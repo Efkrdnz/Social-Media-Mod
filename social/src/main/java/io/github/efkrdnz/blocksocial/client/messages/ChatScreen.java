@@ -61,6 +61,16 @@ public class ChatScreen extends SocialScreen {
         super(Text.literal(name), parent, MessagesScreen.ACCENT);
         this.peer = peer;
         load();
+        if (SocialClient.callsAllowed()) {
+            addTitleButton(io.github.efkrdnz.blocksocial.client.ui.SocialIcons.PHONE, () -> {
+                if (io.github.efkrdnz.blocksocial.client.call.Calls.canCall()) {
+                    io.github.efkrdnz.blocksocial.client.call.Calls.call(peer, name);
+                }
+                if (io.github.efkrdnz.blocksocial.client.call.Calls.state() != io.github.efkrdnz.blocksocial.client.call.Calls.State.IDLE) {
+                    client.setScreen(new io.github.efkrdnz.blocksocial.client.call.CallScreen(this));
+                }
+            });
+        }
     }
 
     public String peer() {
@@ -299,7 +309,7 @@ public class ChatScreen extends SocialScreen {
     }
 
     /** A little microphone, centred on {@code cx}, 8 pixels tall from {@code top}. */
-    private static void drawMic(DrawContext ctx, int cx, int top, int color) {
+    public static void drawMic(DrawContext ctx, int cx, int top, int color) {
         ctx.fill(cx - 1, top, cx + 1, top + 5, color);
         ctx.fill(cx - 2, top + 1, cx + 2, top + 4, color);
         ctx.fill(cx - 3, top + 3, cx - 2, top + 5, color);

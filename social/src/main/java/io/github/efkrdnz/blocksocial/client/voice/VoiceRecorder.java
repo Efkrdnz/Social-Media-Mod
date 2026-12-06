@@ -100,7 +100,7 @@ public final class VoiceRecorder {
     }
 
     /** A made-up voice: a buzzy tone rising and falling in pitch, in syllables. */
-    private static void fakeVoice(byte[] buffer, long from) {
+    static void fakeVoice(byte[] buffer, long from) {
         for (int i = 0; i < buffer.length / 2; i++) {
             double t = (from + i) / (double) MIC_RATE;
             double syllable = Math.max(0, Math.sin(Math.PI * t * 4));

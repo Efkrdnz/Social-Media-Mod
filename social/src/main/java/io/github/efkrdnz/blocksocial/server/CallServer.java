@@ -1,0 +1,237 @@
+package io.github.efkrdnz.blocksocial.server;
+
+import com.google.gson.JsonObject;
+import io.github.efkrdnz.blockphone.item.PhoneItems;
+import io.github.efkrdnz.blockphone.sound.Ringtones;
+import io.github.efkrdnz.blocksocial.net.SocialPayloads;
+import io.github.efkrdnz.blocksocial.server.SocialServer.Refused;
+import java.util.HashMap;
+import java.util.LinkedHashSet;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.fabric.api.gamerule.v1.GameRuleFactory;
+import net.fabricmc.fabric.api.gamerule.v1.GameRuleRegistry;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.network.ServerPlayerEntity;
+import net.minecraft.sound.SoundCategory;
+import net.minecraft.world.GameRules;
+import org.jetbrains.annotations.Nullable;
+
+/**
+ * Voice calls between two players. The server only connects them: it rings the other phone,
+ * passes each one's sound to the other while the call is on, and ends calls nobody answers.
+ * Nothing of a call is kept.
+ */
+public final class CallServer {
+    public static final GameRules.Key<GameRules.BooleanRule> CALLS = GameRuleRegistry.register(
+            "blocksocialCalls", GameRules.Category.CHAT, GameRuleFactory.createBooleanRule(true));
+    /** How long a phone rings before the call counts as missed. */
+    static final int RING_TICKS = 30 * 20;
+    /** Pieces of sound one player may send a second: 25 are needed, the rest is slack. */
+    private static final int MAX_AUDIO_PER_SECOND = 40;
+
+    private static final class Call {
+        final long id;
+        final UUID caller;
+        final UUID callee;
+        boolean active;
+        int ringTicks;
+        /** The tune the callee's phone plays, for the players around them; null when silent. */
+        @Nullable
+        Ringtones.Ringtone ringtone;
+
+        Call(long id, UUID caller, UUID callee) {
+            this.id = id;
+            this.caller = caller;
+            this.callee = callee;
+        }
+
+        UUID other(UUID player) {
+            return player.equals(caller) ? callee : caller;
+        }
+    }
+
+    private static final Map<UUID, Call> calls = new HashMap<>();
+    private static final Map<UUID, int[]> audioCount = new HashMap<>();
+    private static long nextId = 1;
+    private static long second;
+
+    private CallServer() {
+    }
+
+    static void register() {
+        ServerTickEvents.END_SERVER_TICK.register(CallServer::tick);
+        net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
+            calls.clear();
+            audioCount.clear();
+        });
+        ServerPlayNetworking.registerGlobalReceiver(SocialPayloads.CallAudio.ID,
+                (payload, context) -> audio(context.player(), payload));
+    }
+
+    static boolean allowed(ServerPlayerEntity player) {
+        return player.getServerWorld().getGameRules().getBoolean(CALLS);
+    }
+
+    static JsonObject handle(ServerPlayerEntity player, String action, JsonObject args, SocialData data) {
+        return switch (action) {
+            case "call" -> call(player, data, args);
+            case "call_ringing" -> ringing(player, args);
+            case "call_answer" -> answer(player, args);
+            case "call_end" -> {
+                Call call = require(player, args);
+                String reason = call.active ? "hangup" : player.getUuid().equals(call.caller) ? "cancelled" : "declined";
+                end(player.getServer(), call, reason, player.getUuid());
+                yield new JsonObject();
+            }
+            default -> throw new Refused("unknown_action");
+        };
+    }
+
+    private static JsonObject call(ServerPlayerEntity player, SocialData data, JsonObject args) {
+        UUID to = SocialServer.uuid(args, "to");
+        if (to.equals(player.getUuid())) {
+            throw new Refused("self");
+        }
+        if (!data.names.containsKey(to)) {
+            throw new Refused("unknown_player");
+        }
+        if (!allowed(player)) {
+            throw new Refused("calls_off");
+        }
+        if (calls.containsKey(player.getUuid())) {
+            throw new Refused("in_call");
+        }
+        ServerPlayerEntity callee = player.getServer().getPlayerManager().getPlayer(to);
+        if (callee == null || !ServerPlayNetworking.canSend(callee, SocialPayloads.CallAudio.ID)) {
+            throw new Refused("call_offline");
+        }
+        if (!callee.getInventory().contains(stack -> stack.isOf(PhoneItems.PHONE))) {
+            throw new Refused("call_no_phone");
+        }
+        if (calls.containsKey(to)) {
+            throw new Refused("call_busy");
+        }
+        Call call = new Call(nextId++, player.getUuid(), to);
+        calls.put(call.caller, call);
+        calls.put(call.callee, call);
+        JsonObject event = new JsonObject();
+        event.addProperty("id", call.id);
+        event.addProperty("from", player.getUuidAsString());
+        event.addProperty("name", player.getGameProfile().getName());
+        SocialServer.sendEvent(callee, "call_incoming", event);
+        JsonObject out = new JsonObject();
+        out.addProperty("id", call.id);
+        out.addProperty("ringSeconds", RING_TICKS / 20);
+        return out;
+    }
+
+    /** The callee's phone says it is ringing, and with which tune (none when silent). */
+    private static JsonObject ringing(ServerPlayerEntity player, JsonObject args) {
+        Call call = require(player, args);
+        if (!call.active && player.getUuid().equals(call.callee)) {
+            call.ringtone = Ringtones.get(SocialServer.string(args, "ringtone"));
+            call.ringTicks = 0;
+            tell(player.getServer(), call.caller, "call_ringing", call, null);
+        }
+        return new JsonObject();
+    }
+
+    private static JsonObject answer(ServerPlayerEntity player, JsonObject args) {
+        Call call = require(player, args);
+        if (!player.getUuid().equals(call.callee)) {
+            throw new Refused("bad_request");
+        }
+        if (!call.active) {
+            call.active = true;
+            tell(player.getServer(), call.caller, "call_active", call, null);
+        }
+        JsonObject out = new JsonObject();
+        out.addProperty("id", call.id);
+        return out;
+    }
+
+    private static Call require(ServerPlayerEntity player, JsonObject args) {
+        Call call = calls.get(player.getUuid());
+        if (call == null || !args.has("id") || args.get("id").getAsLong() != call.id) {
+            throw new Refused("call_gone");
+        }
+        return call;
+    }
+
+    /** Ends {@code call}, telling whoever did not end it ({@code by} null: tell both). */
+    private static void end(MinecraftServer server, Call call, String reason, @Nullable UUID by) {
+        calls.remove(call.caller, call);
+        calls.remove(call.callee, call);
+        for (UUID player : Set.of(call.caller, call.callee)) {
+            if (!player.equals(by)) {
+                tell(server, player, "call_end", call, reason);
+            }
+        }
+    }
+
+    private static void tell(MinecraftServer server, UUID to, String type, Call call, @Nullable String reason) {
+        ServerPlayerEntity player = server.getPlayerManager().getPlayer(to);
+        if (player != null) {
+            JsonObject event = new JsonObject();
+            event.addProperty("id", call.id);
+            if (reason != null) {
+                event.addProperty("reason", reason);
+            }
+            SocialServer.sendEvent(player, type, event);
+        }
+    }
+
+    static void left(ServerPlayerEntity player) {
+        Call call = calls.get(player.getUuid());
+        if (call != null) {
+            end(player.getServer(), call, "left", player.getUuid());
+        }
+        audioCount.remove(player.getUuid());
+    }
+
+    private static void tick(MinecraftServer server) {
+        long now = System.currentTimeMillis() / 1000;
+        if (now != second) {
+            second = now;
+            audioCount.clear();
+        }
+        if (calls.isEmpty()) {
+            return;
+        }
+        for (Call call : new LinkedHashSet<>(calls.values())) {
+            if (call.active) {
+                continue;
+            }
+            if (++call.ringTicks > RING_TICKS) {
+                end(server, call, "missed", null);
+                continue;
+            }
+            // The players around a ringing phone hear it too (its owner hears it on their phone).
+            ServerPlayerEntity callee = server.getPlayerManager().getPlayer(call.callee);
+            if (callee != null && call.ringtone != null) {
+                Ringtones.notesAt(call.ringtone, call.ringTicks, note -> callee.getServerWorld().playSound(callee,
+                        callee.getX(), callee.getY() + 1, callee.getZ(), note.sound().value(), SoundCategory.PLAYERS, 0.8F, note.pitch()));
+            }
+        }
+    }
+
+    /** Passes a piece of sound to the other person on the call. */
+    private static void audio(ServerPlayerEntity player, SocialPayloads.CallAudio payload) {
+        Call call = calls.get(player.getUuid());
+        if (call == null || !call.active) {
+            return;
+        }
+        int[] count = audioCount.computeIfAbsent(player.getUuid(), k -> new int[1]);
+        if (++count[0] > MAX_AUDIO_PER_SECOND) {
+            return;
+        }
+        ServerPlayerEntity other = player.getServer().getPlayerManager().getPlayer(call.other(player.getUuid()));
+        if (other != null) {
+            ServerPlayNetworking.send(other, payload);
+        }
+    }
+}

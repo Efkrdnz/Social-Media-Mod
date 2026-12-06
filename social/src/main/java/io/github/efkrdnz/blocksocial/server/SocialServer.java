@@ -44,6 +44,7 @@ public final class SocialServer {
             Map.entry("send", 500L),
             Map.entry("send_voice", 1_000L),
             Map.entry("voice", 50L),
+            Map.entry("call", 2_000L),
             Map.entry("like", 150L),
             Map.entry("follow", 300L),
             Map.entry("set_bio", 2_000L),
@@ -70,6 +71,7 @@ public final class SocialServer {
                 (payload, context) -> handle(context.player(), payload));
         ServerPlayNetworking.registerGlobalReceiver(SocialPayloads.UploadChunk.ID,
                 (payload, context) -> receiveChunk(context.player(), payload));
+        CallServer.register();
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
             ServerPlayerEntity player = handler.getPlayer();
             SocialData data = SocialData.get(server);
@@ -83,6 +85,7 @@ public final class SocialServer {
             uploads.remove(handler.getPlayer().getUuid());
             lastAction.remove(handler.getPlayer().getUuid());
             WebServer.forget(handler.getPlayer().getUuid());
+            CallServer.left(handler.getPlayer());
         });
     }
 
@@ -140,6 +143,9 @@ public final class SocialServer {
                 yield unreadOnly(player, data);
             }
             default -> {
+                if (action.startsWith("call_") || action.equals("call")) {
+                    yield CallServer.handle(player, action, args, data);
+                }
                 if (action.startsWith("web_")) {
                     yield WebServer.handle(player, action, args, data);
                 }
@@ -154,6 +160,7 @@ public final class SocialServer {
         out.addProperty("self", player.getUuidAsString());
         out.addProperty("voice", voiceAllowed(player));
         out.addProperty("voiceSeconds", VoiceFormat.MAX_SECONDS);
+        out.addProperty("calls", CallServer.allowed(player));
         return out;
     }
 
@@ -660,7 +667,7 @@ public final class SocialServer {
         return args.has(key) && args.get(key).isJsonPrimitive() ? args.get(key).getAsString() : "";
     }
 
-    private static UUID uuid(JsonObject args, String key) {
+    static UUID uuid(JsonObject args, String key) {
         try {
             return UUID.fromString(string(args, key));
         } catch (IllegalArgumentException e) {
@@ -731,7 +738,7 @@ public final class SocialServer {
         }
     }
 
-    private static void sendEvent(ServerPlayerEntity player, String type, JsonObject event) {
+    static void sendEvent(ServerPlayerEntity player, String type, JsonObject event) {
         if (ServerPlayNetworking.canSend(player, SocialPayloads.Event.ID)) {
             ServerPlayNetworking.send(player, new SocialPayloads.Event(type, event.toString()));
         }
