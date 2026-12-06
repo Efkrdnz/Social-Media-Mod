@@ -14,3 +14,5 @@ include 'phone'
 include 'social'
 // Example addon: one app built on the phone's app API. Requires :phone.
 include 'example-app'
+// Hardware add-on: security cameras you watch and turn from the phone, and printers for your photos. Requires :phone.
+include 'tech'

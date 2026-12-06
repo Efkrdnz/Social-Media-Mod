@@ -3,6 +3,7 @@
 A pixel-art phone for Minecraft (Fabric 1.21.1), and a social media add-on for it.
 
 - **BlockPhone** (`phone/`): camera, gallery, notes, maps with a coordinate saver, a real browser and an in-game web. Other mods can add apps.
+- **BlockTech** (`tech/`): hardware for the phone. Security cameras you watch live and turn from your phone, with motion alerts, and printers that print your photos as maps and posters.
 - **BlockSocial** (`social/`): Blockgram (share photos, like, comment), Messages (chat with players of your world) and BlockWeb (make little websites). Everything is saved in the world, no outside service.
 
 Status: early development. Working: the phone item, home screen, app API, **Camera** (photos and videos with sound, zoom, filters, selfie), **Gallery** (photos, videos and screenshots, viewer, video player, photo details), the **phone in hand** with a live screen and a minimap, **Maps** with saved places, **Notes**, **Settings** (wallpapers, notifications), the **App Store**, **Browser** (the real web, with the MCEF mod), **Blockgram**, **Messages** and **BlockWeb**. Want to make your own apps? See [docs/ADDONS.md](docs/ADDONS.md). See [docs/DESIGN.md](docs/DESIGN.md) for the plan.
@@ -119,6 +120,38 @@ Plain text
 
 Type an address in the bar at the top of BlockWeb to go straight to a site, or browse every site in the world by newest or most visited. Sites are saved in the world; the owner and operators can edit them.
 
+## BlockTech: cameras and printers
+
+BlockTech is a separate mod (`tech/`) that needs BlockPhone. It adds two blocks and two phone apps.
+
+**Security Camera** (iron ingots around a glass pane and redstone). Put it on a wall, a floor or a ceiling. It shows up in the **Cameras** app, where you can watch it live with the phone held sideways. Drag the mouse or use WASD/the arrow keys to turn it, scroll to zoom, and press Q/E to switch between cameras. How far a camera turns depends on where it was placed:
+
+- **Wall:** pans 75° to either side of straight out, and tilts from a bit up to steeply down. It never looks into the wall.
+- **Ceiling:** turns all the way round and looks down.
+- **Floor:** turns all the way round and looks ahead or up.
+
+The camera's new aim is saved on the block, so the head visibly turns in the world for everyone. A camera's settings (the gear icon) let you rename it and turn **motion alerts** on or off. With alerts on, your phone gets a notification when a monster or another player walks into its view, at most once every 30 seconds per camera. Feeds work while you're within render distance of the camera; further away they show "No signal".
+
+**Printer** (paper over iron, redstone and iron). Use paper on it to load paper, and ink sacs or black dye to add ink (8 ink per item). In the **Print** app, pick a printer, a photo from the Gallery, and a size: 1×1, 2×1 or 2×2 maps. Then press Print. The phone converts the photo to map colours (with dithering) and shows a preview. The printer pushes out locked maps that you can hold or put in item frames; each piece is labelled, for example "Photo (top left)". Each map uses one paper and one ink, and creative players print for free.
+
+Only the person who placed a camera or printer sees it on their phone and can control it.
+
+![Cameras app](docs/images/blocktech/cameras_app.png)
+![Live feed from a wall camera](docs/images/blocktech/feed.png)
+![Live feed from a ceiling camera](docs/images/blocktech/feed_ceiling.png)
+![Print app](docs/images/blocktech/print_app.png)
+![A printed 2×2 poster in item frames](docs/images/blocktech/poster.png)
+
+Tests and a scripted screenshot tour:
+
+```bash
+./gradlew :tech:runGametest
+```
+
+```bash
+xvfb-run -a -s "-screen 0 1280x720x24" ./gradlew :tech:runDemo
+```
+
 ## Build
 
 Requires Java 21.
@@ -127,7 +160,7 @@ Requires Java 21.
 ./gradlew build
 ```
 
-Jars end up in `phone/build/libs/`, `social/build/libs/` and `example-app/build/libs/` (the example addon, not needed to play).
+Jars end up in `phone/build/libs/`, `social/build/libs/`, `tech/build/libs/` and `example-app/build/libs/` (the example addon, not needed to play).
 
 ## Run in development
 
