@@ -86,6 +86,13 @@ public class CasinoDemo implements ClientModInitializer {
             case 149 -> click(64, 211);
             case 155 -> shot(client, "4_blackjack_bet");
             case 160 -> click(386, 211);
+            // The dealer's hands, frame by frame through the first cards.
+            case 162 -> shot(client, "5a_deal");
+            case 163 -> shot(client, "5b_deal");
+            case 164 -> shot(client, "5c_deal");
+            case 165 -> shot(client, "5d_deal");
+            case 167 -> shot(client, "5e_deal");
+            case 170 -> shot(client, "5f_deal");
             case 177 -> shot(client, "5_blackjack_dealing");
             case 200 -> shot(client, "6_blackjack_play");
             // Hit: a 4 makes 21; the dealer turns over a 7 and draws a 10.

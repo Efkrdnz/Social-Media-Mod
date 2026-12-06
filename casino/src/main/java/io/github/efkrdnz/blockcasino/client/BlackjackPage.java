@@ -40,6 +40,9 @@ public class BlackjackPage extends CasinoPage {
     private static final long FLY_MS = 280;
     private static final long FLIP_MS = 420;
     private static final long TURN_MS = 260;
+    /** How long before a card is dealt the hand goes to the shoe for it, and how long the flick lasts. */
+    private static final long REACH_MS = 170;
+    private static final long FLICK_MS = 180;
 
     /** The bet of the last hand, offered again for the next one. */
     private static long lastBet = 10;
@@ -52,6 +55,9 @@ public class BlackjackPage extends CasinoPage {
         long flipAt = -1;
         boolean landed;
         boolean turned;
+        /** Where it left the dealer's hand; set when it does. */
+        float fromX = Float.NaN;
+        float fromY;
 
         Shown(int card, long at) {
             this.card = card;
@@ -63,7 +69,10 @@ public class BlackjackPage extends CasinoPage {
         }
     }
 
-    private final Dealer dealer = new Dealer();
+    /** Sized so the hands rest on the table's edge, with the cap near the top. */
+    private final Dealer dealer = new Dealer(CX, 138, 122);
+    /** Whether the dealer has a card in its hand, on its way from the shoe. */
+    private boolean holding;
     private final List<Shown> playerCards = new ArrayList<>();
     private final List<Shown> dealerCards = new ArrayList<>();
     private long bet = lastBet;
@@ -227,9 +236,8 @@ public class BlackjackPage extends CasinoPage {
     @Override
     public void render(DrawContext ctx, int mouseX, int mouseY, float delta) {
         long now = now();
-        lookAround(now);
-        // Sized so the folded arms rest just above the table.
-        dealer.draw(ctx, CX, 124, 116, delta);
+        animateDealer(now);
+        dealer.drawBody(ctx, delta);
         var m = ctx.getMatrices();
         m.push();
         // In front of the villager, so the table hides its legs.
@@ -237,42 +245,75 @@ public class BlackjackPage extends CasinoPage {
         drawTable(ctx);
         drawShoe(ctx);
         drawBet(ctx, now);
+        drawTotals(ctx, now);
+        drawControls(ctx, mouseX, mouseY);
+        m.pop();
+        // The arms lie on the felt; the cards go over them.
+        dealer.drawArms(ctx);
+        m.push();
+        m.translate(0, 0, 300);
+        if (holding) {
+            float[] h = dealer.hand();
+            CardArt.card(ctx, font, h[0] - CardArt.CARD_W / 2f, h[1] - CardArt.CARD_H / 2f, Cards.HIDDEN, 1);
+        }
         drawCards(ctx, dealerCards, DEALER_Y, now);
         drawCards(ctx, playerCards, PLAYER_Y, now);
-        drawTotals(ctx, now);
         if (hand != null && !playing() && now >= resultAt) {
             react();
             drawResult(ctx);
         }
-        drawControls(ctx, mouseX, mouseY);
         m.pop();
     }
 
-    private void lookAround(long now) {
-        Shown flying = null;
+    /**
+     * Moves the dealer for this moment: to the shoe just before each card, a flick towards
+     * where it goes as it is dealt, onto the hole card to turn it, otherwise hands down.
+     * The head follows the same card.
+     */
+    private void animateDealer(long now) {
+        long latest = Long.MIN_VALUE;
+        float tx = 0;
+        float ty = 0;
+        boolean pick = false;
         boolean toPlayer = false;
-        for (Shown s : playerCards) {
-            if (now >= s.at && now < s.at + FLY_MS + 150) {
-                flying = s;
-                toPlayer = true;
-            }
-        }
-        for (Shown s : dealerCards) {
-            if ((now >= s.at && now < s.at + FLY_MS + 150) || (s.flipAt >= 0 && now >= s.flipAt && now < s.flipAt + FLIP_MS)) {
-                if (flying == null || s.at > flying.at || s.flipAt >= 0) {
-                    flying = s;
+        for (int pass = 0; pass < 2; pass++) {
+            List<Shown> list = pass == 0 ? playerCards : dealerCards;
+            int y = pass == 0 ? PLAYER_Y : DEALER_Y;
+            for (int i = 0; i < list.size(); i++) {
+                Shown s = list.get(i);
+                float cx = CARDS_X + i * SPREAD + CardArt.CARD_W / 2f;
+                float cy = y + CardArt.CARD_H / 2f;
+                if (!s.landed && now >= s.at - REACH_MS && now < s.at && s.at - REACH_MS > latest) {
+                    latest = s.at - REACH_MS;
+                    tx = SHOE_X + 13;
+                    ty = SHOE_Y + 4;
+                    pick = true;
+                    toPlayer = pass == 0;
+                }
+                if (now >= s.at && now < s.at + FLICK_MS && s.at > latest) {
+                    latest = s.at;
+                    tx = cx;
+                    ty = cy;
+                    pick = false;
+                    toPlayer = pass == 0;
+                }
+                if (s.flipAt >= 0 && now >= s.flipAt - 150 && now < s.flipAt + TURN_MS && s.flipAt - 150 > latest) {
+                    latest = s.flipAt - 150;
+                    tx = cx;
+                    ty = cy;
+                    pick = false;
                     toPlayer = false;
                 }
             }
         }
-        if (flying != null) {
-            List<Shown> list = toPlayer ? playerCards : dealerCards;
-            float x = CARDS_X + list.indexOf(flying) * SPREAD + CardArt.CARD_W / 2f;
-            dealer.lookAt((x - CX) / 120f, toPlayer ? 0.8f : 0.55f);
-        } else if (playing()) {
-            dealer.lookAt(0, 0.05f);
+        holding = pick && latest != Long.MIN_VALUE && now >= latest + REACH_MS / 2;
+        if (latest == Long.MIN_VALUE) {
+            dealer.rest(TABLE_TOP);
+            dealer.lookAt(0, playing() ? 0.05f : 0.3f);
         } else {
-            dealer.lookAt(0, 0.3f);
+            dealer.reach(tx, ty);
+            dealer.restOtherHand(TABLE_TOP);
+            dealer.lookAt((tx - CX) / 120f, pick ? 0.35f : toPlayer ? 0.8f : 0.55f);
         }
     }
 
@@ -332,9 +373,15 @@ public class BlackjackPage extends CasinoPage {
                 continue;
             }
             float tx = CARDS_X + i * SPREAD;
+            if (Float.isNaN(s.fromX)) {
+                // It leaves from the dealer's hand, wherever that is now.
+                float[] h = dealer.hand();
+                s.fromX = h[0] - CardArt.CARD_W / 2f;
+                s.fromY = h[1] - CardArt.CARD_H / 2f;
+            }
             float t = ease(Math.min(1, (now - s.at) / (float) FLY_MS));
-            float x = MathHelper.lerp(t, SHOE_X + 2, tx);
-            float cy = MathHelper.lerp(t, SHOE_Y - 3, y);
+            float x = MathHelper.lerp(t, s.fromX, tx);
+            float cy = MathHelper.lerp(t, s.fromY, y);
             if (!s.landed && t >= 1) {
                 s.landed = true;
                 screen.play(SoundEvents.ITEM_BOOK_PAGE_TURN, 1.3f + (i % 3) * 0.08f, 0.9f);
@@ -422,7 +469,7 @@ public class BlackjackPage extends CasinoPage {
         int y = TABLE_TOP + 34;
         var m = ctx.getMatrices();
         m.push();
-        m.translate(0, 0, 50);
+        m.translate(0, 0, 60);
         Shapes.rounded(ctx, CX - w / 2 - 1, y - 1, CX + w / 2 + 1, y + 33, net > 0 ? CasinoScreen.GOLD : 0xFF6A5A4A);
         Shapes.rounded(ctx, CX - w / 2, y, CX + w / 2, y + 32, 0xE8140A0C);
         m.push();
