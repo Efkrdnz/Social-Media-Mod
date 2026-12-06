@@ -31,7 +31,7 @@ import org.joml.Matrix4fStack;
  *   Only the picture is filmed, not the phone frame around it.</li>
  * </ul>
  * Videos go to the phone's Gallery with the game's sound (and the microphone, as set in the
- * Camera app). Long recordings are saved in parts of three minutes.
+ * Camera app). There is no length limit: filming goes on until it is stopped.
  */
 public final class MineProRecorder {
     public enum Mode { NONE, SELF, FEED }
@@ -42,7 +42,6 @@ public final class MineProRecorder {
     /** What to start once FFmpeg is ready, if the player asked before it was. */
     private static Mode waitingFor = Mode.NONE;
     private static int saving;
-    private static int part;
     private static long startedAt;
     private static String source = "";
 
@@ -69,7 +68,7 @@ public final class MineProRecorder {
         return saving > 0;
     }
 
-    /** Time since this recording started, across all its parts. */
+    /** Time since this recording started. */
     public static long elapsedMs() {
         return recorder == null ? 0 : Util.getMeasuringTimeMs() - startedAt;
     }
@@ -113,31 +112,27 @@ public final class MineProRecorder {
                 if (error != null) {
                     message(Text.translatable("tech.blocktech.minepro.failed"));
                 } else if (pending != Mode.NONE && recorder == null) {
-                    begin(pending, source, true);
+                    begin(pending, source);
                 }
             }, client);
             return;
         }
-        begin(wanted, what, true);
+        begin(wanted, what);
     }
 
-    private static void begin(Mode wanted, String what, boolean fresh) {
+    private static void begin(Mode wanted, String what) {
         MinecraftClient client = MinecraftClient.getInstance();
         RenderSystem.assertOnRenderThread();
         try {
             JsonObject metadata = PhotoMetadata.capture(client, PhotoFilter.NONE, false, 1f);
             metadata.addProperty("camera", "MinePro");
             metadata.addProperty("source", what);
-            recorder = VideoRecorder.start(VideoRecorder.Shape.WIDE, PhotoFilter.NONE, client.getFramebuffer(), metadata);
+            recorder = VideoRecorder.start(VideoRecorder.Shape.WIDE, PhotoFilter.NONE, client.getFramebuffer(), metadata,
+                    VideoRecorder.NO_LIMIT);
             mode = wanted;
             source = what;
-            if (fresh) {
-                part = 1;
-                startedAt = Util.getMeasuringTimeMs();
-                client.getSoundManager().play(PositionedSoundInstance.master(SoundEvents.BLOCK_NOTE_BLOCK_BELL.value(), 1.6F, 0.7F));
-            } else {
-                part++;
-            }
+            startedAt = Util.getMeasuringTimeMs();
+            client.getSoundManager().play(PositionedSoundInstance.master(SoundEvents.BLOCK_NOTE_BLOCK_BELL.value(), 1.6F, 0.7F));
         } catch (Exception e) {
             BlockTech.LOGGER.error("Could not start MinePro recording", e);
             recorder = null;
@@ -156,10 +151,10 @@ public final class MineProRecorder {
         mode = Mode.NONE;
         MinecraftClient.getInstance().getSoundManager()
                 .play(PositionedSoundInstance.master(SoundEvents.BLOCK_NOTE_BLOCK_BELL.value(), 1.2F, 0.7F));
-        save(stopping, true);
+        save(stopping);
     }
 
-    private static void save(VideoRecorder stopping, boolean last) {
+    private static void save(VideoRecorder stopping) {
         MinecraftClient client = MinecraftClient.getInstance();
         saving++;
         CompletableFuture<Path> done = stopping.stop();
@@ -168,9 +163,9 @@ public final class MineProRecorder {
             if (error != null) {
                 BlockTech.LOGGER.error("Could not save MinePro video", error);
                 message(Text.translatable("tech.blocktech.minepro.failed"));
-            } else if (last) {
+            } else {
                 PhoneNotifications.post(TechClient.MINEPRO_APP, Text.translatable("tech.blocktech.minepro.saved_title"),
-                        Text.translatable(part > 1 ? "tech.blocktech.minepro.saved_parts" : "tech.blocktech.minepro.saved", part));
+                        Text.translatable("tech.blocktech.minepro.saved"));
             }
         }, client);
     }
@@ -224,12 +219,6 @@ public final class MineProRecorder {
             recorder = null;
             mode = Mode.NONE;
             message(Text.translatable("tech.blocktech.minepro.failed"));
-        } else if (current.full()) {
-            // Three minutes: save this part and carry straight on with the next.
-            Mode keep = mode;
-            save(current, false);
-            recorder = null;
-            begin(keep, source, false);
         }
     }
 
@@ -263,7 +252,9 @@ public final class MineProRecorder {
 
     public static String clock(long ms) {
         long seconds = ms / 1000;
-        return String.format("%d:%02d", seconds / 60, seconds % 60);
+        return seconds >= 3600
+                ? String.format("%d:%02d:%02d", seconds / 3600, seconds / 60 % 60, seconds % 60)
+                : String.format("%d:%02d", seconds / 60, seconds % 60);
     }
 
     private static void message(Text text) {

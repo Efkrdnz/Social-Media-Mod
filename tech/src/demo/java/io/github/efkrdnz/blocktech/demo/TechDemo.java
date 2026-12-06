@@ -91,6 +91,17 @@ public class TechDemo implements ClientModInitializer {
         client.getToastManager().clear();
         MinecraftServer server = client.getServer();
         UUID self = client.player.getUuid();
+        // BLOCKTECH_DEMO_LONG_TICKS=N films yourself for N ticks instead of the short tour ending.
+        String longSetting = System.getenv("BLOCKTECH_DEMO_LONG_TICKS");
+        int longTicks = longSetting == null ? 0 : Integer.parseInt(longSetting);
+        if (longTicks > 0 && tick > 760) {
+            if (tick == 685 + longTicks) {
+                MineProRecorder.toggleSelf();
+            } else if (tick == 685 + longTicks + 400) {
+                client.scheduleStop();
+            }
+            return;
+        }
         switch (tick) {
             case 30 -> client.getTutorialManager().setStep(net.minecraft.client.tutorial.TutorialStep.NONE);
             case 40 -> server.execute(() -> setUpWorld(server, self));

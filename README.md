@@ -149,7 +149,7 @@ Only the person who placed a camera or printer sees it on their phone and can co
 - **Wear it** (use it, or put it in the helmet slot). Press **F7**, or Record in the **MinePro** app, to film yourself. It works like a screen recorder (OBS): the video contains exactly what is on your screen, including the world, the hotbar, chat, and the phone whenever you use it. A small REC light and timer appear in the top-right corner while filming, but they're drawn after each frame is taken, so they don't appear in the video. Filming stops if you take the MinePro off.
 - **Strap it to a pet.** Use it on a tamed pet you own (a dog, cat, parrot, horse, and so on). Everyone sees the camera on the pet's head. In the MinePro app, tap the pet to watch live from its head as it moves and looks around. Scroll to zoom, press **R** to film, and press Q/E to switch between pets. To take it off, sneak and use an empty hand on the pet. If the pet dies, the MinePro drops.
 
-You can also press **R** (or the red button) in a security camera feed to film it. Feed videos contain only the camera's picture, not the phone frame around it. All videos go to the phone's **Gallery** with the game's sound (and the microphone, if it's turned on in the Camera app). Long recordings are saved in 3-minute parts.
+You can also press **R** (or the red button) in a security camera feed to film it. Feed videos contain only the camera's picture, not the phone frame around it. All videos go to the phone's **Gallery** with the game's sound (and the microphone, if it's turned on in the Camera app). There's no length limit; a recording runs until you stop it.
 
 ![MinePro app](docs/images/blocktech/minepro_app.png)
 ![A dog wearing a MinePro](docs/images/blocktech/minepro_on_dog.png)
