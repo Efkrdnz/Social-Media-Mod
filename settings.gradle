@@ -16,3 +16,5 @@ include 'social'
 include 'example-app'
 // Economy add-on: bank accounts, ATMs, transfers and paying villagers with the phone. Requires :phone.
 include 'bank'
+// Casino add-on: blackjack and roulette on the phone, played with BlockBank money. Requires :phone and :bank.
+include 'casino'

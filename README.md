@@ -1,10 +1,11 @@
-# BlockPhone + BlockSocial + BlockBank
+# BlockPhone + BlockSocial + BlockBank + BlockCasino
 
-A pixel-art phone for Minecraft (Fabric 1.21.1), with a social media add-on and a bank add-on for it.
+A pixel-art phone for Minecraft (Fabric 1.21.1), with a social media add-on, a bank add-on and a casino add-on for it.
 
 - **BlockPhone** (`phone/`): camera, gallery, notes, maps with a coordinate saver, a real browser and an in-game web. Other mods can add apps.
 - **BlockSocial** (`social/`): Blockgram (share photos, like, comment), Messages (chat with players of your world) and BlockWeb (make little websites). Everything is saved in the world, no outside service.
 - **BlockBank** (`bank/`): a bank account in emeralds, ATMs, transfers between players, and paying villagers with your phone. A separate mod that needs BlockPhone (not BlockSocial).
+- **BlockCasino** (`casino/`): blackjack against a villager dealer and European roulette, played with your BlockBank money. A separate mod that needs BlockPhone and BlockBank.
 
 Status: early development. Working: the phone item, home screen, app API, **Camera** (zoom, filters, selfie), **Gallery** (photos and screenshots, viewer, photo details), the **phone in hand** with a live screen and a minimap, **Maps** with saved places, **Notes**, **Settings** (wallpapers, notifications), the **App Store**, **Browser** (the real web, with the MCEF mod), **Blockgram**, **Messages** and **BlockWeb**. Want to make your own apps? See [docs/ADDONS.md](docs/ADDONS.md). See [docs/DESIGN.md](docs/DESIGN.md) for the plan.
 
@@ -91,6 +92,20 @@ Open **Bank** on the phone to see your balance and every payment, newest first. 
 
 Accounts are saved in the world (`<world>/data/blockbank.dat`), so the server needs BlockBank too. Works in single player, LAN and on servers.
 
+## BlockCasino
+
+Open **Casino** on the phone and it turns sideways and fills the screen, like the Browser. Pick a table in the lobby; your bank balance is at the top right. Back (the arrow or Esc) goes to the lobby, and from the lobby closes the Casino.
+
+<img src="docs/images/blockcasino/lobby.png" width="420" alt="The Casino lobby"> <img src="docs/images/blockcasino/blackjack.png" width="420" alt="Blackjack with the villager dealer"> <img src="docs/images/blockcasino/roulette.png" width="420" alt="Roulette">
+
+- **Blackjack**: a villager deals at a C-shaped table and looks where the cards go. Click the chips to make your bet (right-click takes one off), then **Deal**, and **Hit**, **Stand** or **Double**. Six decks, the dealer stands on all 17s and peeks for blackjack, blackjack pays 3 to 2, double on your first two cards. No splitting or insurance yet. Close the Casino in the middle of a hand and it is still there when you come back; leave the server and the hand is played out as if you stood, and anything you won is paid.
+- **Roulette**: European, one zero. Pick a chip, click the table to put it down (right-click takes it off), then **Spin**. A number pays 35 to 1, a dozen or column 2 to 1, red/black, odd/even and 1-18/19-36 even money. **Rebet** puts the last spin's chips back.
+- **Money**: bets come out of your bank account and winnings go back in; each shows in the Bank app's statement. Bets are 1 to 1,000 emeralds a hand (the whole roulette table counts as one).
+- **Fair**: the server deals the cards (six shuffled decks, from a secure random generator) and spins the wheel. Your phone is only told a card once it is face up, so the dealer's hole card can't be read early.
+- **Phone in hand**: the Casino shows your balance; right-click to play.
+
+The server needs BlockCasino (and BlockBank) too. Works in single player, LAN and on servers.
+
 ## Build
 
 Requires Java 21.
@@ -99,7 +114,7 @@ Requires Java 21.
 ./gradlew build
 ```
 
-Jars end up in `phone/build/libs/`, `social/build/libs/`, `bank/build/libs/` and `example-app/build/libs/` (the example addon, not needed to play).
+Jars end up in `phone/build/libs/`, `social/build/libs/`, `bank/build/libs/`, `casino/build/libs/` and `example-app/build/libs/` (the example addon, not needed to play).
 
 ## Run in development
 
@@ -110,3 +125,5 @@ Jars end up in `phone/build/libs/`, `social/build/libs/`, `bank/build/libs/` and
 This starts Minecraft with both mods. Craft a phone (iron ingots around a glass pane, redstone and a copper ingot), or find it in the Tools tab, then hold it, and right-click for the big phone.
 
 For the bank: `./gradlew :bank:runClient`. Its in-game tests run on a headless server with `./gradlew :bank:runGametest`, and `./gradlew :bank:runDemo` plays a scripted tour that saves screenshots in `bank/build/demo/screenshots/` (it needs a display; on a server use `xvfb-run`).
+
+For the casino: `./gradlew :casino:runClient`, with `./gradlew :casino:runGametest` for its tests and `./gradlew :casino:runDemo` for a scripted tour that deals a hand, spins the wheel and saves screenshots in `casino/build/demo/screenshots/`.

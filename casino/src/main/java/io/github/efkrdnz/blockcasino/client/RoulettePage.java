@@ -1,0 +1,497 @@
+package io.github.efkrdnz.blockcasino.client;
+
+import com.google.gson.JsonArray;
+import com.google.gson.JsonObject;
+import io.github.efkrdnz.blockbank.client.Money;
+import io.github.efkrdnz.blockcasino.game.Roulette;
+import io.github.efkrdnz.blockcasino.game.Roulette.Kind;
+import io.github.efkrdnz.blockphone.client.screen.PixelButton;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import net.minecraft.client.gui.DrawContext;
+import net.minecraft.sound.SoundEvents;
+import net.minecraft.text.Text;
+import net.minecraft.util.Util;
+import net.minecraft.util.math.MathHelper;
+
+/**
+ * European roulette. Put chips on the table (left-click adds the chip you picked, right-click
+ * takes it off), then spin. The server picks the number; the wheel and ball play it out and the
+ * winnings show when the ball drops.
+ */
+public class RoulettePage extends CasinoPage {
+    private static final float WHEEL_X = 94;
+    private static final float WHEEL_Y = 112;
+    private static final float WHEEL_R = 86;
+    private static final int BOARD_X = 190;
+    private static final int BOARD_Y = 36;
+    private static final int CELL_W = 16;
+    private static final int CELL_H = 20;
+    private static final int NUMBERS_X = BOARD_X + CELL_W;
+    private static final int DOZEN_Y = BOARD_Y + 3 * CELL_H;
+    private static final int OUTSIDE_Y = DOZEN_Y + 16;
+    private static final int CHIPS_Y = OUTSIDE_Y + 36;
+    private static final int BUTTONS_Y = CHIPS_Y + 18;
+    private static final int FELT = 0xFF1C6A3B;
+    private static final int LINE = 0xD0EDE6D2;
+    private static final long SPIN_MS = 5_200;
+    private static final float IDLE_SPEED = 0.012f;
+    private static final int HISTORY = 12;
+
+    /** Numbers that came up, newest first; kept while the game runs. */
+    private static final List<Integer> history = new ArrayList<>();
+    /** The last bets spun, for Rebet. */
+    private static Map<String, Spot> lastBets = new LinkedHashMap<>();
+    private static long chip = 5;
+
+    /** A place on the table and what is on it. */
+    private record Spot(Kind kind, int n, long amount) {
+        String key() {
+            return kind + ":" + n;
+        }
+
+        Spot plus(long more) {
+            return new Spot(kind, n, amount + more);
+        }
+    }
+
+    /** A clickable area of the board and the bet it takes. */
+    private record Cell(int x, int y, int w, int h, Kind kind, int n) {
+    }
+
+    private final Map<String, Spot> bets = new LinkedHashMap<>();
+    private final List<Cell> cells = new ArrayList<>();
+    private boolean busy;
+    // The spin being played out.
+    private long spinAt = -1;
+    private int result = -1;
+    private long returned;
+    private long spent;
+    private long staked = -1;
+    private boolean landed = true;
+    private float wheelFrom;
+    private int lastTickPocket = -1;
+    /** When the spin ended, the number stays marked on the board. */
+    private int marker = -1;
+
+    public RoulettePage(CasinoScreen screen) {
+        super(screen);
+        buildCells();
+    }
+
+    @Override
+    public Text title() {
+        return Text.translatable("casino.blockcasino.roulette");
+    }
+
+    private void buildCells() {
+        cells.add(new Cell(BOARD_X, BOARD_Y, CELL_W, 3 * CELL_H, Kind.STRAIGHT, 0));
+        for (int c = 0; c < 12; c++) {
+            for (int r = 0; r < 3; r++) {
+                int number = 3 * c + (3 - r);
+                cells.add(new Cell(NUMBERS_X + c * CELL_W, BOARD_Y + r * CELL_H, CELL_W, CELL_H, Kind.STRAIGHT, number));
+            }
+        }
+        for (int r = 0; r < 3; r++) {
+            cells.add(new Cell(NUMBERS_X + 12 * CELL_W, BOARD_Y + r * CELL_H, CELL_W + 4, CELL_H, Kind.COLUMN, 3 - r));
+        }
+        for (int d = 0; d < 3; d++) {
+            cells.add(new Cell(NUMBERS_X + d * 4 * CELL_W, DOZEN_Y, 4 * CELL_W, 16, Kind.DOZEN, d + 1));
+        }
+        Kind[] outside = {Kind.LOW, Kind.EVEN, Kind.RED, Kind.BLACK, Kind.ODD, Kind.HIGH};
+        for (int i = 0; i < outside.length; i++) {
+            cells.add(new Cell(NUMBERS_X + i * 2 * CELL_W, OUTSIDE_Y, 2 * CELL_W, 16, outside[i], 0));
+        }
+    }
+
+    private long total() {
+        long sum = 0;
+        for (Spot spot : bets.values()) {
+            sum += spot.amount;
+        }
+        return sum;
+    }
+
+    private boolean spinning() {
+        return spinAt >= 0 && !landed;
+    }
+
+    @Override
+    public long heldBalance() {
+        return spinning() ? staked : -1;
+    }
+
+    // ---- betting ----
+
+    private void place(Cell cell) {
+        if (spinning() || busy) {
+            return;
+        }
+        if (marker >= 0 && landed) {
+            // A new bet after a spin starts a new round.
+            marker = -1;
+        }
+        long sum = total() + chip;
+        if (sum > screen.maxRouletteTotal) {
+            screen.flash(Text.translatable("casino.blockcasino.error.bet_too_high"));
+            return;
+        }
+        if (sum > screen.balance()) {
+            screen.flash(Text.translatable("casino.blockcasino.error.insufficient"));
+            return;
+        }
+        Spot spot = new Spot(cell.kind, cell.n, 0);
+        bets.merge(spot.key(), spot.plus(chip), (a, b) -> a.plus(chip));
+        screen.play(SoundEvents.BLOCK_STONE_BUTTON_CLICK_ON, 1.5f + (float) Math.random() * 0.2f, 0.6f);
+    }
+
+    private void takeOff(Cell cell) {
+        if (spinning() || busy) {
+            return;
+        }
+        String key = cell.kind + ":" + cell.n;
+        Spot spot = bets.get(key);
+        if (spot == null) {
+            return;
+        }
+        if (spot.amount <= chip) {
+            bets.remove(key);
+        } else {
+            bets.put(key, new Spot(spot.kind, spot.n, spot.amount - chip));
+        }
+        screen.play(SoundEvents.BLOCK_STONE_BUTTON_CLICK_OFF, 1.3f, 0.6f);
+    }
+
+    private void rebet() {
+        long sum = 0;
+        for (Spot spot : lastBets.values()) {
+            sum += spot.amount;
+        }
+        if (sum > screen.balance()) {
+            screen.flash(Text.translatable("casino.blockcasino.error.insufficient"));
+            return;
+        }
+        bets.clear();
+        bets.putAll(lastBets);
+        marker = -1;
+        screen.play(SoundEvents.BLOCK_STONE_BUTTON_CLICK_ON, 1.5f, 0.6f);
+    }
+
+    private void spin() {
+        if (busy || spinning() || bets.isEmpty()) {
+            return;
+        }
+        JsonArray list = new JsonArray();
+        for (Spot spot : bets.values()) {
+            JsonObject bet = new JsonObject();
+            bet.addProperty("kind", spot.kind.name());
+            bet.addProperty("n", spot.n);
+            bet.addProperty("amount", spot.amount);
+            list.add(bet);
+        }
+        JsonObject args = new JsonObject();
+        args.add("bets", list);
+        busy = true;
+        CasinoClient.request("roulette_spin", args).whenComplete((json, error) -> client.execute(() -> {
+            busy = false;
+            if (error != null) {
+                screen.flash(CasinoException.describe(error));
+                return;
+            }
+            lastBets = new LinkedHashMap<>(bets);
+            staked = json.get("staked").getAsLong();
+            result = json.get("number").getAsInt();
+            returned = json.get("returned").getAsLong();
+            spent = json.get("bet").getAsLong();
+            wheelFrom = wheelAngle(Util.getMeasuringTimeMs());
+            spinAt = Util.getMeasuringTimeMs();
+            landed = false;
+            marker = -1;
+            screen.play(SoundEvents.BLOCK_WOODEN_BUTTON_CLICK_ON, 0.6f, 1);
+        }));
+    }
+
+    private void finishSpin() {
+        landed = true;
+        marker = result;
+        history.add(0, result);
+        while (history.size() > HISTORY) {
+            history.remove(history.size() - 1);
+        }
+        bets.clear();
+        if (returned > 0) {
+            screen.play(SoundEvents.ENTITY_PLAYER_LEVELUP, 1.2f, 0.6f);
+        } else {
+            screen.play(SoundEvents.BLOCK_NOTE_BLOCK_BASS.value(), 0.6f, 0.7f);
+        }
+    }
+
+    // ---- the wheel's motion ----
+
+    /** The wheel turns slowly all the time, and fast for a while after a spin. */
+    private float wheelAngle(long now) {
+        if (spinAt < 0) {
+            return (now % 1_000_000L) * IDLE_SPEED;
+        }
+        float t = (now - spinAt) / (float) SPIN_MS;
+        float extra = 420 * ease(Math.min(1, t), 2);
+        return wheelFrom + extra + (now - spinAt) * IDLE_SPEED;
+    }
+
+    private float ballAngle(long now, float wheel) {
+        float pocket = wheel + Roulette.pocketOf(result) * RouletteWheel.STEP;
+        if (landed) {
+            return pocket;
+        }
+        float t = Math.min(1, (now - spinAt) / (float) SPIN_MS);
+        // Several turns the other way, slowing down until it sits in its pocket.
+        return pocket - 360 * 6 * (1 - ease(t, 3));
+    }
+
+    private float ballRadius(long now) {
+        if (landed) {
+            return 0.68f;
+        }
+        float t = Math.min(1, (now - spinAt) / (float) SPIN_MS);
+        if (t < 0.62f) {
+            return 0.87f;
+        }
+        float drop = (t - 0.62f) / 0.25f;
+        if (drop < 1) {
+            // Bounces over the frets on the way in.
+            return MathHelper.lerp(ease(drop, 2), 0.87f, 0.68f) + 0.04f * Math.abs(MathHelper.sin(drop * 9)) * (1 - drop);
+        }
+        return 0.68f;
+    }
+
+    private static float ease(float t, int power) {
+        return 1 - (float) Math.pow(1 - MathHelper.clamp(t, 0, 1), power);
+    }
+
+    // ---- drawing ----
+
+    @Override
+    public void renderBackground(DrawContext ctx, int x, int y, int width, int height) {
+        ctx.fillGradient(x, y, x + width, y + height, 0xFF17532F, 0xFF0D3A20);
+        for (int j = 0; j < height; j += 4) {
+            ctx.fill(x, y + j, x + width, y + j + 1, 0x08000000);
+        }
+    }
+
+    @Override
+    public void render(DrawContext ctx, int mouseX, int mouseY, float delta) {
+        long now = Util.getMeasuringTimeMs();
+        if (spinAt >= 0 && !landed && now - spinAt >= SPIN_MS) {
+            finishSpin();
+        }
+        float wheel = wheelAngle(now);
+        boolean ball = result >= 0;
+        float ballAngle = ball ? ballAngle(now, wheel) : 0;
+        if (spinning()) {
+            tickSound(ballAngle - wheel, now);
+        }
+        RouletteWheel.draw(ctx, font, WHEEL_X, WHEEL_Y, WHEEL_R, wheel, ballAngle, ball ? ballRadius(now) : -1,
+                landed ? marker : -1);
+        drawHistory(ctx);
+        drawBoard(ctx, mouseX, mouseY);
+        drawControls(ctx, mouseX, mouseY);
+        drawStatus(ctx);
+    }
+
+    /** A click each time the ball crosses into another pocket once it has dropped. */
+    private void tickSound(float relative, long now) {
+        float t = (now - spinAt) / (float) SPIN_MS;
+        if (t < 0.62f) {
+            return;
+        }
+        int pocket = Math.floorMod((int) Math.floor(relative / RouletteWheel.STEP + 0.5f), Roulette.POCKETS);
+        if (pocket != lastTickPocket) {
+            lastTickPocket = pocket;
+            screen.play(SoundEvents.BLOCK_NOTE_BLOCK_HAT.value(), 1.8f, 0.25f);
+        }
+    }
+
+    private void drawHistory(DrawContext ctx) {
+        ctx.drawText(font, Text.translatable("casino.blockcasino.roulette.last"), BOARD_X, 10, 0xFFCFE6D6, false);
+        int x = BOARD_X + font.getWidth(Text.translatable("casino.blockcasino.roulette.last")) + 6;
+        for (int i = 0; i < history.size() && x + 15 <= CasinoScreen.CANVAS_W - 4; i++) {
+            int number = history.get(i);
+            Shapes.rounded(ctx, x, 6, x + 15, 21, i == 0 ? CasinoScreen.GOLD : 0xFF0B0B10);
+            ctx.fill(x + 1, 7, x + 14, 20, RouletteWheel.color(number));
+            String text = Integer.toString(number);
+            ctx.drawText(font, text, x + 8 - font.getWidth(text) / 2, 10, 0xFFFFFFFF, false);
+            x += 17;
+        }
+    }
+
+    private void drawBoard(DrawContext ctx, int mouseX, int mouseY) {
+        int right = NUMBERS_X + 12 * CELL_W + CELL_W + 4;
+        Shapes.rounded(ctx, BOARD_X - 3, BOARD_Y - 3, right + 3, OUTSIDE_Y + 19, 0xFF0F3E22);
+        Cell over = null;
+        for (Cell cell : cells) {
+            if (hovered(cell.x, cell.y, cell.w, cell.h, mouseX, mouseY)) {
+                over = cell;
+            }
+        }
+        for (Cell cell : cells) {
+            int fill = switch (cell.kind) {
+                case STRAIGHT -> RouletteWheel.color(cell.n);
+                default -> FELT;
+            };
+            ctx.fill(cell.x, cell.y, cell.x + cell.w, cell.y + cell.h, LINE);
+            ctx.fill(cell.x + 1, cell.y + 1, cell.x + cell.w - (cell.x + cell.w >= right ? 1 : 0), cell.y + cell.h - 1, fill);
+            if (over != null && cell.kind == Kind.STRAIGHT && Roulette.covers(over.kind, over.n, cell.n)
+                    && !spinning()) {
+                ctx.fill(cell.x + 1, cell.y + 1, cell.x + cell.w, cell.y + cell.h - 1, 0x50FFFFFF);
+            }
+            if (cell.kind == Kind.STRAIGHT && cell.n == marker && landed) {
+                ctx.fill(cell.x + 1, cell.y + 1, cell.x + cell.w, cell.y + cell.h - 1, 0x70FFF0B0);
+            }
+            label(ctx, cell);
+            if (!spinning() && !busy) {
+                screen.hit(cell.x, cell.y, cell.w, cell.h, () -> place(cell));
+            }
+        }
+        if (over != null && !spinning()) {
+            int x2 = over.x + over.w;
+            ctx.fill(over.x, over.y, x2, over.y + 1, CasinoScreen.GOLD);
+            ctx.fill(over.x, over.y + over.h - 1, x2, over.y + over.h, CasinoScreen.GOLD);
+            ctx.fill(over.x, over.y, over.x + 1, over.y + over.h, CasinoScreen.GOLD);
+            ctx.fill(x2 - 1, over.y, x2, over.y + over.h, CasinoScreen.GOLD);
+        }
+        // The chips.
+        for (Spot spot : bets.values()) {
+            for (Cell cell : cells) {
+                if (cell.kind == spot.kind && cell.n == spot.n) {
+                    CardArt.chip(ctx, font, cell.x + cell.w / 2f, cell.y + cell.h / 2f, 6.5f, spot.amount, false);
+                    String text = CardArt.shortValue(spot.amount);
+                    var m = ctx.getMatrices();
+                    m.push();
+                    m.translate(cell.x + cell.w / 2f, cell.y + cell.h / 2f, 0);
+                    m.scale(0.5f, 0.5f, 1);
+                    ctx.drawText(font, text, -font.getWidth(text) / 2, -3, 0xFFFFFFFF, true);
+                    m.pop();
+                }
+            }
+        }
+        // The marker on the number that came up.
+        if (landed && marker >= 0) {
+            for (Cell cell : cells) {
+                if (cell.kind == Kind.STRAIGHT && cell.n == marker) {
+                    float mx = cell.x + cell.w / 2f;
+                    float my = cell.y + cell.h / 2f;
+                    Shapes.disc(ctx, mx, my + 1, 5, 0x66000000);
+                    Shapes.disc(ctx, mx, my, 5, 0xFFF4F1EA);
+                    Shapes.disc(ctx, mx, my, 3, 0xFFD8D2C4);
+                }
+            }
+        }
+    }
+
+    private void label(DrawContext ctx, Cell cell) {
+        String text = switch (cell.kind) {
+            case STRAIGHT -> Integer.toString(cell.n);
+            case COLUMN -> "2:1";
+            case DOZEN -> Text.translatable("casino.blockcasino.roulette.dozen." + cell.n).getString();
+            case LOW -> "1-18";
+            case HIGH -> "19-36";
+            case EVEN -> Text.translatable("casino.blockcasino.roulette.even").getString();
+            case ODD -> Text.translatable("casino.blockcasino.roulette.odd").getString();
+            case RED, BLACK -> "";
+        };
+        float cx = cell.x + cell.w / 2f;
+        float cy = cell.y + cell.h / 2f;
+        if (cell.kind == Kind.RED || cell.kind == Kind.BLACK) {
+            // A diamond in the colour.
+            int color = cell.kind == Kind.RED ? RouletteWheel.RED : RouletteWheel.BLACK;
+            Shapes.quad(ctx, cx, cy - 6, cx - 9, cy, cx, cy + 6, cx + 9, cy, LINE);
+            Shapes.quad(ctx, cx, cy - 5, cx - 7.5f, cy, cx, cy + 5, cx + 7.5f, cy, color);
+            return;
+        }
+        float scale = cell.kind == Kind.STRAIGHT || font.getWidth(text) > cell.w - 2 ? 0.75f : 1;
+        var m = ctx.getMatrices();
+        m.push();
+        m.translate(cx, cy, 0);
+        if (cell.kind == Kind.STRAIGHT && cell.n == 0) {
+            scale = 1;
+        }
+        m.scale(scale, scale, 1);
+        ctx.drawText(font, text, -font.getWidth(text) / 2, -4, 0xFFFFFFFF, false);
+        m.pop();
+    }
+
+    private void drawControls(DrawContext ctx, int mouseX, int mouseY) {
+        for (int i = 0; i < CardArt.CHIPS.length; i++) {
+            long value = CardArt.CHIPS[i];
+            int x = NUMBERS_X + 10 + i * 24;
+            boolean selected = value == chip;
+            if (selected) {
+                Shapes.disc(ctx, x, CHIPS_Y - 2, 11.5f, CasinoScreen.GOLD);
+            }
+            CardArt.chip(ctx, font, x, CHIPS_Y - (selected ? 2 : 0), 9.5f, value, true);
+            screen.hit(x - 10, CHIPS_Y - 12, 20, 22, () -> {
+                chip = value;
+                screen.play(SoundEvents.BLOCK_STONE_BUTTON_CLICK_ON, 1.8f, 0.5f);
+            });
+        }
+        Text bet = Text.translatable("casino.blockcasino.bet", Money.number(total()));
+        ctx.drawText(font, bet, NUMBERS_X + 10 + 5 * 24 + 4, CHIPS_Y - 4, 0xFFFFFFFF, true);
+
+        boolean idle = !spinning() && !busy;
+        int x = NUMBERS_X;
+        button(ctx, x, 56, Text.translatable("casino.blockcasino.clear"), 0xFF5A4A42, idle && !bets.isEmpty(), mouseX, mouseY, () -> {
+            bets.clear();
+            screen.play(SoundEvents.UI_BUTTON_CLICK.value(), 1);
+        });
+        button(ctx, x + 62, 56, Text.translatable("casino.blockcasino.rebet"), 0xFF3A5A8A,
+                idle && bets.isEmpty() && !lastBets.isEmpty(), mouseX, mouseY, this::rebet);
+        button(ctx, x + 124, 84, Text.translatable("casino.blockcasino.spin"), 0xFFB0892A, idle && !bets.isEmpty(), mouseX, mouseY, this::spin);
+    }
+
+    private void drawStatus(DrawContext ctx) {
+        int y = BUTTONS_Y + 22;
+        Text line;
+        int color = 0xFFCFE6D6;
+        if (spinning() || busy) {
+            line = Text.translatable("casino.blockcasino.roulette.spinning");
+        } else if (marker >= 0) {
+            String colour = marker == 0 ? "green" : Roulette.red(marker) ? "red" : "black";
+            Text number = Text.translatable("casino.blockcasino.roulette.number." + colour, marker);
+            if (returned > 0) {
+                long net = returned - spent;
+                String signed = (net >= 0 ? "+" : "-") + Money.number(Math.abs(net));
+                line = Text.translatable("casino.blockcasino.roulette.won", number, Money.number(returned), signed);
+                color = net >= 0 ? CasinoScreen.GOLD : 0xFFCFE6D6;
+            } else {
+                line = Text.translatable("casino.blockcasino.roulette.lost", number);
+            }
+        } else {
+            line = Text.translatable("casino.blockcasino.roulette.hint");
+        }
+        ctx.drawText(font, line, NUMBERS_X, y, color, true);
+    }
+
+    private void button(DrawContext ctx, int x, int w, Text label, int color, boolean enabled, int mouseX, int mouseY, Runnable action) {
+        PixelButton button = new PixelButton(x, BUTTONS_Y, w, 15);
+        button.draw(ctx, font, label, enabled ? color : 0xFF2E3A32, enabled ? mouseX : -1, mouseY);
+        if (enabled) {
+            screen.hit(x, BUTTONS_Y, w, 15, action);
+        }
+    }
+
+    @Override
+    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (button != 1) {
+            return false;
+        }
+        for (Cell cell : cells) {
+            if (hovered(cell.x, cell.y, cell.w, cell.h, mouseX, mouseY)) {
+                takeOff(cell);
+                return true;
+            }
+        }
+        return false;
+    }
+}
