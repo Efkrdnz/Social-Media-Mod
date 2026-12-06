@@ -80,7 +80,7 @@ public final class Printing {
         }
     }
 
-    static Direction facing(ServerWorld world, BlockPos printer) {
+    public static Direction facing(ServerWorld world, BlockPos printer) {
         return world.getBlockState(printer).get(PrinterBlock.FACING);
     }
 }

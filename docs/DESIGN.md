@@ -6,6 +6,7 @@ Two Fabric mods for Minecraft 1.21.1, built from this one repository.
 |---|---|---|---|
 | **BlockPhone** | `phone/` | `blockphone` | The phone: camera, gallery, notes, maps, browsers, settings. Works on its own, offline, single-player or multiplayer. |
 | **BlockSocial** | `social/` | `blocksocial` | Add-on that requires BlockPhone. Adds **Blockgram** (photo feed) and **Messages** (direct messages) for the players of a world. Everything is stored in the world save. |
+| **Spy Tech** | `spy/` | `spytech` | Add-on that requires BlockPhone and BlockTech. Adds the **GhostNet** hacking app, the GhostNet and Firewall chips, and hack mode (G). The server times every hack and checks range and line of sight. Bugs and security logs are saved in the world; hijacks and jams last a few minutes. It changes BlockTech only through `TechHooks` (who may aim a camera, muted alerts, jammed feeds). |
 
 Players who want only the phone, or servers that want no social features, install BlockPhone alone. BlockSocial must be on the Minecraft server (in single player, the integrated server has it already); on a server without it, the apps say so.
 

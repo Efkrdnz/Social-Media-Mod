@@ -4,6 +4,7 @@ A pixel-art phone for Minecraft (Fabric 1.21.1), and a social media add-on for i
 
 - **BlockPhone** (`phone/`): camera, gallery, notes, maps with a coordinate saver, a real browser and an in-game web. Other mods can add apps.
 - **BlockTech** (`tech/`): hardware for the phone. Security cameras you watch live and turn from your phone, with motion alerts; printers that print your photos as maps and posters; and the MinePro action camera, for filming yourself or strapping to your pets.
+- **Spy Tech** (`spy/`): hacker tools on top of BlockTech. The **GhostNet** app and a GhostNet Chip let you bug other players' phones, see through their eyes, ring and track them, hijack and jam security cameras, tap pet MinePros and make printers print junk. A Firewall Chip and a phone scan protect you.
 - **BlockSocial** (`social/`): Blockgram (share photos, like, comment), Messages (chat with players of your world) and BlockWeb (make little websites). Everything is saved in the world, no outside service.
 
 Status: early development. Working: the phone item, home screen, app API, **Camera** (photos and videos with sound, zoom, filters, selfie), **Gallery** (photos, videos and screenshots, viewer, video player, photo details), the **phone in hand** with a live screen and a minimap, **Maps** with saved places, **Notes**, **Settings** (wallpapers, notifications), the **App Store**, **Browser** (the real web, with the MCEF mod), **Blockgram**, **Messages** and **BlockWeb**. Want to make your own apps? See [docs/ADDONS.md](docs/ADDONS.md). See [docs/DESIGN.md](docs/DESIGN.md) for the plan.
@@ -166,6 +167,48 @@ Tests and a scripted screenshot tour:
 xvfb-run -a -s "-screen 0 1280x720x24" ./gradlew :tech:runDemo
 ```
 
+## Spy Tech: GhostNet
+
+Spy Tech needs BlockTech. It adds two chips (Tools tab) and the **GhostNet** app. A chip works as long as it's anywhere in your inventory:
+
+- **GhostNet Chip** (gold nuggets in the corners, redstone, an ender pearl in the middle) lets you hack.
+- **Firewall Chip** (gold nuggets in the corners, copper ingots, a redstone torch in the middle) protects your phone. Hacks against you take 2.5 times longer, and the warning shows who is hacking you.
+
+**Hack mode.** Carry a GhostNet Chip and press **G**. The world turns cold blue and GhostNet puts a box on everything within 32 blocks that it can hack: other players' phones, security cameras, printers, and MinePros on pets. Look at one to pick it. Its menu appears, and **1** to **4** choose an action. In hack mode the number keys don't change your hotbar slot. A hack takes a few seconds and shows a BREACHING bar. It only works while you keep the target in sight and in range: walk away, or let a wall get in between, and the connection is lost.
+
+| Target | Hack | Then |
+| --- | --- | --- |
+| A player's phone | **Plant bug** (4 s) | **Eyes**: watch live through their eyes, and **R** films it. **Ring**: their phone rings out loud for everyone nearby to hear. **Track**: a marker shows where they are, through walls, and points the way when they're off screen. **Remove bug**. |
+| Security camera | **Hijack** (3 s): watch and turn it for 3 minutes. **Jam** (2 s): for 2 minutes its owner sees only static and gets no motion alerts. | Inside a hijacked feed GhostNet keeps scanning from the camera's lens, so you can hack what the camera sees with 1 to 4. That includes the next camera, and you hop straight to it, or a player walking past. |
+| MinePro on a pet | **Tap feed** (3 s) | Watch from the pet's head for 3 minutes. |
+| Printer | **Print junk** (2 s) | It prints a page of static with HACKED across it, using the owner's paper and ink. |
+
+**Being hacked.** The moment someone starts hacking your phone, a red **PHONE INTRUSION DETECTED** warning shows how far along they are. Get out of range or behind a wall to cut them off. Without a Firewall Chip the source is "unknown"; with one, you see the hacker's name. Bugs are silent once planted. In GhostNet, **Scan for bugs** finds and removes every bug in your phone, and the hacker is told their bug was found. With a Firewall Chip the result also says who planted them. Owners get a notification when one of their cameras is hijacked or jammed, their printer is hacked or their pet's MinePro is tapped. **Your phone** keeps a log of all of it.
+
+**GhostNet app.** Shows your bugged phones (Eyes, Ring, Track and Remove for each), the cameras and MinePros you control and how long you have left, a bug scan, and the log.
+
+Server settings are in `config/spytech.json`: range, how long each hack takes, how long hijacks and jams last, the firewall slowdown, the scan cooldown, and `hackPlayers` (set to false to protect players' phones while still allowing device hacks).
+
+![Hack mode](docs/images/spytech/hack_mode.png)
+![Planting a bug](docs/images/spytech/breaching.png)
+![Access granted](docs/images/spytech/access_granted.png)
+![A hijacked camera: hack what it sees](docs/images/spytech/hijacked_camera.png)
+![Eyes: through a bugged player's eyes](docs/images/spytech/eyes.png)
+![Tracking a bugged phone](docs/images/spytech/tracking.png)
+![Someone is hacking you](docs/images/spytech/intrusion.png)
+![GhostNet app](docs/images/spytech/ghostnet_app.png)
+![GhostNet: your phone's security](docs/images/spytech/ghostnet_security.png)
+
+Tests and a scripted screenshot tour:
+
+```bash
+./gradlew :spy:runGametest
+```
+
+```bash
+xvfb-run -a -s "-screen 0 1280x720x24" ./gradlew :spy:runDemo
+```
+
 ## Build
 
 Requires Java 21.
@@ -174,7 +217,7 @@ Requires Java 21.
 ./gradlew build
 ```
 
-Jars end up in `phone/build/libs/`, `social/build/libs/`, `tech/build/libs/` and `example-app/build/libs/` (the example addon, not needed to play).
+Jars end up in `phone/build/libs/`, `social/build/libs/`, `tech/build/libs/`, `spy/build/libs/` and `example-app/build/libs/` (the example addon, not needed to play).
 
 ## Run in development
 

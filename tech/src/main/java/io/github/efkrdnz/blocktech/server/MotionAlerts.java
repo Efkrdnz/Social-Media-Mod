@@ -59,7 +59,8 @@ public final class MotionAlerts {
                 }
                 if (!world.isChunkLoaded(ChunkPos.toLong(device.pos.getX() >> 4, device.pos.getZ() >> 4))
                         || !(world.getBlockEntity(device.pos) instanceof SecurityCameraBlockEntity camera)
-                        || !camera.alerts()) {
+                        || !camera.alerts()
+                        || io.github.efkrdnz.blocktech.TechHooks.alertsMuted.test(device.id())) {
                     continue;
                 }
                 LivingEntity seen = spot(world, camera, device);

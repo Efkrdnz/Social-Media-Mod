@@ -109,7 +109,7 @@ public final class TechServer {
                 yield new JsonObject();
             }
             case "aim" -> {
-                Device device = owned(player, data, args);
+                Device device = aimable(player, data, args);
                 SecurityCameraBlockEntity camera = require(loaded(player, device, SecurityCameraBlockEntity.class));
                 camera.aim(args.get("yaw").getAsFloat(), args.get("pitch").getAsFloat());
                 JsonObject out = new JsonObject();
@@ -238,6 +238,16 @@ public final class TechServer {
     private static Device owned(ServerPlayerEntity player, TechData data, JsonObject args) {
         Device device = data.find(args.get("id").getAsString());
         if (device == null || !device.owner.equals(player.getUuid())) {
+            throw new Refused("not_found");
+        }
+        return device;
+    }
+
+    /** A camera this player owns, or may turn for now (see {@link io.github.efkrdnz.blocktech.TechHooks#canAim}). */
+    private static Device aimable(ServerPlayerEntity player, TechData data, JsonObject args) {
+        Device device = data.find(args.get("id").getAsString());
+        if (device == null || !(device.owner.equals(player.getUuid())
+                || io.github.efkrdnz.blocktech.TechHooks.canAim.test(player, device))) {
             throw new Refused("not_found");
         }
         return device;

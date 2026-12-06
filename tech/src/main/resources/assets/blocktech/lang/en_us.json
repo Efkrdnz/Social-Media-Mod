@@ -26,6 +26,8 @@
   "tech.blocktech.alerts_hint": "With alerts on, your phone tells you when a monster or another player walks into view.",
   "tech.blocktech.feed.live": "LIVE",
   "tech.blocktech.feed.no_signal": "No signal",
+  "tech.blocktech.feed.jammed": "Signal jammed",
+  "tech.blocktech.feed.jammed_hint": "Someone is jamming this camera. The picture comes back when it stops.",
   "tech.blocktech.feed.offline": "Camera out of range",
   "tech.blocktech.feed.range": "Cameras work while you're within render distance of them.",
   "tech.blocktech.feed.clock": "Day %s  %s",

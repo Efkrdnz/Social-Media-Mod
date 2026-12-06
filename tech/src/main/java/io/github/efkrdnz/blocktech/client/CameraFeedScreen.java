@@ -18,11 +18,11 @@ import org.lwjgl.glfw.GLFW;
  * the camera (as far as its mount lets it), scroll to zoom, Q and E for the previous and next
  * camera. The new aim is saved on the camera, so its head turns in the world too.
  */
-public class CameraFeedScreen extends Screen {
+public class CameraFeedScreen extends Screen implements FeedHost {
     private static final float KEY_TURN_SPEED = 70; // degrees per second
     private static final float DRAG_SPEED = 0.35f;
     private static final long AIM_SEND_MS = 100;
-            private static final int GREEN = FeedChrome.GREEN;
+    private static final int GREEN = FeedChrome.GREEN;
 
     private final Screen parent;
     private final List<TechDevice> cameras;
@@ -48,8 +48,18 @@ public class CameraFeedScreen extends Screen {
         startCamera();
     }
 
-    private TechDevice camera() {
+    protected TechDevice camera() {
         return cameras.get(index);
+    }
+
+    /** Where the picture is drawn: x, y, width and height in GUI pixels. */
+    protected int[] viewport() {
+        return new int[]{vx, vy, vw, vh};
+    }
+
+    /** Whether the picture is showing (the camera is in range and not jammed). */
+    protected boolean signal() {
+        return signal;
     }
 
     private void startCamera() {
@@ -106,7 +116,8 @@ public class CameraFeedScreen extends Screen {
         turnWithKeys(seconds);
         TechDevice camera = camera();
         SecurityCameraBlockEntity live = live();
-        signal = live != null;
+        boolean jammed = io.github.efkrdnz.blocktech.TechHooks.feedJammed.test(camera.id());
+        signal = live != null && !jammed;
         if (signal) {
             Vec3d lens = CameraMount.lens(camera.pos(), yaw, pitch);
             CameraFeed.show(camera.pos(), lens, yaw, pitch, zoom);
@@ -119,9 +130,10 @@ public class CameraFeedScreen extends Screen {
 
         if (!signal) {
             FeedChrome.staticNoise(ctx, vx, vy, vw, vh);
-            Text lost = Text.translatable(camera.online() ? "tech.blocktech.feed.no_signal" : "tech.blocktech.feed.offline");
+            Text lost = Text.translatable(jammed ? "tech.blocktech.feed.jammed"
+                    : camera.online() ? "tech.blocktech.feed.no_signal" : "tech.blocktech.feed.offline");
             ctx.drawCenteredTextWithShadow(textRenderer, lost, vx + vw / 2, vy + vh / 2 - 8, 0xFFFFFFFF);
-            ctx.drawCenteredTextWithShadow(textRenderer, Text.translatable("tech.blocktech.feed.range"),
+            ctx.drawCenteredTextWithShadow(textRenderer, Text.translatable(jammed ? "tech.blocktech.feed.jammed_hint" : "tech.blocktech.feed.range"),
                     vx + vw / 2, vy + vh / 2 + 4, 0xFFB0B0B0);
         } else {
             drawOverlay(ctx, camera);

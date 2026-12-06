@@ -67,6 +67,20 @@ public final class CameraFeed {
         following = pet;
     }
 
+    /**
+     * Shows the world from this point, moving with this entity, which isn't drawn (the lens
+     * would be inside it). Call every frame.
+     */
+    public static void followAt(Entity entity, Vec3d lensPos, float lensYaw, float lensPitch, float lensZoom) {
+        MinecraftClient client = MinecraftClient.getInstance();
+        if (client.world == null || client.player == null || entity.isRemoved()) {
+            stop();
+            return;
+        }
+        show(null, lensPos, lensYaw, lensPitch, lensZoom);
+        following = entity;
+    }
+
     @Nullable
     public static BlockPos watching() {
         return watching;
@@ -143,7 +157,7 @@ public final class CameraFeed {
 
     /** Puts the view back if the feed screen went away without saying so. */
     static void tick(MinecraftClient client) {
-        if (active() && !(client.currentScreen instanceof CameraFeedScreen) && !(client.currentScreen instanceof PetFeedScreen)) {
+        if (active() && !(client.currentScreen instanceof FeedHost)) {
             stop();
         }
     }

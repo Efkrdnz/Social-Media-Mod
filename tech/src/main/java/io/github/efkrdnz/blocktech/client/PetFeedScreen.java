@@ -14,7 +14,7 @@ import org.lwjgl.glfw.GLFW;
  * Watching through the MinePro on a pet: the view moves and turns with the pet's head. Scroll
  * to zoom, R or the red button to film, Q/E for your other pets' MinePros.
  */
-public class PetFeedScreen extends Screen {
+public class PetFeedScreen extends Screen implements FeedHost {
     private final Screen parent;
     private final List<TechDevice> cams;
     private int index;

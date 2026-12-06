@@ -1,0 +1,310 @@
+package io.github.efkrdnz.spytech.client;
+
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import io.github.efkrdnz.blockphone.client.screen.PhoneSounds;
+import io.github.efkrdnz.blockphone.client.screen.PixelButton;
+import io.github.efkrdnz.blockphone.client.screen.ScrollingAppScreen;
+import io.github.efkrdnz.spytech.item.SpyItems;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.gui.screen.Screen;
+import net.minecraft.text.Text;
+import org.jetbrains.annotations.Nullable;
+
+/**
+ * The GhostNet app: the phones you bugged (see through their eyes, ring them, track them),
+ * the cameras and MinePros you hijacked, and your own phone's security: a scan for bugs and
+ * a log of every attack on it.
+ */
+public class GhostNetScreen extends ScrollingAppScreen {
+    public static final int ACCENT = 0xFF1FA05A;
+    private static final String[] REFRESH = {
+            ".ooo.",
+            "o...o",
+            "o..oo",
+            "o....",
+            ".ooo.",
+    };
+    private static final String[] SKULL = {
+            ".ooo.",
+            "ooooo",
+            "o.o.o",
+            "ooooo",
+            ".o.o.",
+    };
+    private static final long SCAN_MS = 3_000;
+
+    private record Bug(UUID id, String name, boolean online, int distance) {
+    }
+
+    private record LogLine(long time, String kind, String who, String what) {
+    }
+
+    private final List<Bug> bugs = new ArrayList<>();
+    private final List<SpyTarget> hijacked = new ArrayList<>();
+    private final List<LogLine> log = new ArrayList<>();
+    private boolean loaded;
+    @Nullable
+    private Text status;
+    private long scanStartedAt;
+    @Nullable
+    private Text scanResult;
+
+    public GhostNetScreen(Screen parent) {
+        super(Text.translatable("app.spytech.ghostnet"), parent, ACCENT);
+        addTitleButton(REFRESH, this::load);
+    }
+
+    @Override
+    protected void init() {
+        super.init();
+        load();
+        SpyClient.seen();
+    }
+
+    private void load() {
+        if (!SpyClient.available()) {
+            status = Text.translatable("spytech.error.unavailable");
+            return;
+        }
+        SpyClient.request("bugs", new JsonObject()).whenComplete((json, error) -> client.execute(() -> {
+            if (error != null) {
+                status = SpyException.describe(error);
+                return;
+            }
+            bugs.clear();
+            for (JsonElement e : json.getAsJsonArray("bugs")) {
+                JsonObject b = e.getAsJsonObject();
+                bugs.add(new Bug(UUID.fromString(b.get("id").getAsString()), b.get("name").getAsString(),
+                        b.get("online").getAsBoolean(), b.has("distance") ? b.get("distance").getAsInt() : -1));
+            }
+            loaded = true;
+            status = null;
+        }));
+        SpyClient.request("access", new JsonObject()).whenComplete((json, error) -> client.execute(() -> {
+            if (error == null) {
+                hijacked.clear();
+                for (JsonElement e : json.getAsJsonArray("devices")) {
+                    hijacked.add(SpyTarget.of(e.getAsJsonObject()));
+                }
+            }
+        }));
+        SpyClient.request("log", new JsonObject()).whenComplete((json, error) -> client.execute(() -> {
+            if (error == null) {
+                log.clear();
+                for (JsonElement e : json.getAsJsonArray("log")) {
+                    JsonObject l = e.getAsJsonObject();
+                    log.add(new LogLine(l.get("time").getAsLong(), l.get("kind").getAsString(),
+                            l.get("who").getAsString(), l.get("what").getAsString()));
+                }
+            }
+        }));
+    }
+
+    @Override
+    protected int renderScrolled(DrawContext ctx, int left, int top, int width, int mouseX, int mouseY) {
+        int y = top + 4;
+        boolean chip = client.player != null && SpyItems.carries(client.player, SpyItems.GHOSTNET_CHIP);
+        boolean firewall = client.player != null && SpyItems.carries(client.player, SpyItems.FIREWALL_CHIP);
+
+        // Status.
+        ctx.fill(left + 4, y, left + width - 4, y + 46, 0xFF0C1A12);
+        ctx.fill(left + 4, y, left + 6, y + 46, ACCENT);
+        drawPattern(ctx, SKULL, left + 11, y + 6, chip ? HackOverlay.GREEN : 0xFF607068);
+        ctx.drawText(textRenderer, Text.translatable(chip ? "spytech.app.chip_ok" : "spytech.app.chip_missing"),
+                left + 22, y + 6, chip ? HackOverlay.GREEN : 0xFFD06060, false);
+        ctx.drawText(textRenderer, Text.translatable(firewall ? "spytech.app.firewall_on" : "spytech.app.firewall_off"),
+                left + 11, y + 19, firewall ? HackOverlay.AMBER : MUTED, false);
+        ctx.drawText(textRenderer, Text.translatable("spytech.app.hack_key", HackMode.keyName()),
+                left + 11, y + 32, chip ? TEXT : MUTED, false);
+        y += 52;
+
+        // Bugged phones.
+        y += drawHeading(ctx, Text.translatable("spytech.app.bugs"), left + 4, y);
+        if (status != null) {
+            y += drawWrapped(ctx, status, left + 5, y + 2, width - 10, 0xFFD06060) + 8;
+        } else if (loaded && bugs.isEmpty()) {
+            y += drawWrapped(ctx, Text.translatable("spytech.app.no_bugs", HackMode.keyName()), left + 5, y + 2, width - 10, MUTED) + 8;
+        }
+        for (Bug bug : new ArrayList<>(bugs)) {
+            y = drawBug(ctx, bug, left, y, width, mouseX, mouseY);
+        }
+
+        // Hijacked devices.
+        if (!hijacked.isEmpty()) {
+            y += 4;
+            y += drawHeading(ctx, Text.translatable("spytech.app.hijacked"), left + 4, y);
+            for (SpyTarget device : new ArrayList<>(hijacked)) {
+                int rowH = 26;
+                if (visible(y, rowH)) {
+                    boolean hover = hovered(left + 4, y, width - 8, rowH - 2, mouseX, mouseY);
+                    ctx.fill(left + 4, y, left + width - 4, y + rowH - 2, hover ? 0xFF1C2A22 : CARD);
+                    ctx.drawText(textRenderer, device.name(), left + 9, y + 4, TEXT, false);
+                    ctx.drawText(textRenderer, Text.translatable("spytech.app.hijacked_line",
+                            Text.translatable("spytech.kind." + device.kind()), device.owner()), left + 9, y + 14, MUTED, false);
+                    String left2 = HackOverlay.clock(device.access());
+                    ctx.drawText(textRenderer, left2, left + width - 9 - textRenderer.getWidth(left2), y + 4, HackOverlay.GREEN, false);
+                }
+                hit(left + 4, y, width - 8, rowH - 2, () -> HackMode.watch(device, this));
+                y += rowH;
+            }
+        }
+
+        // Your phone's security.
+        y += 4;
+        y += drawHeading(ctx, Text.translatable("spytech.app.security"), left + 4, y);
+        long now = System.currentTimeMillis();
+        boolean scanning = scanStartedAt > 0 && now - scanStartedAt < SCAN_MS;
+        PixelButton scan = new PixelButton(left + 8, y, width - 16, 14);
+        Text scanLabel = scanning
+                ? Text.translatable("spytech.app.scanning", (int) ((now - scanStartedAt) * 100 / SCAN_MS))
+                : Text.translatable("spytech.app.scan");
+        scan.draw(ctx, textRenderer, scanLabel, scanning ? 0xFF2A5A40 : ACCENT,
+                hovered(scan.x(), scan.y(), scan.width(), scan.height(), mouseX, mouseY) ? mouseX : -1, mouseY);
+        if (scanning) {
+            ctx.fill(scan.x(), scan.y() + scan.height() - 2, scan.x() + (int) (scan.width() * (now - scanStartedAt) / (double) SCAN_MS),
+                    scan.y() + scan.height(), HackOverlay.GREEN);
+        }
+        hit(scan.x(), scan.y(), scan.width(), scan.height(), this::startScan);
+        y += 18;
+        if (scanStartedAt > 0 && !scanning && scanResult == null) {
+            finishScan();
+        }
+        if (scanResult != null) {
+            y += drawWrapped(ctx, scanResult, left + 5, y, width - 10, TEXT) + 4;
+        }
+        y += 2;
+        if (log.isEmpty()) {
+            y += drawWrapped(ctx, Text.translatable("spytech.app.log_empty"), left + 5, y, width - 10, MUTED) + 6;
+        }
+        for (LogLine line : log) {
+            Text what = describe(line);
+            int h = 22;
+            if (visible(y, h)) {
+                boolean bad = line.kind().equals("intrusion") || !line.kind().equals("bug_removed");
+                ctx.fill(left + 4, y, left + 6, y + h - 4, bad ? HackOverlay.RED : HackOverlay.GREEN);
+                ctx.drawText(textRenderer, textRenderer.trimToWidth(what.getString(), width - 16), left + 10, y, TEXT, false);
+                ctx.drawText(textRenderer, ago(now - line.time()), left + 10, y + 9, MUTED, false);
+            }
+            y += h;
+        }
+        return y - top + 4;
+    }
+
+    private int drawBug(DrawContext ctx, Bug bug, int left, int y, int width, int mouseX, int mouseY) {
+        int cardH = 50;
+        if (visible(y, cardH)) {
+            ctx.fill(left + 4, y, left + width - 4, y + cardH - 2, CARD);
+            ctx.fill(left + 8, y + 5, left + 12, y + 9, bug.online() ? HackOverlay.GREEN : 0xFF505050);
+            ctx.drawText(textRenderer, bug.name(), left + 16, y + 4, TEXT, false);
+            Text where = !bug.online() ? Text.translatable("spytech.app.offline")
+                    : bug.distance() >= 0 ? Text.translatable("spytech.app.distance", bug.distance())
+                    : Text.translatable("spytech.app.elsewhere");
+            ctx.drawText(textRenderer, where, left + width - 8 - textRenderer.getWidth(where), y + 4, MUTED, false);
+        }
+        SpyTarget target = asTarget(bug);
+        int bw = (width - 20) / 2;
+        String[] keys = {"eyes", "ring", Tracking.tracking(bug.id()) ? "untrack" : "track", "unbug"};
+        for (int i = 0; i < 4; i++) {
+            int bx = left + 8 + (i % 2) * (bw + 4);
+            int by = y + 16 + (i / 2) * 15;
+            PixelButton button = new PixelButton(bx, by, bw, 13);
+            boolean usable = bug.online() || keys[i].equals("unbug") || keys[i].equals("untrack");
+            if (visible(by, 13)) {
+                int color = keys[i].equals("unbug") ? 0xFF7A3030 : usable ? 0xFF245A3C : 0xFF3A3A44;
+                button.draw(ctx, textRenderer, Text.translatable("spytech.action." + keys[i]), color,
+                        hovered(bx, by, bw, 13, mouseX, mouseY) ? mouseX : -1, mouseY);
+            }
+            String key = keys[i];
+            hit(bx, by, bw, 13, () -> {
+                PhoneSounds.click();
+                switch (key) {
+                    case "untrack" -> Tracking.stop(bug.id());
+                    case "unbug" -> {
+                        HackMode.act(target, new HackMode.Action("unbug", false), null);
+                        bugs.remove(bug);
+                    }
+                    default -> {
+                        if (usable) {
+                            HackMode.act(target, new HackMode.Action(key, false), null);
+                        }
+                    }
+                }
+            });
+        }
+        return y + cardH;
+    }
+
+    private static SpyTarget asTarget(Bug bug) {
+        JsonObject json = new JsonObject();
+        json.addProperty("kind", "player");
+        json.addProperty("id", bug.id().toString());
+        json.addProperty("name", bug.name());
+        json.addProperty("bugged", true);
+        json.addProperty("x", 0);
+        json.addProperty("y", 0);
+        json.addProperty("z", 0);
+        return SpyTarget.of(json);
+    }
+
+    private void startScan() {
+        if (scanStartedAt > 0 && System.currentTimeMillis() - scanStartedAt < SCAN_MS) {
+            return;
+        }
+        scanStartedAt = System.currentTimeMillis();
+        scanResult = null;
+    }
+
+    /** The scan bar filled up: ask the server to clean the phone. */
+    private void finishScan() {
+        scanResult = Text.translatable("spytech.app.scan_wait");
+        SpyClient.request("phone_scan", new JsonObject()).whenComplete((json, error) -> client.execute(() -> {
+            if (error != null) {
+                scanResult = SpyException.describe(error);
+                return;
+            }
+            int removed = json.get("removed").getAsInt();
+            if (removed == 0) {
+                scanResult = Text.translatable("spytech.app.scan_clean");
+            } else {
+                List<String> names = new ArrayList<>();
+                for (JsonElement by : json.getAsJsonArray("by")) {
+                    if (!by.getAsString().isEmpty()) {
+                        names.add(by.getAsString());
+                    }
+                }
+                scanResult = names.isEmpty()
+                        ? Text.translatable("spytech.app.scan_found", removed)
+                        : Text.translatable("spytech.app.scan_found_by", removed, String.join(", ", names));
+            }
+            load();
+        }));
+    }
+
+    private static Text describe(LogLine line) {
+        Text who = line.who().isEmpty() ? Text.translatable("spytech.app.someone") : Text.literal(line.who());
+        return switch (line.kind()) {
+            case "intrusion" -> Text.translatable("spytech.log.intrusion", who);
+            case "bug_removed" -> Text.translatable("spytech.log.bug_removed", who);
+            default -> {
+                String[] parts = line.what().split("\\|", 2);
+                yield Text.translatable("spytech.log.device." + parts[0], parts.length > 1 ? parts[1] : "");
+            }
+        };
+    }
+
+    private static Text ago(long ms) {
+        long minutes = ms / 60_000;
+        if (minutes < 1) {
+            return Text.translatable("spytech.app.just_now");
+        }
+        if (minutes < 60) {
+            return Text.translatable("spytech.app.minutes_ago", minutes);
+        }
+        long hours = minutes / 60;
+        return hours < 48 ? Text.translatable("spytech.app.hours_ago", hours) : Text.translatable("spytech.app.days_ago", hours / 24);
+    }
+}

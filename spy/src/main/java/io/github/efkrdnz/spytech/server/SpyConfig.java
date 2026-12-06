@@ -1,0 +1,67 @@
+package io.github.efkrdnz.spytech.server;
+
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+import io.github.efkrdnz.spytech.SpyTech;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import net.fabricmc.loader.api.FabricLoader;
+
+/**
+ * Server settings, in config/spytech.json. The file is written with the defaults the first
+ * time the game starts; edit it and restart to change them.
+ */
+public final class SpyConfig {
+    /** How far away a hack reaches, in blocks. */
+    public double range = 32;
+    /** Seconds to plant a bug in a phone. */
+    public double bugSeconds = 4;
+    /** Seconds to hijack a camera or tap a MinePro. */
+    public double hijackSeconds = 3;
+    /** Seconds to jam a camera. */
+    public double jamSeconds = 2;
+    /** Seconds to make a printer print junk. */
+    public double junkSeconds = 2;
+    /** How much longer hacks take against a player carrying a Firewall Chip. */
+    public double firewallSlowdown = 2.5;
+    /** Minutes a hijacked camera or tapped MinePro stays yours. */
+    public double accessMinutes = 3;
+    /** Minutes a jammed camera shows only static and sends no alerts. */
+    public double jamMinutes = 2;
+    /** Seconds between two phone scans. */
+    public double scanCooldownSeconds = 30;
+    /** Whether players' phones can be hacked at all (cameras and printers always can). */
+    public boolean hackPlayers = true;
+
+    private static SpyConfig current = new SpyConfig();
+
+    public static SpyConfig get() {
+        return current;
+    }
+
+    /** For tests: use these settings until the next load. */
+    public static void set(SpyConfig config) {
+        current = config;
+    }
+
+    public static void load() {
+        Path file = FabricLoader.getInstance().getConfigDir().resolve("spytech.json");
+        Gson gson = new GsonBuilder().setPrettyPrinting().create();
+        try {
+            if (Files.exists(file)) {
+                SpyConfig read = gson.fromJson(Files.readString(file), SpyConfig.class);
+                if (read != null) {
+                    current = read;
+                }
+            }
+            Files.writeString(file, gson.toJson(current));
+        } catch (IOException | RuntimeException e) {
+            SpyTech.LOGGER.warn("Couldn't read {}, using the default settings", file, e);
+        }
+    }
+
+    public int ticks(double seconds) {
+        return Math.max(1, (int) Math.round(seconds * 20));
+    }
+}

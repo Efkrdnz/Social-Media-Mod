@@ -16,3 +16,5 @@ include 'social'
 include 'example-app'
 // Hardware add-on: security cameras you watch and turn from the phone, and printers for your photos. Requires :phone.
 include 'tech'
+// Spy add-on: the GhostNet hacking app, for phones, cameras and printers. Requires :phone and :tech.
+include 'spy'

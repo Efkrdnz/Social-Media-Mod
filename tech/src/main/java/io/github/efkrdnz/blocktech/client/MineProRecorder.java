@@ -225,8 +225,7 @@ public final class MineProRecorder {
     /** A blinking REC light and the time, top right. Not part of the footage. */
     private static void drawLight() {
         MinecraftClient client = MinecraftClient.getInstance();
-        if (client.options.hudHidden && !(client.currentScreen instanceof PetFeedScreen)
-                && !(client.currentScreen instanceof CameraFeedScreen)) {
+        if (client.options.hudHidden && !(client.currentScreen instanceof FeedHost)) {
             return;
         }
         Matrix4fStack stack = RenderSystem.getModelViewStack();
