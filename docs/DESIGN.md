@@ -1,13 +1,13 @@
-# BlockPhone + BlockSocial: design
+# Minephone + BlockSocial: design
 
 Two Fabric mods for Minecraft 1.21.1, built from this one repository.
 
 | Mod | Folder | Mod id | What it is |
 |---|---|---|---|
-| **BlockPhone** | `phone/` | `blockphone` | The phone: camera, gallery, notes, maps, browsers, settings. Works on its own, offline, single-player or multiplayer. |
-| **BlockSocial** | `social/` | `blocksocial` | Add-on that requires BlockPhone. Adds **Blockgram** (photo feed) and **Messages** (direct messages) for the players of a world. Everything is stored in the world save. |
+| **Minephone** | `phone/` | `blockphone` | The phone: camera, gallery, notes, maps, browsers, settings. Works on its own, offline, single-player or multiplayer. |
+| **BlockSocial** | `social/` | `blocksocial` | Add-on that requires Minephone. Adds **Blockgram** (photo feed) and **Messages** (direct messages) for the players of a world. Everything is stored in the world save. |
 
-Players who want only the phone, or servers that want no social features, install BlockPhone alone. BlockSocial must be on the Minecraft server (in single player, the integrated server has it already); on a server without it, the apps say so.
+Players who want only the phone, or servers that want no social features, install Minephone alone. BlockSocial must be on the Minecraft server (in single player, the integrated server has it already); on a server without it, the apps say so.
 
 ## Look and feel
 
@@ -16,7 +16,7 @@ Players who want only the phone, or servers that want no social features, instal
 - **Home button** at the bottom of the phone goes back one screen. On the home screen it closes the phone.
 - The game keeps running while the phone is open (no pause).
 
-## BlockPhone apps
+## Minephone apps
 
 | App | Plan |
 |---|---|
@@ -42,12 +42,12 @@ PhoneApps.builder(id, name, icon).screen(MyAppScreen::new).handheld(MyView::new)
 
 or implement `PhoneApp` directly. App screens extend `AppScreen` (phone body, status bar, coloured title bar), `ScrollingAppScreen` (that, plus scrolling and click areas) or `PhoneScreen` (full screen). `PhoneNotifications.post` shows a pop-up with the app's icon, honouring the player's switches. BlockSocial uses this API for Blockgram and Messages, so it is proven by a real consumer.
 
-- **Home screen**: `PhoneApps.home()` is the player's home screen (order and which apps), `PhoneApps.all()` every registered app. BlockPhone's own apps come first for a new player; addon apps after, in the order they registered. Drag icons on the big phone to rearrange; on the phone in hand, hold Enter (0.6 s) on an app to pick it up (blinking yellow frame, "Move <app>" in the name bar), move it with the arrows (it swaps into the next cell as you go, saved straight away) and press Enter or Backspace to put it down. A short tap on Enter still opens the app, on release.
+- **Home screen**: `PhoneApps.home()` is the player's home screen (order and which apps), `PhoneApps.all()` every registered app. Minephone's own apps come first for a new player; addon apps after, in the order they registered. Drag icons on the big phone to rearrange; on the phone in hand, hold Enter (0.6 s) on an app to pick it up (blinking yellow frame, "Move <app>" in the name bar), move it with the arrows (it swaps into the next cell as you go, saved straight away) and press Enter or Backspace to put it down. A short tap on Enter still opens the app, on release.
 
 ### How the camera works
 
 - **Entering the camera** closes the phone. The HUD and hand are hidden and a pixel-art viewfinder is drawn instead (corner brackets, focus box, mode, zoom, filter, zoom bar, last photo, key hints).
-- **Controls**: attack or use (left/right click) takes a photo, mouse wheel zooms, **R** toggles selfie, **V** cycles filters, **G** opens the Gallery, **Esc** goes back to the phone. R, V and G are rebindable under *Controls → BlockPhone*.
+- **Controls**: attack or use (left/right click) takes a photo, mouse wheel zooms, **R** toggles selfie, **V** cycles filters, **G** opens the Gallery, **Esc** goes back to the phone. R, V and G are rebindable under *Controls → Minephone*.
 - **Selfie** works like a real phone's front camera, GTA style: the lens is the phone at the end of your outstretched arm, in front of your face and a little toward the hand holding it, looking back at you. Your arm reaches into the picture from a lower corner (the left-hand corner for left-handed players). You always look straight into the lens: the head turns toward the phone wherever it is. Turning your head swings the phone around you; your body turns with it so the arm stays on the lens. The front camera has its own wide lens (90° field of view, still zoomable). Against a wall the phone is pulled in instead of going through it. Nothing is drawn in the holding hand, since the phone is the camera. The pose is only drawn on your own screen; other players see you as normal.
 - **Selfie mixins** (client only): the view (`Camera.update`), the arm pose (`BipedEntityModel.setAngles`), the empty hand (`HeldItemFeatureRenderer.render`).
 - **Capture**: the frame is read just before the HUD would be drawn, so the photo shows only the world (no viewfinder, HUD or hand). It is scaled to at most 1920 px, the filter is applied exactly, and it is written off the render thread.
@@ -129,7 +129,7 @@ Everything stays in the world: the Minecraft server (or the integrated server in
 - **Network**: Fabric custom payloads. JSON requests and responses (`request`/`response`), server events (`event`: message, like, comment, post), and photos in binary chunks: uploads in 30 KB chunks (the client packet limit is 32 KB), downloads in 250 KB chunks.
 - **Photos** are sent as PNG, scaled to at most 640 px (400 px if still over 1.4 MB). The server checks the PNG signature, decodes it, and refuses anything over 1.5 MB or 1024 px. Clients cache the last 24 downloaded photos as textures.
 - **Checks on the server**: texts are trimmed to length with formatting codes and control characters removed; shared details are limited to short, flat values; image ids must be 16 hex digits (no paths); messages only to players who have joined, not to yourself; rate limits per player (one post per 15 s, one comment per 2 s, and so on).
-- **Apps from another mod**: both apps are added through BlockPhone's `PhoneApps` API, including the unread badge (`PhoneApp.badge()`) and the Gallery picker (`GalleryScreen.picker`).
+- **Apps from another mod**: both apps are added through Minephone's `PhoneApps` API, including the unread badge (`PhoneApp.badge()`) and the Gallery picker (`GalleryScreen.picker`).
 
 ### Later
 
@@ -154,7 +154,7 @@ Everything stays in the world: the Minecraft server (or the integrated server in
 ## Open questions
 
 - **License**: `fabric.mod.json` says `All-Rights-Reserved` as a placeholder until one is chosen.
-- **Names**: BlockPhone, BlockSocial, Blockgram and BlockWeb are working names.
+- **Names**: Minephone (mod id `blockphone`, kept so existing worlds and addons keep working), BlockSocial, Blockgram and BlockWeb are working names.
 - **Photo items**: a new item that renders its image, or vanilla maps?
 - **Zoom sensitivity**: lower mouse sensitivity while zoomed in, like the spyglass?
 - **Battery**: on by default, or a config option?

@@ -288,7 +288,7 @@ public final class FFmpeg {
                 return candidate;
             }
         }
-        throw new IOException("This FFmpeg has no video encoder BlockPhone can use");
+        throw new IOException("This FFmpeg has no video encoder Minephone can use");
     }
 
     /** Encoder options for a good, quick-to-encode video. */

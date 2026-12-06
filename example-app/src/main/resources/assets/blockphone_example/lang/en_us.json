@@ -1,6 +1,6 @@
 {
   "app.blockphone_example.pinger": "Pinger",
-  "app.blockphone_example.pinger.description": "An example app from the BlockPhone Example App mod. Press Ping to get a notification and a badge on the icon.",
+  "app.blockphone_example.pinger.description": "An example app from the Minephone Example App mod. Press Ping to get a notification and a badge on the icon.",
   "pinger.blockphone_example.count": "Pings: %s",
   "pinger.blockphone_example.ping": "Ping!",
   "pinger.blockphone_example.help": "Each ping posts a phone notification. Turn them off in Settings > Notifications, or change the text in Settings > Apps > Pinger.",

@@ -54,7 +54,7 @@ import org.lwjgl.opengl.GL11;
 public final class PhoneBrowser {
     public static final int MAX_TABS = 8;
     /** Chrome on Android, so sites send their phone version. */
-    private static final String MOBILE_AGENT = "Mozilla/5.0 (Linux; Android 14; BlockPhone) AppleWebKit/537.36 "
+    private static final String MOBILE_AGENT = "Mozilla/5.0 (Linux; Android 14; Minephone) AppleWebKit/537.36 "
             + "(KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36";
     /**
      * Sent when sites are asked for their computer version. MCEF's own User-Agent names no

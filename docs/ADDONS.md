@@ -1,4 +1,4 @@
-# Making apps for BlockPhone
+# Making apps for Minephone
 
 Any Fabric mod can add apps to the phone. Players find them in the phone's **App Store**, where they choose which apps are on their home screen. The App Store only lists apps from mods that are installed: it does not download anything.
 
@@ -6,7 +6,7 @@ A complete, working example is in [`example-app/`](../example-app): the **Pinger
 
 ## Setup
 
-Depend on BlockPhone in `fabric.mod.json`:
+Depend on Minephone in `fabric.mod.json`:
 
 ```json
 "depends": { "blockphone": "*" }

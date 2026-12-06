@@ -274,7 +274,7 @@ public final class PhotoMetadata {
             }
             case MOD_VERSION -> {
                 String version = string(json, "modVersion");
-                return version == null ? null : Text.literal("BlockPhone " + version);
+                return version == null ? null : Text.literal("Minephone " + version);
             }
             case CAMERA -> {
                 boolean selfie = json.has("selfie") && json.get("selfie").getAsBoolean();

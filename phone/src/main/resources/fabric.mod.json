@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "blockphone",
   "version": "${version}",
-  "name": "BlockPhone",
+  "name": "Minephone",
   "description": "A pixel-art phone with camera, gallery, notes, maps and browsers. Other mods can add their own apps.",
   "authors": [
     "efkrdnz"
