@@ -20,20 +20,13 @@ import org.jetbrains.annotations.Nullable;
  * a log of every attack on it.
  */
 public class GhostNetScreen extends ScrollingAppScreen {
-    public static final int ACCENT = 0xFF1FA05A;
+    public static final int ACCENT = 0xFF2E7D5B;
     private static final String[] REFRESH = {
             ".ooo.",
             "o...o",
             "o..oo",
             "o....",
             ".ooo.",
-    };
-    private static final String[] SKULL = {
-            ".ooo.",
-            "ooooo",
-            "o.o.o",
-            "ooooo",
-            ".o.o.",
     };
     private static final long SCAN_MS = 3_000;
 
@@ -110,17 +103,18 @@ public class GhostNetScreen extends ScrollingAppScreen {
         boolean chip = client.player != null && SpyItems.carries(client.player, SpyItems.GHOSTNET_CHIP);
         boolean firewall = client.player != null && SpyItems.carries(client.player, SpyItems.FIREWALL_CHIP);
 
-        // Status.
-        ctx.fill(left + 4, y, left + width - 4, y + 46, 0xFF0C1A12);
-        ctx.fill(left + 4, y, left + 6, y + 46, ACCENT);
-        drawPattern(ctx, SKULL, left + 11, y + 6, chip ? HackOverlay.GREEN : 0xFF607068);
+        // Status: what you carry.
+        ctx.fill(left + 4, y, left + width - 4, y + 40, CARD);
+        Hud.icon(ctx, "chip", left + 9, y + 6, chip ? Hud.OWNED : Hud.DIM);
         ctx.drawText(textRenderer, Text.translatable(chip ? "spytech.app.chip_ok" : "spytech.app.chip_missing"),
-                left + 22, y + 6, chip ? HackOverlay.GREEN : 0xFFD06060, false);
+                left + 23, y + 7, chip ? TEXT : MUTED, false);
+        Hud.icon(ctx, "shield", left + 9, y + 23, firewall ? Hud.WARN : Hud.DIM);
         ctx.drawText(textRenderer, Text.translatable(firewall ? "spytech.app.firewall_on" : "spytech.app.firewall_off"),
-                left + 11, y + 19, firewall ? HackOverlay.AMBER : MUTED, false);
-        ctx.drawText(textRenderer, Text.translatable("spytech.app.hack_key", HackMode.keyName()),
-                left + 11, y + 32, chip ? TEXT : MUTED, false);
-        y += 52;
+                left + 23, y + 24, firewall ? TEXT : MUTED, false);
+        y += 44;
+        if (chip) {
+            y += drawWrapped(ctx, Text.translatable("spytech.app.hack_key", HackMode.keyName()), left + 5, y, width - 10, MUTED) + 6;
+        }
 
         // Bugged phones.
         y += drawHeading(ctx, Text.translatable("spytech.app.bugs"), left + 4, y);
@@ -142,11 +136,12 @@ public class GhostNetScreen extends ScrollingAppScreen {
                 if (visible(y, rowH)) {
                     boolean hover = hovered(left + 4, y, width - 8, rowH - 2, mouseX, mouseY);
                     ctx.fill(left + 4, y, left + width - 4, y + rowH - 2, hover ? 0xFF1C2A22 : CARD);
-                    ctx.drawText(textRenderer, device.name(), left + 9, y + 4, TEXT, false);
+                    Hud.icon(ctx, HackOverlay.icon(device), left + 7, y + 3, Hud.OWNED);
+                    ctx.drawText(textRenderer, device.name(), left + 20, y + 4, TEXT, false);
                     ctx.drawText(textRenderer, Text.translatable("spytech.app.hijacked_line",
-                            Text.translatable("spytech.kind." + device.kind()), device.owner()), left + 9, y + 14, MUTED, false);
+                            Text.translatable("spytech.kind." + device.kind()), device.owner()), left + 20, y + 14, MUTED, false);
                     String left2 = HackOverlay.clock(device.access());
-                    ctx.drawText(textRenderer, left2, left + width - 9 - textRenderer.getWidth(left2), y + 4, HackOverlay.GREEN, false);
+                    ctx.drawText(textRenderer, left2, left + width - 9 - textRenderer.getWidth(left2), y + 4, Hud.OWNED, false);
                 }
                 hit(left + 4, y, width - 8, rowH - 2, () -> HackMode.watch(device, this));
                 y += rowH;
@@ -166,7 +161,7 @@ public class GhostNetScreen extends ScrollingAppScreen {
                 hovered(scan.x(), scan.y(), scan.width(), scan.height(), mouseX, mouseY) ? mouseX : -1, mouseY);
         if (scanning) {
             ctx.fill(scan.x(), scan.y() + scan.height() - 2, scan.x() + (int) (scan.width() * (now - scanStartedAt) / (double) SCAN_MS),
-                    scan.y() + scan.height(), HackOverlay.GREEN);
+                    scan.y() + scan.height(), Hud.OWNED);
         }
         hit(scan.x(), scan.y(), scan.width(), scan.height(), this::startScan);
         y += 18;
@@ -181,15 +176,11 @@ public class GhostNetScreen extends ScrollingAppScreen {
             y += drawWrapped(ctx, Text.translatable("spytech.app.log_empty"), left + 5, y, width - 10, MUTED) + 6;
         }
         for (LogLine line : log) {
-            Text what = describe(line);
-            int h = 22;
-            if (visible(y, h)) {
-                boolean bad = line.kind().equals("intrusion") || !line.kind().equals("bug_removed");
-                ctx.fill(left + 4, y, left + 6, y + h - 4, bad ? HackOverlay.RED : HackOverlay.GREEN);
-                ctx.drawText(textRenderer, textRenderer.trimToWidth(what.getString(), width - 16), left + 10, y, TEXT, false);
-                ctx.drawText(textRenderer, ago(now - line.time()), left + 10, y + 9, MUTED, false);
-            }
-            y += h;
+            boolean cleaned = line.kind().equals("bug_removed");
+            Hud.icon(ctx, cleaned ? "check" : "warn", left + 6, y, cleaned ? Hud.OWNED : Hud.WARN);
+            y += drawWrapped(ctx, describe(line), left + 19, y, width - 24, TEXT);
+            ctx.drawText(textRenderer, ago(now - line.time()), left + 19, y, MUTED, false);
+            y += 14;
         }
         return y - top + 4;
     }
@@ -198,8 +189,8 @@ public class GhostNetScreen extends ScrollingAppScreen {
         int cardH = 50;
         if (visible(y, cardH)) {
             ctx.fill(left + 4, y, left + width - 4, y + cardH - 2, CARD);
-            ctx.fill(left + 8, y + 5, left + 12, y + 9, bug.online() ? HackOverlay.GREEN : 0xFF505050);
-            ctx.drawText(textRenderer, bug.name(), left + 16, y + 4, TEXT, false);
+            Hud.icon(ctx, "phone", left + 7, y + 3, bug.online() ? Hud.OWNED : Hud.DIM);
+            ctx.drawText(textRenderer, bug.name(), left + 20, y + 4, TEXT, false);
             Text where = !bug.online() ? Text.translatable("spytech.app.offline")
                     : bug.distance() >= 0 ? Text.translatable("spytech.app.distance", bug.distance())
                     : Text.translatable("spytech.app.elsewhere");

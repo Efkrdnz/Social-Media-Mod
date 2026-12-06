@@ -86,29 +86,21 @@ public class EyesScreen extends Screen implements FeedHost {
             ctx.drawCenteredTextWithShadow(textRenderer, Text.translatable("spytech.eyes.range"),
                     vx + vw / 2, vy + vh / 2 + 4, 0xFFB0B0B0);
         } else {
-            // Faint scan lines and green corners: this is a stolen picture.
-            for (int y = vy + 14; y < vy + vh; y += 3) {
-                ctx.fill(vx, y, vx + vw, y + 1, 0x10000000);
-            }
-            HackOverlay.brackets(ctx, vx + 8, vy + 22, vx + vw - 8, vy + vh - 8, 12, 0xC04CFF8A);
+            FeedChrome.brackets(ctx, vx, vy, vw, vh);
             FeedChrome.recordingTime(ctx, textRenderer, vx, vy);
             String zoomText = String.format("%.1fx", zoom);
             ctx.drawTextWithShadow(textRenderer, FeedChrome.clock(client), vx + 12, vy + vh - 20, 0xFFFFFFFF);
             ctx.drawTextWithShadow(textRenderer, zoomText, vx + vw - 12 - textRenderer.getWidth(zoomText), vy + vh - 20, 0xFFFFFFFF);
-            String tag = HackOverlay.glitch("GHOSTNET // " + name.toUpperCase(), now);
-            ctx.drawTextWithShadow(textRenderer, tag, vx + 12, vy + 26, HackOverlay.GREEN);
         }
         ctx.fill(vx, vy, vx + vw, vy + 14, 0x90000000);
-        if (signal && now / 600 % 2 == 0) {
-            ctx.fill(vx + 5, vy + 4, vx + 11, vy + 10, HackOverlay.GREEN);
-        }
-        ctx.drawTextWithShadow(textRenderer, Text.translatable("spytech.eyes.tag"), vx + 14, vy + 3, HackOverlay.GREEN);
+        Hud.icon(ctx, "eye", vx + 4, vy + 2, signal ? Hud.TEXT : Hud.DIM);
+        ctx.drawTextWithShadow(textRenderer, Text.translatable("spytech.eyes.tag"), vx + 17, vy + 3, 0xFFFFFFFF);
         ctx.drawCenteredTextWithShadow(textRenderer, Text.translatable("spytech.eyes.title", name), vx + vw / 2, vy + 3, 0xFFFFFFFF);
         FeedChrome.recordButton(ctx, textRenderer, vx, vy, vw, mouseX, mouseY);
         ctx.drawTextWithShadow(textRenderer, "x", vx + vw - 10, vy + 3,
                 mouseX >= vx + vw - 14 && mouseY >= vy && mouseY < vy + 14 ? FeedChrome.GREEN : 0xFFFFFFFF);
         ctx.drawCenteredTextWithShadow(textRenderer, Text.translatable("spytech.eyes.help"), vx + vw / 2, vy + vh + 14, 0xFFB0B0B0);
-        HackOverlay.drawFlash(ctx, textRenderer, width / 2, (int) (height * 0.36f));
+        HackMode.drawToast(ctx, textRenderer, width / 2, vy + vh - 50);
     }
 
     private void record() {

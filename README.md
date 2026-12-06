@@ -174,7 +174,7 @@ Spy Tech needs BlockTech. It adds two chips (Tools tab) and the **GhostNet** app
 - **GhostNet Chip** (gold nuggets in the corners, redstone, an ender pearl in the middle) lets you hack.
 - **Firewall Chip** (gold nuggets in the corners, copper ingots, a redstone torch in the middle) protects your phone. Hacks against you take 2.5 times longer, and the warning shows who is hacking you.
 
-**Hack mode.** Carry a GhostNet Chip and press **G**. The world turns cold blue and GhostNet puts a box on everything within 32 blocks that it can hack: other players' phones, security cameras, printers, and MinePros on pets. Look at one to pick it. Its menu appears, and **1** to **4** choose an action. In hack mode the number keys don't change your hotbar slot. A hack takes a few seconds and shows a BREACHING bar. It only works while you keep the target in sight and in range: walk away, or let a wall get in between, and the connection is lost.
+**Hack mode.** Carry a GhostNet Chip and press **G**. The edges of the screen darken and GhostNet puts a small round marker over everything within 32 blocks that it can hack: other players' phones, security cameras, printers, and MinePros on pets. Look at one to pick it. A card next to it lists what you can do, and **1** to **4** choose an action. In hack mode the number keys don't change your hotbar slot. A hack takes a few seconds and fills a ring around the marker while it connects. It only works while you keep the target in sight and in range: walk away, or let a wall get in between, and the connection is lost.
 
 | Target | Hack | Then |
 | --- | --- | --- |
@@ -183,7 +183,7 @@ Spy Tech needs BlockTech. It adds two chips (Tools tab) and the **GhostNet** app
 | MinePro on a pet | **Tap feed** (3 s) | Watch from the pet's head for 3 minutes. |
 | Printer | **Print junk** (2 s) | It prints a page of static with HACKED across it, using the owner's paper and ink. |
 
-**Being hacked.** The moment someone starts hacking your phone, a red **PHONE INTRUSION DETECTED** warning shows how far along they are. Get out of range or behind a wall to cut them off. Without a Firewall Chip the source is "unknown"; with one, you see the hacker's name. Bugs are silent once planted. In GhostNet, **Scan for bugs** finds and removes every bug in your phone, and the hacker is told their bug was found. With a Firewall Chip the result also says who planted them. Owners get a notification when one of their cameras is hijacked or jammed, their printer is hacked or their pet's MinePro is tapped. **Your phone** keeps a log of all of it.
+**Being hacked.** The moment someone starts hacking your phone, a card at the top of your screen says someone is getting into your phone and shows how far along they are, while the screen edges glow red. Get out of range or behind a wall to cut them off. Without a Firewall Chip the source is "unknown"; with one, you see the hacker's name. Bugs are silent once planted. In GhostNet, **Scan for bugs** finds and removes every bug in your phone, and the hacker is told their bug was found. With a Firewall Chip the result also says who planted them. Owners get a notification when one of their cameras is hijacked or jammed, their printer is hacked or their pet's MinePro is tapped. **Your phone** keeps a log of all of it.
 
 **GhostNet app.** Shows your bugged phones (Eyes, Ring, Track and Remove for each), the cameras and MinePros you control and how long you have left, a bug scan, and the log.
 

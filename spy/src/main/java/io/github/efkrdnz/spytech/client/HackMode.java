@@ -49,13 +49,14 @@ public final class HackMode {
     private static int jobTicks;
     private static boolean jobFirewall;
 
-    // A big word in the middle of the screen for a moment: ACCESS GRANTED, CONNECTION LOST...
+    // A small card under the crosshair for a moment: "Bug planted", "Out of range"...
     @Nullable
-    private static Text flash;
+    private static Text toastTitle;
     @Nullable
-    private static Text flashDetail;
-    private static int flashColor;
-    private static long flashAt;
+    private static Text toastDetail;
+    private static String toastIcon = "check";
+    private static int toastColor;
+    private static long toastAt;
 
     private HackMode() {
     }
@@ -113,22 +114,22 @@ public final class HackMode {
         return Math.min(1, (System.currentTimeMillis() - jobStartedAt) / (jobTicks * 50f));
     }
 
-    @Nullable
-    static Text flash() {
-        return flash;
+    /** How long a toast stays up, in ms. */
+    static final long TOAST_MS = 2_600;
+
+    /** Draws the latest toast, centred on x, if it is still up. */
+    static void drawToast(net.minecraft.client.gui.DrawContext ctx, net.minecraft.client.font.TextRenderer font, int x, int y) {
+        long since = System.currentTimeMillis() - toastAt;
+        if (toastTitle == null || since > TOAST_MS) {
+            return;
+        }
+        float alpha = since < 150 ? since / 150f : since > TOAST_MS - 400 ? (TOAST_MS - since) / 400f : 1;
+        int rise = since < 150 ? (int) ((150 - since) / 40) : 0;
+        Hud.toast(ctx, font, x, y + rise, toastIcon, toastColor, toastTitle, toastDetail, alpha);
     }
 
-    @Nullable
-    static Text flashDetail() {
-        return flashDetail;
-    }
-
-    static int flashColor() {
-        return flashColor;
-    }
-
-    static long flashAt() {
-        return flashAt;
+    static boolean toastShowing() {
+        return toastTitle != null && System.currentTimeMillis() - toastAt < TOAST_MS;
     }
 
     public static boolean hasChip(MinecraftClient client) {
@@ -260,21 +261,21 @@ public final class HackMode {
                 args.addProperty("via", via);
             }
             SpyClient.request("hack", args).exceptionally(error -> {
-                client.execute(() -> showFlash(Text.translatable("spytech.flash.denied"), SpyException.describe(error), 0xFFFF5050));
+                client.execute(() -> toast("cross", Hud.DANGER, SpyException.describe(error), null));
                 return null;
             });
             return;
         }
         switch (action.key()) {
             case "eyes" -> client.setScreen(new EyesScreen(client.currentScreen, UUID.fromString(target.id()), target.name()));
-            case "ring" -> simple("ring", target, Text.translatable("spytech.flash.ringing", target.name()));
+            case "ring" -> simple("ring", target, Text.translatable("spytech.toast.ringing", target.name()));
             case "track" -> {
                 Tracking.start(UUID.fromString(target.id()), target.name());
-                showFlash(Text.translatable("spytech.flash.tracking"), Text.literal(target.name()), 0xFF39E6FF);
+                toast("pin", Hud.OWNED, Text.translatable("spytech.toast.tracking", target.name()), null);
             }
             case "unbug" -> {
                 Tracking.stop(UUID.fromString(target.id()));
-                simple("unbug", target, Text.translatable("spytech.flash.unbugged", target.name()));
+                simple("unbug", target, Text.translatable("spytech.toast.unbugged", target.name()));
             }
             case "watch" -> watch(target, client.currentScreen);
             default -> {
@@ -288,9 +289,9 @@ public final class HackMode {
         MinecraftClient client = MinecraftClient.getInstance();
         SpyClient.request(request, args).whenComplete((json, error) -> client.execute(() -> {
             if (error != null) {
-                showFlash(Text.translatable("spytech.flash.denied"), SpyException.describe(error), 0xFFFF5050);
+                toast("cross", Hud.DANGER, SpyException.describe(error), null);
             } else {
-                showFlash(done, null, 0xFF4CFF8A);
+                toast("check", Hud.OWNED, done, null);
                 scanTicks = 99;
             }
         }));
@@ -323,7 +324,8 @@ public final class HackMode {
         SpyTarget target = SpyTarget.of(json.getAsJsonObject("target"));
         MinecraftClient client = MinecraftClient.getInstance();
         client.getSoundManager().play(PositionedSoundInstance.master(SoundEvents.ENTITY_EXPERIENCE_ORB_PICKUP, 1.4f, 0.7f));
-        showFlash(Text.translatable("spytech.flash.granted"), Text.translatable("spytech.flash.done." + action, target.name()), 0xFF4CFF8A);
+        toast("check", Hud.OWNED, Text.translatable("spytech.toast.done." + action),
+                Text.translatable("spytech.toast.done_detail." + action, target.name()));
         scanTicks = 99;
         // Hopping from camera to camera: the hijacked feed moves on to the new camera.
         if (target.camera() && action.equals("hijack") && client.currentScreen instanceof HijackFeedScreen feed) {
@@ -336,14 +338,15 @@ public final class HackMode {
         String reason = json.get("reason").getAsString();
         MinecraftClient.getInstance().getSoundManager().play(
                 PositionedSoundInstance.master(SoundEvents.BLOCK_NOTE_BLOCK_BASS.value(), 0.5f, 0.8f));
-        showFlash(Text.translatable("spytech.flash.lost"), Text.translatable("spytech.error." + reason), 0xFFFF5050);
+        toast("cross", Hud.DANGER, Text.translatable("spytech.toast.lost"), Text.translatable("spytech.error." + reason));
     }
 
-    static void showFlash(Text text, @Nullable Text detail, int color) {
-        flash = text;
-        flashDetail = detail;
-        flashColor = color;
-        flashAt = System.currentTimeMillis();
+    static void toast(String icon, int color, Text title, @Nullable Text detail) {
+        toastIcon = icon;
+        toastColor = color;
+        toastTitle = title;
+        toastDetail = detail;
+        toastAt = System.currentTimeMillis();
     }
 
     private static void message(Text text) {

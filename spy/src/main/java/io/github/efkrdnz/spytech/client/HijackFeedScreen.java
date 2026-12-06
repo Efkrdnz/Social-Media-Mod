@@ -38,7 +38,7 @@ public class HijackFeedScreen extends CameraFeedScreen {
         super.render(ctx, mouseX, mouseY, delta);
         long now = System.currentTimeMillis();
         if (now > accessUntil) {
-            HackMode.showFlash(Text.translatable("spytech.flash.expired"), Text.literal(camera().name()), HackOverlay.AMBER);
+            HackMode.toast("lock", Hud.WARN, Text.translatable("spytech.toast.expired"), Text.literal(camera().name()));
             close();
             return;
         }
@@ -48,7 +48,7 @@ public class HijackFeedScreen extends CameraFeedScreen {
         int[] v = viewport();
         if (signal()) {
             ctx.enableScissor(v[0], v[1] + 14, v[0] + v[2], v[1] + v[3]);
-            selected = HackOverlay.drawTargets(ctx, textRenderer, targets, v[0], v[1] + 14, v[2], v[3] - 14, delta, true);
+            selected = HackOverlay.drawTargets(ctx, textRenderer, targets, v[0], v[1] + 14, v[2], v[3] - 14, delta, true, v[1] + v[3] - 44);
             ctx.disableScissor();
         } else {
             selected = null;
@@ -56,10 +56,12 @@ public class HijackFeedScreen extends CameraFeedScreen {
         int left = (int) Math.ceil((accessUntil - now) / 1000.0);
         Text tag = Text.translatable("spytech.hijack.tag", HackOverlay.clock(left));
         // Bottom left, above the clock.
-        int ty = v[1] + v[3] - 36;
-        ctx.fill(v[0] + 8, ty - 2, v[0] + 14 + textRenderer.getWidth(tag), ty + 10, 0xA0000810);
-        ctx.drawTextWithShadow(textRenderer, tag, v[0] + 11, ty, left < 30 ? HackOverlay.AMBER : HackOverlay.GREEN);
-        HackOverlay.drawFlash(ctx, textRenderer, width / 2, (int) (height * 0.36f));
+        int tw = textRenderer.getWidth(tag);
+        int ty = v[1] + v[3] - 40;
+        Hud.panel(ctx, v[0] + 8, ty, tw + 30, 18);
+        Hud.icon(ctx, "camera", v[0] + 14, ty + 4, left < 30 ? Hud.WARN : Hud.OWNED);
+        ctx.drawText(textRenderer, tag, v[0] + 28, ty + 5, left < 30 ? Hud.WARN : Hud.TEXT, false);
+        HackMode.drawToast(ctx, textRenderer, width / 2, v[1] + v[3] - 72);
     }
 
     private void scan() {
