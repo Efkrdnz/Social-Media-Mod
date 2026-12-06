@@ -124,6 +124,9 @@ public class CasinoDemo implements ClientModInitializer {
             case 445 -> shot(client, "13_lobby_friends");
             case 450 -> click(214, 174);
             case 465 -> shot(client, "14_rooms");
+            case 466 -> click(117, 156);
+            case 468 -> shot(client, "14b_rooms_private");
+            case 469 -> click(50, 156);
             case 470 -> click(388, 87);
             case 475 -> server.execute(() -> {
                 friend("room_act", sam, "action", "bet", "bet", 50);

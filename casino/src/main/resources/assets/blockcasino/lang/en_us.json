@@ -58,14 +58,11 @@
   "casino.blockcasino.lobby.friends": "Tables with friends",
   "casino.blockcasino.rooms": "Tables",
   "casino.blockcasino.rooms.title": "Tables with friends",
-  "casino.blockcasino.rooms.new": "Start a table",
-  "casino.blockcasino.rooms.new_blackjack": "Blackjack table",
-  "casino.blockcasino.rooms.new_roulette": "Roulette table",
-  "casino.blockcasino.rooms.who": "Who can sit down:",
-  "casino.blockcasino.rooms.open": "Anyone on the server",
-  "casino.blockcasino.rooms.private": "Only friends I invite",
-  "casino.blockcasino.rooms.open_hint": "Everyone sees the table here and can join.",
-  "casino.blockcasino.rooms.private_hint": "Only the players you invite see it.",
+  "casino.blockcasino.rooms.new": "New table",
+  "casino.blockcasino.rooms.open": "Open",
+  "casino.blockcasino.rooms.private": "Private",
+  "casino.blockcasino.rooms.open_hint": "Anyone on the server can sit down",
+  "casino.blockcasino.rooms.private_hint": "Only friends you invite can sit down",
   "casino.blockcasino.rooms.tables": "Tables you can join",
   "casino.blockcasino.rooms.none": "No tables yet. Start one, then invite your friends from it.",
   "casino.blockcasino.rooms.yours": "You're at %s",
@@ -103,5 +100,6 @@
   "casino.blockcasino.error.not_your_turn": "It's not your turn.",
   "casino.blockcasino.error.host_only": "Only the table's host can do that.",
   "casino.blockcasino.error.bad_request": "The casino didn't understand that.",
-  "casino.blockcasino.result.win_other": "Wins"
+  "casino.blockcasino.result.win_other": "Wins",
+  "casino.blockcasino.rooms.seats_n": "%s seats"
 }

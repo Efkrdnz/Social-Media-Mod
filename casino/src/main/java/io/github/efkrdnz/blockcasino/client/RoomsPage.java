@@ -7,6 +7,9 @@ import java.util.List;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.sound.SoundEvents;
 import net.minecraft.text.Text;
+import net.minecraft.util.Util;
+import net.minecraft.util.math.RotationAxis;
+import io.github.efkrdnz.blockcasino.game.Cards;
 
 /**
  * Tables with friends: start one (open to everyone on the server, or only to friends you
@@ -19,6 +22,10 @@ public class RoomsPage extends CasinoPage {
     private static final int ROW_H = 22;
     private static final int ROWS = 7;
     private static final int REFRESH_TICKS = 60;
+    private static final int PANEL_W = LIST_X - 28;
+    private static final int PANEL_H = 142;
+    private static final int FELT = 0xFF1C6A3B;
+    private static final int PRINT = 0xC8E9DCA6;
 
     /** Whether new tables are open to everyone; kept between visits. */
     private static boolean open = true;
@@ -117,43 +124,128 @@ public class RoomsPage extends CasinoPage {
         drawList(ctx, mouseX, mouseY);
     }
 
+    /** A small table of its own: a wooden rail round the felt, each game a box printed on it. */
     private void drawNew(DrawContext ctx, int mouseX, int mouseY) {
         int x = 12;
         int y = LIST_Y;
-        int w = LIST_X - 24;
-        Shapes.rounded(ctx, x - 1, y - 1, x + w + 1, y + 150, 0xFF5A3A1A);
-        Shapes.rounded(ctx, x, y, x + w, y + 149, 0xE0140A0C);
-        ctx.drawText(font, Text.translatable("casino.blockcasino.rooms.new"), x + 8, y + 8, CasinoScreen.GOLD, true);
+        int w = PANEL_W;
+        int h = PANEL_H;
+        // The rail, lit along its top edge, and the felt inside.
+        Shapes.rounded(ctx, x - 4, y - 4, x + w + 4, y + h + 4, 0xFF2A140A);
+        Shapes.rounded(ctx, x - 3, y - 3, x + w + 3, y + h + 3, 0xFF4A2814);
+        ctx.fill(x - 1, y - 3, x + w + 1, y - 2, 0xFF7A4A24);
+        Shapes.rounded(ctx, x, y, x + w, y + h, FELT);
+        ctx.fillGradient(x, y, x + w, y + 10, 0x30000000, 0x00000000);
+        Text title = Text.translatable("casino.blockcasino.rooms.new");
+        int tw = font.getWidth(title);
+        ctx.drawText(font, title, x + w / 2 - tw / 2, y + 7, PRINT, false);
+        diamond(ctx, x + w / 2f - tw / 2f - 7, y + 10.5f);
+        diamond(ctx, x + w / 2f + tw / 2f + 6, y + 10.5f);
+
         boolean idle = !busy && CasinoClient.available();
-        button(ctx, x + 8, y + 24, w - 16, Text.translatable("casino.blockcasino.rooms.new_blackjack"), 0xFF1F8A4C, idle,
-                mouseX, mouseY, () -> create("blackjack"));
-        button(ctx, x + 8, y + 44, w - 16, Text.translatable("casino.blockcasino.rooms.new_roulette"), 0xFF8A3A2A, idle,
-                mouseX, mouseY, () -> create("roulette"));
-        ctx.drawText(font, Text.translatable("casino.blockcasino.rooms.who"), x + 8, y + 72, 0xFFC8BCA8, false);
-        toggle(ctx, x + 8, y + 84, w - 16, true, Text.translatable("casino.blockcasino.rooms.open"), mouseX, mouseY);
-        toggle(ctx, x + 8, y + 100, w - 16, false, Text.translatable("casino.blockcasino.rooms.private"), mouseX, mouseY);
-        Text hint = Text.translatable(open ? "casino.blockcasino.rooms.open_hint" : "casino.blockcasino.rooms.private_hint");
-        int line = y + 120;
-        for (var part : font.wrapLines(hint, w - 16)) {
-            ctx.drawText(font, part, x + 8, line, 0xFF9A8E7C, false);
-            line += 10;
+        int boxW = (w - 18) / 2;
+        int boxY = y + 24;
+        gameBox(ctx, x + 6, boxY, boxW, "blackjack", 5, idle, mouseX, mouseY);
+        gameBox(ctx, x + 12 + boxW, boxY, boxW, "roulette", 8, idle, mouseX, mouseY);
+
+        drawSwitch(ctx, x + 6, y + 108, w - 12, mouseX, mouseY);
+        Text note = Text.translatable(open ? "casino.blockcasino.rooms.open_hint" : "casino.blockcasino.rooms.private_hint");
+        var m = ctx.getMatrices();
+        m.push();
+        m.translate(x + w / 2f, y + 131, 0);
+        m.scale(0.75f, 0.75f, 1);
+        ctx.drawText(font, note, -font.getWidth(note) / 2, 0, PRINT, false);
+        m.pop();
+    }
+
+    private void diamond(DrawContext ctx, float cx, float cy) {
+        Shapes.quad(ctx, cx, cy - 2.5f, cx - 2.5f, cy, cx, cy + 2.5f, cx + 2.5f, cy, PRINT);
+    }
+
+    /** A game's box on the felt: a picture of it, its name and its seats. Click to start that table. */
+    private void gameBox(DrawContext ctx, int x, int y, int w, String game, int seats, boolean idle, int mouseX, int mouseY) {
+        int h = 74;
+        boolean over = idle && hovered(x, y, w, h, mouseX, mouseY);
+        int lift = over ? 1 : 0;
+        y -= lift;
+        ctx.fill(x, y, x + w, y + h, over ? 0x30FFFFFF : 0x22000000);
+        int edge = over ? CasinoScreen.GOLD : PRINT;
+        ctx.fill(x, y, x + w, y + 1, edge);
+        ctx.fill(x, y + h - 1, x + w, y + h, edge);
+        ctx.fill(x, y, x + 1, y + h, edge);
+        ctx.fill(x + w - 1, y, x + w, y + h, edge);
+        float cx = x + w / 2f;
+        float cy = y + 27;
+        var m = ctx.getMatrices();
+        if (game.equals("blackjack")) {
+            int[] cards = {Cards.of(1, Cards.SPADES), Cards.of(13, Cards.HEARTS)};
+            float[] angles = {-10, 8};
+            for (int i = 0; i < 2; i++) {
+                m.push();
+                m.translate(cx - 6 + i * 10, cy, 0);
+                m.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(angles[i]));
+                CardArt.card(ctx, font, -CardArt.CARD_W / 2f, -CardArt.CARD_H / 2f, cards[i], 1);
+                m.pop();
+            }
+        } else {
+            float spin = over ? (Util.getMeasuringTimeMs() % 36_000L) / 40f : 12;
+            RouletteWheel.draw(ctx, font, cx, cy, 19, spin, -spin * 1.6f, 0.86f, -1);
+        }
+        Text name = Text.translatable("casino.blockcasino." + game);
+        ctx.drawText(font, name, (int) cx - font.getWidth(name) / 2, y + 50, over ? CasinoScreen.GOLD : 0xFFFFFFFF, true);
+        Text sub = Text.translatable("casino.blockcasino.rooms.seats_n", seats);
+        m.push();
+        m.translate(cx, y + 62, 0);
+        m.scale(0.75f, 0.75f, 1);
+        ctx.drawText(font, sub, -font.getWidth(sub) / 2, 0, PRINT, false);
+        m.pop();
+        if (idle) {
+            screen.hit(x, y, w, h, () -> create(game));
         }
     }
 
-    /** A round option: filled when chosen. */
-    private void toggle(DrawContext ctx, int x, int y, int w, boolean value, Text label, int mouseX, int mouseY) {
-        boolean chosen = open == value;
-        boolean over = hovered(x, y, w, 12, mouseX, mouseY);
-        Shapes.disc(ctx, x + 5, y + 5, 5, over ? CasinoScreen.GOLD : 0xFF8A7A62);
-        Shapes.disc(ctx, x + 5, y + 5, 4, 0xFF140A0C);
-        if (chosen) {
-            Shapes.disc(ctx, x + 5, y + 5, 2.5f, CasinoScreen.GOLD);
+    private static final String[] PADLOCK = {
+            " ooo ",
+            "o   o",
+            "o   o",
+            "ooooo",
+            "oo oo",
+            "ooooo",
+    };
+
+    /** Open or invite only, as one switch with two sides. */
+    private void drawSwitch(DrawContext ctx, int x, int y, int w, int mouseX, int mouseY) {
+        int h = 16;
+        int half = w / 2;
+        ctx.fill(x, y, x + w, y + h, PRINT);
+        ctx.fill(x + 1, y + 1, x + w - 1, y + h - 1, 0xFF0F3E22);
+        for (int side = 0; side < 2; side++) {
+            boolean value = side == 0;
+            boolean chosen = open == value;
+            int sx = x + 1 + side * (half - 1);
+            int sw = side == 0 ? half - 1 : w - half - 1;
+            boolean over = !chosen && hovered(sx, y, sw, h, mouseX, mouseY);
+            if (chosen) {
+                ctx.fill(sx, y + 1, sx + sw, y + h - 1, 0xFFE9DCA6);
+            } else if (over) {
+                ctx.fill(sx, y + 1, sx + sw, y + h - 1, 0x20FFFFFF);
+            }
+            int color = chosen ? 0xFF14301E : over ? 0xFFFFFFFF : PRINT;
+            Text label = Text.translatable(value ? "casino.blockcasino.rooms.open" : "casino.blockcasino.rooms.private");
+            int lw = font.getWidth(label) + (value ? 0 : 8);
+            int lx = sx + sw / 2 - lw / 2;
+            if (!value) {
+                Shapes.pattern(ctx, PADLOCK, lx, y + 5, 1, color);
+                lx += 8;
+            }
+            ctx.drawText(font, label, lx, y + 4, color, false);
+            screen.hit(sx, y, sw, h, () -> {
+                if (open != value) {
+                    open = value;
+                    screen.play(SoundEvents.BLOCK_WOODEN_BUTTON_CLICK_ON, 1.3f, 0.5f);
+                }
+            });
         }
-        ctx.drawText(font, label, x + 14, y + 1, chosen ? 0xFFFFFFFF : 0xFFB8A890, false);
-        screen.hit(x, y, w, 12, () -> {
-            open = value;
-            screen.play(SoundEvents.UI_BUTTON_CLICK.value(), 1.4f, 0.5f);
-        });
     }
 
     private void drawList(DrawContext ctx, int mouseX, int mouseY) {
