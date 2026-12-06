@@ -98,7 +98,7 @@ public class MessagesScreen extends SocialScreen {
         ctx.drawText(textRenderer, age, left + width - 4 - textRenderer.getWidth(age), y + 3, MUTED, false);
 
         boolean mine = last.get("from").getAsString().equals(SocialClient.selfId());
-        String preview = (mine ? "» " : "") + last.get("text").getAsString();
+        String preview = (mine ? "» " : "") + io.github.efkrdnz.blocksocial.client.voice.VoiceText.preview(last);
         int previewWidth = width - 8 - (unread > 0 ? 14 : 0);
         String fitted = textRenderer.trimToWidth(preview, previewWidth);
         if (fitted.length() < preview.length()) {

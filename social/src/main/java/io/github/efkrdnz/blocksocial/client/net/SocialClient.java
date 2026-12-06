@@ -29,6 +29,8 @@ public final class SocialClient {
     private static int nextUploadId = 1;
     private static int unread;
     private static String selfId = "";
+    /** Whether this server takes voice messages. */
+    private static boolean voice = true;
 
     private record Pending(CompletableFuture<JsonObject> future, long sentAt) {
     }
@@ -39,11 +41,15 @@ public final class SocialClient {
     public static void init() {
         ClientPlayNetworking.registerGlobalReceiver(SocialPayloads.Response.ID, (payload, context) -> onResponse(payload));
         ClientPlayNetworking.registerGlobalReceiver(SocialPayloads.Event.ID, (payload, context) -> onEvent(payload));
-        ClientPlayNetworking.registerGlobalReceiver(SocialPayloads.ImageChunk.ID, (payload, context) -> SocialImages.onChunk(payload));
+        ClientPlayNetworking.registerGlobalReceiver(SocialPayloads.ImageChunk.ID, (payload, context) -> {
+            SocialImages.onChunk(payload);
+            VoiceClips.onChunk(payload);
+        });
         ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> {
             if (available()) {
                 request("hello", new JsonObject()).thenAccept(hello -> {
                     selfId = hello.get("self").getAsString();
+                    voice = hello.has("voice") && hello.get("voice").getAsBoolean();
                     updateUnread(hello);
                 });
             }
@@ -101,6 +107,10 @@ public final class SocialClient {
         if (json.has("unread")) {
             unread = json.get("unread").getAsInt();
         }
+    }
+
+    public static boolean voiceAllowed() {
+        return voice;
     }
 
     public static String selfId() {
@@ -167,5 +177,8 @@ public final class SocialClient {
         unread = 0;
         selfId = "";
         SocialImages.clear();
+        VoiceClips.clear();
+        voice = true;
+        io.github.efkrdnz.blocksocial.client.voice.VoicePlayer.stop();
     }
 }

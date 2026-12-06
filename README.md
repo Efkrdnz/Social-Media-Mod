@@ -62,7 +62,9 @@ Open **Blockgram** on the phone and tap **+** to post a photo from your Gallery.
 
 Open **Messages** and tap **+** to write to anyone who has joined the world, online or not. New messages pop up as a notification and show as a badge on the app icon.
 
-Posts and messages are stored in the world (`<world>/data/blocksocial.dat` and `<world>/blocksocial/images/`), so the server needs BlockSocial too. Works in single player, LAN and on servers.
+**Voice messages**: with nothing typed, the send button in a chat is a microphone. Hold it and talk, then let go to send; slide left before letting go to cancel (Esc cancels too). A voice message can be up to a minute long and must be longer than half a second. Tap one to play it, and tap again to stop. They play at your Master volume times your Voice/Speech volume. Each conversation keeps the sound of its newest 50 voice messages; older ones show as "Voice expired". Server owners can turn voice messages off with `/gamerule blocksocialVoice false`.
+
+Posts and messages are stored in the world (`<world>/data/blocksocial.dat`, `<world>/blocksocial/images/` and `<world>/blocksocial/voice/`), so the server needs BlockSocial too. Works in single player, LAN and on servers.
 
 ## Browser
 

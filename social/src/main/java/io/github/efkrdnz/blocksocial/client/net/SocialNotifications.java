@@ -26,7 +26,7 @@ public final class SocialNotifications {
                 if (client.currentScreen instanceof ChatScreen chat && chat.peer().equals(from)) {
                     return;
                 }
-                String text = json.getAsJsonObject("message").get("text").getAsString();
+                String text = io.github.efkrdnz.blocksocial.client.voice.VoiceText.preview(json.getAsJsonObject("message"));
                 PhoneNotifications.post(MESSAGES, Text.translatable("social.blocksocial.toast.message", name), Text.literal(text));
             }
             case "like" -> PhoneNotifications.post(BLOCKGRAM, Text.translatable("social.blocksocial.toast.like", name), null);

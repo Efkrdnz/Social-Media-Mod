@@ -132,5 +132,17 @@
   "web.blocksocial.delete_site_confirm": "Tap again: delete forever",
   "web.blocksocial.page_name": "Page name",
   "web.blocksocial.next": "Next",
-  "web.blocksocial.page_exists": "That page already exists."
+  "web.blocksocial.page_exists": "That page already exists.",
+  "messages.blocksocial.voice.preview": "Voice message (%s)",
+  "messages.blocksocial.voice.gone": "Voice expired",
+  "messages.blocksocial.voice.hold": "Hold the mic while you talk, let go to send",
+  "messages.blocksocial.voice.no_mic": "No microphone found",
+  "messages.blocksocial.voice.sending": "Sending voice message...",
+  "messages.blocksocial.voice.slide": "< Cancel",
+  "messages.blocksocial.voice.release_cancel": "Let go to cancel",
+  "messages.blocksocial.voice.load_failed": "Couldn't load that voice message",
+  "social.blocksocial.error.voice_off": "Voice messages are turned off on this server.",
+  "social.blocksocial.error.bad_voice": "That voice message didn't arrive whole.",
+  "social.blocksocial.error.voice_short": "Too short: hold the mic while you talk.",
+  "messages.blocksocial.voice.play_failed": "Couldn't play sound on this computer"
 }

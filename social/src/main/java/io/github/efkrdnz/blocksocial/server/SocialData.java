@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import org.jetbrains.annotations.Nullable;
 import net.minecraft.datafixer.DataFixTypes;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.nbt.NbtElement;
@@ -325,7 +326,25 @@ public final class SocialData extends PersistentState {
     public record Comment(long id, UUID author, long time, String text) {
     }
 
-    public record Message(long id, UUID from, UUID to, long time, String text) {
+    /**
+     * A message: text, or a voice message ({@code voice} is the id of its sound, {@code voiceMs}
+     * its length and {@code wave} its little waveform). A voice message whose sound was let go
+     * to save space keeps its length but no id.
+     */
+    public record Message(long id, UUID from, UUID to, long time, String text, @Nullable String voice, int voiceMs, String wave) {
+        public Message(long id, UUID from, UUID to, long time, String text) {
+            this(id, from, to, time, text, null, 0, "");
+        }
+
+        public boolean isVoice() {
+            return voiceMs > 0;
+        }
+
+        /** The same message with its sound gone. */
+        public Message withoutSound() {
+            return new Message(id, from, to, time, text, null, voiceMs, wave);
+        }
+
         NbtCompound write() {
             NbtCompound nbt = new NbtCompound();
             nbt.putLong("id", id);
@@ -333,11 +352,19 @@ public final class SocialData extends PersistentState {
             nbt.putUuid("to", to);
             nbt.putLong("time", time);
             nbt.putString("text", text);
+            if (isVoice()) {
+                if (voice != null) {
+                    nbt.putString("voice", voice);
+                }
+                nbt.putInt("voiceMs", voiceMs);
+                nbt.putString("wave", wave);
+            }
             return nbt;
         }
 
         static Message read(NbtCompound nbt) {
-            return new Message(nbt.getLong("id"), nbt.getUuid("from"), nbt.getUuid("to"), nbt.getLong("time"), nbt.getString("text"));
+            return new Message(nbt.getLong("id"), nbt.getUuid("from"), nbt.getUuid("to"), nbt.getLong("time"), nbt.getString("text"),
+                    nbt.contains("voice") ? nbt.getString("voice") : null, nbt.getInt("voiceMs"), nbt.getString("wave"));
         }
     }
 }
