@@ -13,11 +13,13 @@ import io.github.efkrdnz.blockphone.item.PhoneItems;
 import io.github.efkrdnz.spytech.client.EyesScreen;
 import io.github.efkrdnz.spytech.client.GhostNetScreen;
 import io.github.efkrdnz.spytech.client.HackMode;
+import io.github.efkrdnz.spytech.client.SatelliteScreen;
 import io.github.efkrdnz.spytech.client.SpyTarget;
 import io.github.efkrdnz.spytech.client.Tracking;
 import io.github.efkrdnz.spytech.item.SpyItems;
 import io.github.efkrdnz.spytech.server.Hacks;
 import io.github.efkrdnz.spytech.server.SpyServer;
+import io.github.efkrdnz.spytech.server.Strikes;
 import java.util.List;
 import java.util.UUID;
 import net.fabricmc.api.ClientModInitializer;
@@ -141,7 +143,27 @@ public class SpyDemo implements ClientModInitializer {
             case 805 -> client.currentScreen.mouseScrolled(client.getWindow().getScaledWidth() / 2.0, client.getWindow().getScaledHeight() / 2.0, 0, -30);
             case 820 -> shot(client, "12_ghostnet_security");
             case 830 -> client.setScreen(null);
-            case 870 -> client.scheduleStop();
+            // A satellite strike on a hut to the north.
+            case 835 -> server.execute(() -> buildTarget(server, self));
+            case 860 -> client.setScreen(new SatelliteScreen(null));
+            case 870 -> {
+                SatelliteScreen map = (SatelliteScreen) client.currentScreen;
+                map.aim(origin.getX(), origin.getZ() - 29);
+                map.setRadius(7);
+            }
+            case 900 -> shot(client, "13_satellite_map");
+            case 905 -> ((SatelliteScreen) client.currentScreen).fire();
+            case 912 -> server.execute(() -> view(server, self, origin.add(0, 9, -6), Vec3d.ofCenter(origin.add(0, 0, -29))));
+            case 960 -> shot(client, "14_strike_marked");
+            case 1031 -> shot(client, "15_strike_impact");
+            case 1090 -> shot(client, "16_crater");
+            // Then Alex strikes back, right where you stand.
+            case 1095 -> server.execute(() -> {
+                view(server, self, origin, Vec3d.ofCenter(origin.add(0, 1, 6)));
+                Strikes.call(alex, origin.getX() + 2, origin.getZ() + 3, 6);
+            });
+            case 1140 -> shot(client, "17_strike_warning");
+            case 1150 -> client.scheduleStop();
             default -> {
             }
         }
@@ -219,6 +241,62 @@ public class SpyDemo implements ClientModInitializer {
         player.getInventory().setStack(2, new ItemStack(SpyItems.FIREWALL_CHIP));
         player.getInventory().selectedSlot = 1;
         look(server, self, alex.getPos().add(0, 1.2, 0));
+    }
+
+    /** A hut, a pond and a few trees to the north, and an uplink for each of you. */
+    private void buildTarget(MinecraftServer server, UUID self) {
+        ServerPlayerEntity player = server.getPlayerManager().getPlayer(self);
+        ServerWorld world = player.getServerWorld();
+        BlockPos o = origin.add(0, 0, -29);
+        for (int x = -3; x <= 3; x++) {
+            for (int z = -3; z <= 3; z++) {
+                boolean wall = Math.abs(x) == 3 || Math.abs(z) == 3;
+                for (int y = 0; y <= 3; y++) {
+                    Block block = !wall ? Blocks.AIR : (Math.abs(x) == 3 && Math.abs(z) == 3) ? Blocks.OAK_LOG
+                            : y == 1 && (x == 0 || z == 0) ? Blocks.GLASS_PANE : Blocks.OAK_PLANKS;
+                    world.setBlockState(o.add(x, y, z), block.getDefaultState());
+                }
+                world.setBlockState(o.add(x, 4, z), Blocks.SPRUCE_PLANKS.getDefaultState());
+            }
+        }
+        for (int z = 4; z <= 22; z++) {
+            world.setBlockState(o.add(0, -1, z), Blocks.DIRT_PATH.getDefaultState());
+        }
+        for (int x = 6; x <= 12; x++) {
+            for (int z = -6; z <= 0; z++) {
+                if ((x - 9) * (x - 9) + (z + 3) * (z + 3) <= 10) {
+                    world.setBlockState(o.add(x, -1, z), Blocks.WATER.getDefaultState());
+                }
+            }
+        }
+        for (int[] t : new int[][]{{-8, -5}, {-10, 2}, {7, 6}, {-6, 9}, {12, -10}}) {
+            for (int y = 0; y < 4; y++) {
+                world.setBlockState(o.add(t[0], y, t[1]), Blocks.OAK_LOG.getDefaultState());
+            }
+            for (int dx = -2; dx <= 2; dx++) {
+                for (int dz = -2; dz <= 2; dz++) {
+                    for (int y = 3; y <= 5; y++) {
+                        if (Math.abs(dx) + Math.abs(dz) + (y - 3) < 4 && world.getBlockState(o.add(t[0] + dx, y, t[1] + dz)).isAir()) {
+                            world.setBlockState(o.add(t[0] + dx, y, t[1] + dz), Blocks.OAK_LEAVES.getDefaultState());
+                        }
+                    }
+                }
+            }
+        }
+        player.getInventory().setStack(3, new ItemStack(SpyItems.SATELLITE_UPLINK));
+        alex.getInventory().setStack(7, new ItemStack(SpyItems.SATELLITE_UPLINK));
+    }
+
+    /** Moves the player here, flying, looking at a point. */
+    private static void view(MinecraftServer server, UUID self, BlockPos at, Vec3d target) {
+        ServerPlayerEntity player = server.getPlayerManager().getPlayer(self);
+        player.getAbilities().flying = true;
+        player.sendAbilitiesUpdate();
+        Vec3d eye = Vec3d.ofBottomCenter(at).add(0, player.getStandingEyeHeight(), 0);
+        Vec3d to = target.subtract(eye);
+        float yaw = (float) Math.toDegrees(Math.atan2(-to.x, to.z));
+        float pitch = (float) -Math.toDegrees(Math.atan2(to.y, Math.hypot(to.x, to.z)));
+        player.networkHandler.requestTeleport(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, yaw, MathHelper.clamp(pitch, -90, 90));
     }
 
     /** Turns the player to look at this point. */

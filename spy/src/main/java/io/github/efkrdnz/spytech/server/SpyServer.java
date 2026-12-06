@@ -29,7 +29,8 @@ public final class SpyServer {
             "scan", 200L,
             "hack", 400L,
             "ring", 5_000L,
-            "locate", 900L);
+            "locate", 900L,
+            "strike", 1_000L);
     private static final Map<UUID, Map<String, Long>> lastAction = new HashMap<>();
     private static final Map<UUID, Long> lastPhoneScan = new HashMap<>();
 
@@ -104,6 +105,15 @@ public final class SpyServer {
                 yield new JsonObject();
             }
             case "phone_scan" -> phoneScan(player);
+            case "satellite" -> Strikes.status(player);
+            case "strike" -> {
+                Strikes.Strike strike = Strikes.call(player, args.get("x").getAsInt(), args.get("z").getAsInt(),
+                        args.get("radius").getAsInt());
+                JsonObject out = new JsonObject();
+                out.addProperty("ticks", strike.ticksLeft());
+                out.addProperty("radius", strike.radius);
+                yield out;
+            }
             case "log" -> log(player);
             default -> throw new Refused("unknown_action");
         };

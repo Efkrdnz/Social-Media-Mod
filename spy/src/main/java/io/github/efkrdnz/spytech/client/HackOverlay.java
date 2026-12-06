@@ -44,6 +44,7 @@ public final class HackOverlay {
             Hud.vignette(ctx, Hud.VIGNETTE_DARK, w, h, 0xB0FFFFFF);
         }
         drawIntrusion(ctx, client, w, h);
+        drawStrike(ctx, client, w, h);
         if (!clear) {
             return;
         }
@@ -270,6 +271,56 @@ public final class HackOverlay {
         float p = MathHelper.clamp((now - intrusion.startedAt()) / (intrusion.ticks() * 50f), 0, 1);
         Hud.bar(ctx, x + 24, y + 30, pw - 32, p, Hud.DANGER);
         ctx.drawText(font, hint, x + 24, y + 36, Hud.DIM, false);
+    }
+
+    // ---- A satellite strike is coming ------------------------------------------------------------
+
+    /**
+     * When a strike is about to land near you: a card with how long is left and whether you're
+     * inside the blast, and a red glow at the edges while you are.
+     */
+    private static void drawStrike(DrawContext ctx, MinecraftClient client, int w, int h) {
+        TextRenderer font = client.textRenderer;
+        long now = System.currentTimeMillis();
+        SpyClient.IncomingStrike nearest = null;
+        double nearestEdge = Double.MAX_VALUE;
+        for (SpyClient.IncomingStrike strike : SpyClient.strikes()) {
+            if (now > strike.landsAt()) {
+                continue;
+            }
+            double dx = client.player.getX() - (strike.x() + 0.5);
+            double dz = client.player.getZ() - (strike.z() + 0.5);
+            double edge = Math.sqrt(dx * dx + dz * dz) - (strike.radius() + 1);
+            // Whoever fired only gets a card if they're standing in it.
+            if ((!strike.mine() || edge <= 0) && edge < nearestEdge) {
+                nearest = strike;
+                nearestEdge = edge;
+            }
+        }
+        if (nearest == null) {
+            return;
+        }
+        boolean inside = nearestEdge <= 0;
+        if (inside) {
+            float pulse = 0.45f + 0.3f * (float) Math.sin(now / 110.0);
+            Hud.vignette(ctx, Hud.VIGNETTE_GLOW, w, h, Hud.alpha(0xFFE0302C, pulse));
+        }
+        long left = nearest.landsAt() - now;
+        Text title = Text.translatable("spytech.strike.title");
+        Text detail = inside
+                ? Text.translatable("spytech.strike.inside", (int) Math.ceil(-nearestEdge) + 1)
+                : Text.translatable("spytech.strike.near", (int) Math.ceil(nearestEdge));
+        String seconds = String.valueOf((int) Math.ceil(left / 1000.0));
+        int pw = Math.max(font.getWidth(title) + 8 + font.getWidth(seconds), font.getWidth(detail)) + 24 + 16;
+        int x = w / 2 - pw / 2;
+        int y = SpyClient.intrusion() != null ? 66 : 12;
+        Hud.panel(ctx, x, y, pw, 40);
+        Hud.icon(ctx, "satellite", x + 9, y + 8, Hud.DANGER);
+        ctx.drawText(font, title, x + 24, y + 7, Hud.TEXT, false);
+        ctx.drawText(font, seconds, x + pw - 9 - font.getWidth(seconds), y + 7, Hud.DANGER, false);
+        ctx.drawText(font, detail, x + 24, y + 18, inside ? Hud.DANGER : Hud.MUTED, false);
+        float total = Math.max(1, nearest.landsAt() - nearest.startedAt());
+        Hud.bar(ctx, x + 24, y + 31, pw - 32, 1 - MathHelper.clamp(left / total, 0, 1), Hud.DANGER);
     }
 
     // ---- Phones you track ----------------------------------------------------------------------

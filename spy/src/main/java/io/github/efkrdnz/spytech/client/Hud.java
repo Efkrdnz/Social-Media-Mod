@@ -97,6 +97,14 @@ public final class Hud {
     }
 
     /** A thin bar, filled to {@code progress}. */
+    /** A raised button: style is "button", "button_fire" or "button_off". */
+    public static void button(DrawContext ctx, TextRenderer font, Text label, int x, int y, int w, int h, String style, boolean hover) {
+        String sprite = hover && !style.equals("button_off") ? style + "_hover" : style;
+        tinted(ctx, sprite(sprite), x, y, w, h, 0xFFFFFFFF);
+        int color = style.equals("button_off") ? DIM : TEXT;
+        ctx.drawText(font, label, x + (w - font.getWidth(label) + 1) / 2, y + (h - 10) / 2, color, style.equals("button_fire"));
+    }
+
     public static void bar(DrawContext ctx, int x, int y, int w, float progress, int color) {
         ctx.fill(x, y, x + w, y + 2, 0x3CFFFFFF);
         int filled = Math.round(w * MathHelper.clamp(progress, 0, 1));

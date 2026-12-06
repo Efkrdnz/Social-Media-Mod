@@ -20,7 +20,9 @@ import java.util.UUID;
 import net.fabricmc.fabric.api.entity.FakePlayer;
 import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
 import net.minecraft.block.Blocks;
+import net.minecraft.entity.EntityType;
 import net.minecraft.entity.ItemEntity;
+import net.minecraft.entity.passive.PigEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.server.network.ServerPlayerEntity;
@@ -41,6 +43,8 @@ public class SpyGameTest implements FabricGameTest {
         config.jamSeconds = 0.5;
         config.junkSeconds = 0.5;
         config.scanCooldownSeconds = 0;
+        config.strikeWarningSeconds = 0.05;
+        config.strikeMinRadius = 1;
         SpyConfig.set(config);
     }
 
@@ -74,6 +78,17 @@ public class SpyGameTest implements FabricGameTest {
         args.addProperty("id", id);
         args.addProperty("action", action);
         return SpyServer.dispatch(hacker, "hack", args);
+    }
+
+    private static String strike(ServerPlayerEntity caller, int x, int z, int radius) {
+        return refusal(() -> {
+            SpyServer.forgetCooldowns(caller.getUuid());
+            JsonObject args = new JsonObject();
+            args.addProperty("x", x);
+            args.addProperty("z", z);
+            args.addProperty("radius", radius);
+            SpyServer.dispatch(caller, "strike", args);
+        });
     }
 
     private static String cameraId(TestContext ctx, BlockPos relative, ServerPlayerEntity owner) {
@@ -253,5 +268,55 @@ public class SpyGameTest implements FabricGameTest {
         String refused = refusal(() -> hack(owner, "camera", camera, "hijack"));
         ctx.assertTrue(refused.equals("yours"), "hacking your own camera was " + refused);
         ctx.complete();
+    }
+
+    @GameTest(templateName = EMPTY_STRUCTURE)
+    public void strikeCarvesACrater(TestContext ctx) {
+        fastConfig();
+        for (int x = 1; x <= 7; x++) {
+            for (int z = 1; z <= 7; z++) {
+                ctx.setBlockState(new BlockPos(x, 1, z), Blocks.STONE);
+            }
+        }
+        for (int y = 2; y <= 4; y++) {
+            ctx.setBlockState(new BlockPos(4, y, 4), Blocks.OAK_PLANKS);
+        }
+        ctx.setBlockState(new BlockPos(1, 2, 7), Blocks.OBSIDIAN);
+        PigEntity pig = ctx.spawnEntity(EntityType.PIG, new BlockPos(5, 2, 4));
+        FakePlayer caller = player(ctx, "Caller", new BlockPos(1, 2, 1));
+        give(caller, SpyItems.SATELLITE_UPLINK);
+        BlockPos center = ctx.getAbsolutePos(new BlockPos(4, 1, 4));
+        String refused = strike(caller, center.getX(), center.getZ(), 2);
+        ctx.assertTrue(refused.equals("none"), "the strike was " + refused);
+        ctx.runAtTick(6, () -> {
+            for (int y = 1; y <= 4; y++) {
+                ctx.assertTrue(ctx.getBlockState(new BlockPos(4, y, 4)).isAir(), "block left at the centre, height " + y + ": " + ctx.getBlockState(new BlockPos(4, y, 4)));
+            }
+            ctx.expectBlock(Blocks.STONE, new BlockPos(1, 1, 4));
+            ctx.expectBlock(Blocks.OBSIDIAN, new BlockPos(1, 2, 7));
+            ctx.assertFalse(pig.isAlive(), "the pig in the blast survived");
+            ctx.complete();
+        });
+    }
+
+    @GameTest(templateName = EMPTY_STRUCTURE)
+    public void strikeRules(TestContext ctx) {
+        fastConfig();
+        FakePlayer caller = player(ctx, "Caller", new BlockPos(1, 1, 1));
+        BlockPos center = ctx.getAbsolutePos(new BlockPos(4, 0, 4));
+        String refused = strike(caller, center.getX(), center.getZ(), 1);
+        ctx.assertTrue(refused.equals("no_uplink"), "striking without an uplink was " + refused);
+        give(caller, SpyItems.SATELLITE_UPLINK);
+        refused = strike(caller, center.getX() + 1_000, center.getZ(), 1);
+        ctx.assertTrue(refused.equals("too_far"), "striking 1000 blocks away was " + refused);
+        refused = strike(caller, center.getX(), center.getZ(), 1);
+        ctx.assertTrue(refused.equals("none"), "the first strike was " + refused);
+        refused = strike(caller, center.getX(), center.getZ(), 1);
+        ctx.assertTrue(refused.equals("strike_busy"), "a second strike before the first landed was " + refused);
+        ctx.runAtTick(6, () -> {
+            String again = strike(caller, center.getX(), center.getZ(), 1);
+            ctx.assertTrue(again.equals("strike_wait"), "a strike while recharging was " + again);
+            ctx.complete();
+        });
     }
 }

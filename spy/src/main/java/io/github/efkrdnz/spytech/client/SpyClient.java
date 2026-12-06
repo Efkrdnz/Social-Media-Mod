@@ -38,6 +38,12 @@ public final class SpyClient {
     public record Intrusion(String who, long startedAt, int ticks, boolean firewall) {
     }
 
+    /** A satellite strike about to land near this player (or one they called in). */
+    public record IncomingStrike(int x, int z, int radius, long startedAt, long landsAt, boolean mine) {
+    }
+
+    private static final java.util.List<IncomingStrike> strikes = new java.util.ArrayList<>();
+
     private static Intrusion intrusion;
     private static long intrusionEndedAt;
 
@@ -71,6 +77,13 @@ public final class SpyClient {
 
     public static Intrusion intrusion() {
         return intrusion;
+    }
+
+    /** Strikes still on their way, or that landed a moment ago. */
+    public static java.util.List<IncomingStrike> strikes() {
+        long now = System.currentTimeMillis();
+        strikes.removeIf(strike -> now > strike.landsAt() + 1_000);
+        return strikes;
     }
 
     public static long intrusionEndedAt() {
@@ -139,6 +152,20 @@ public final class SpyClient {
                 }
                 intrusion = null;
             }
+            case "strike_incoming" -> {
+                boolean mine = json.get("mine").getAsBoolean();
+                strikes.add(new IncomingStrike(json.get("x").getAsInt(), json.get("z").getAsInt(), json.get("radius").getAsInt(),
+                        System.currentTimeMillis(), System.currentTimeMillis() + json.get("ticks").getAsInt() * 50L, mine));
+                if (!mine) {
+                    client.getSoundManager().play(PositionedSoundInstance.master(SoundEvents.BLOCK_NOTE_BLOCK_PLING.value(), 0.5f, 0.8f));
+                }
+            }
+            case "strike_landed" -> {
+                int x = json.get("x").getAsInt();
+                int z = json.get("z").getAsInt();
+                strikes.removeIf(strike -> strike.mine() && strike.x() == x && strike.z() == z);
+                HackMode.toast("satellite", Hud.DANGER, Text.translatable("spytech.toast.strike_landed"), null);
+            }
             case "ring" -> PhoneNotifications.post(APP, Text.translatable("spytech.ring.title"),
                     Text.translatable("spytech.ring.message"));
             case "bug_lost" -> {
@@ -180,6 +207,7 @@ public final class SpyClient {
         jammed.clear();
         unseen = 0;
         intrusion = null;
+        strikes.clear();
         HackMode.off();
         Tracking.stop(null);
     }

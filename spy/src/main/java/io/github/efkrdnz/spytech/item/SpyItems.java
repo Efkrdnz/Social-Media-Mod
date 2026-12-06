@@ -14,12 +14,15 @@ import net.minecraft.text.Text;
 import net.minecraft.util.Formatting;
 import net.minecraft.util.Rarity;
 
-/** The two chips. Neither does anything in your hand: it's enough to carry one. */
+/** The chips and the uplink. None does anything in your hand: it's enough to carry one. */
 public final class SpyItems {
     /** Lets your phone run GhostNet's hacks. */
     public static final Item GHOSTNET_CHIP = new Chip(new Item.Settings().maxCount(1).rarity(Rarity.RARE), "ghostnet_chip");
     /** Slows hacks against your phone and shows you who is behind them. */
     public static final Item FIREWALL_CHIP = new Chip(new Item.Settings().maxCount(1).rarity(Rarity.UNCOMMON), "firewall_chip");
+
+    /** Lets GhostNet call in satellite strikes. */
+    public static final Item SATELLITE_UPLINK = new Chip(new Item.Settings().maxCount(1).rarity(Rarity.EPIC), "satellite_uplink");
 
     private SpyItems() {
     }
@@ -27,9 +30,11 @@ public final class SpyItems {
     public static void register() {
         Registry.register(Registries.ITEM, SpyTech.id("ghostnet_chip"), GHOSTNET_CHIP);
         Registry.register(Registries.ITEM, SpyTech.id("firewall_chip"), FIREWALL_CHIP);
+        Registry.register(Registries.ITEM, SpyTech.id("satellite_uplink"), SATELLITE_UPLINK);
         ItemGroupEvents.modifyEntriesEvent(ItemGroups.TOOLS).register(entries -> {
             entries.add(GHOSTNET_CHIP);
             entries.add(FIREWALL_CHIP);
+            entries.add(SATELLITE_UPLINK);
         });
     }
 

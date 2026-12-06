@@ -34,6 +34,22 @@ public final class SpyConfig {
     /** Whether players' phones can be hacked at all (cameras and printers always can). */
     public boolean hackPlayers = true;
 
+    /** Whether satellite strikes can be called in at all. */
+    public boolean satelliteStrikes = true;
+    /** Whether a strike breaks blocks. When false it still hurts whoever stands in it. */
+    public boolean strikeBreaksBlocks = true;
+    /** How far from you a strike can land, in blocks. */
+    public double strikeRange = 160;
+    /** The smallest and largest blast radius, in blocks. */
+    public int strikeMinRadius = 3;
+    public int strikeMaxRadius = 12;
+    /** Seconds between calling in a strike and the impact; everyone near is warned. */
+    public double strikeWarningSeconds = 6;
+    /** Minutes before your uplink can fire again. */
+    public double strikeCooldownMinutes = 10;
+    /** Damage at the centre of the blast (a player has 20 health); less towards the edge. */
+    public double strikeDamage = 40;
+
     private static SpyConfig current = new SpyConfig();
 
     public static SpyConfig get() {

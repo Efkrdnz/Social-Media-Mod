@@ -148,6 +148,24 @@ public class GhostNetScreen extends ScrollingAppScreen {
             }
         }
 
+        // Satellite.
+        y += 4;
+        y += drawHeading(ctx, Text.translatable("spytech.app.satellite"), left + 4, y);
+        boolean uplink = client.player != null && SpyItems.carries(client.player, SpyItems.SATELLITE_UPLINK);
+        if (uplink) {
+            PixelButton open = new PixelButton(left + 8, y, width - 16, 14);
+            open.draw(ctx, textRenderer, Text.translatable("spytech.app.open_map"), 0xFF7A3030,
+                    hovered(open.x(), open.y(), open.width(), open.height(), mouseX, mouseY) ? mouseX : -1, mouseY);
+            hit(open.x(), open.y(), open.width(), open.height(), () -> {
+                PhoneSounds.click();
+                client.setScreen(new SatelliteScreen(this));
+            });
+            y += 18;
+        } else {
+            Hud.icon(ctx, "satellite", left + 6, y + 1, Hud.DIM);
+            y += Math.max(12, drawWrapped(ctx, Text.translatable("spytech.app.no_uplink"), left + 19, y + 2, width - 24, MUTED)) + 6;
+        }
+
         // Your phone's security.
         y += 4;
         y += drawHeading(ctx, Text.translatable("spytech.app.security"), left + 4, y);

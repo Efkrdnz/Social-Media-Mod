@@ -6,6 +6,7 @@ import io.github.efkrdnz.spytech.net.SpyPayloads;
 import io.github.efkrdnz.spytech.server.Hacks;
 import io.github.efkrdnz.spytech.server.SpyConfig;
 import io.github.efkrdnz.spytech.server.SpyServer;
+import io.github.efkrdnz.spytech.server.Strikes;
 import net.fabricmc.api.ModInitializer;
 import net.minecraft.util.Identifier;
 import org.slf4j.Logger;
@@ -27,6 +28,7 @@ public class SpyTech implements ModInitializer {
         SpyPayloads.register();
         SpyServer.register();
         Hacks.register();
+        Strikes.register();
         // A hijacked camera can be turned by its hijacker; a jammed one sends no alerts.
         TechHooks.canAim = (player, device) -> Hacks.hasAccess(player.getUuid(), device.id());
         TechHooks.alertsMuted = Hacks::jammed;
