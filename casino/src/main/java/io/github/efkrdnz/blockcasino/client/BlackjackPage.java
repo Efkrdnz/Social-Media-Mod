@@ -5,9 +5,9 @@ import com.google.gson.JsonObject;
 import io.github.efkrdnz.blockbank.client.Money;
 import io.github.efkrdnz.blockcasino.game.Blackjack;
 import io.github.efkrdnz.blockcasino.game.Cards;
-import io.github.efkrdnz.blockphone.client.screen.PixelButton;
 import java.util.ArrayList;
 import java.util.List;
+import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.sound.SoundEvents;
 import net.minecraft.text.Text;
@@ -230,7 +230,7 @@ public class BlackjackPage extends CasinoPage {
 
     @Override
     public void renderBackground(DrawContext ctx, int x, int y, int width, int height) {
-        Room.wall(ctx, x, y, width, height);
+        Parlor.wall(ctx, x, y, width, height);
     }
 
     @Override
@@ -243,7 +243,7 @@ public class BlackjackPage extends CasinoPage {
         // In front of the villager, so the table hides its legs.
         m.translate(0, 0, 150);
         drawTable(ctx);
-        drawShoe(ctx);
+        drawShoe(ctx, font, SHOE_X, SHOE_Y);
         drawBet(ctx, now);
         drawTotals(ctx, now);
         drawControls(ctx, mouseX, mouseY);
@@ -343,9 +343,8 @@ public class BlackjackPage extends CasinoPage {
         m.pop();
     }
 
-    private void drawShoe(DrawContext ctx) {
-        int x = SHOE_X;
-        int y = SHOE_Y;
+    /** The shoe the cards come from, its top-left corner at x, y. */
+    static void drawShoe(DrawContext ctx, TextRenderer font, int x, int y) {
         CardArt.card(ctx, font, x + 2, y - 3, Cards.HIDDEN, 1);
         Shapes.rounded(ctx, x - 2, y + 6, x + 28, y + 30, 0xFF141418);
         ctx.fill(x - 1, y + 7, x + 27, y + 9, 0xFF3A3A44);
@@ -404,15 +403,15 @@ public class BlackjackPage extends CasinoPage {
     private void drawTotals(DrawContext ctx, long now) {
         List<Integer> mine = landed(playerCards, now);
         if (!mine.isEmpty()) {
-            pill(ctx, CARDS_X - 8, PLAYER_Y + 10, total(mine));
+            pill(ctx, font, CARDS_X - 8, PLAYER_Y + 10, total(mine));
         }
         List<Integer> theirs = landed(dealerCards, now);
         if (!theirs.isEmpty()) {
-            pill(ctx, CARDS_X - 8, DEALER_Y + 10, total(theirs));
+            pill(ctx, font, CARDS_X - 8, DEALER_Y + 10, total(theirs));
         }
     }
 
-    private static String total(List<Integer> cards) {
+    static String total(List<Integer> cards) {
         int total = Blackjack.total(cards);
         if (Blackjack.soft(cards) && total < 21) {
             return (total - 10) + "/" + total;
@@ -435,7 +434,7 @@ public class BlackjackPage extends CasinoPage {
     }
 
     /** A small dark label whose right edge is at x. */
-    private void pill(DrawContext ctx, int right, int y, String text) {
+    static void pill(DrawContext ctx, TextRenderer font, int right, int y, String text) {
         int w = font.getWidth(text) + 8;
         Shapes.rounded(ctx, right - w, y, right, y + 11, 0xC0101014);
         ctx.drawText(font, text, right - w + 4, y + 2, 0xFFFFFFFF, false);
@@ -548,16 +547,7 @@ public class BlackjackPage extends CasinoPage {
         return false;
     }
 
-    private void button(DrawContext ctx, int x, int y, int w, Text label, int color, boolean enabled,
-                        int mouseX, int mouseY, Runnable action) {
-        PixelButton button = new PixelButton(x, y, w, 15);
-        button.draw(ctx, font, label, enabled ? color : 0xFF3A3236, enabled ? mouseX : -1, mouseY);
-        if (enabled) {
-            screen.hit(x, y, w, 15, action);
-        }
-    }
-
-    private static float ease(float t) {
+    static float ease(float t) {
         return 1 - (1 - t) * (1 - t) * (1 - t);
     }
 }

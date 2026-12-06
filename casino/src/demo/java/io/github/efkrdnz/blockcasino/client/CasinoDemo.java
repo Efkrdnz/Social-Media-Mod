@@ -1,14 +1,19 @@
 package io.github.efkrdnz.blockcasino.client;
 
+import com.google.gson.JsonObject;
+import com.mojang.authlib.GameProfile;
+import io.github.efkrdnz.blockbank.server.BankData;
 import io.github.efkrdnz.blockbank.server.BankServer;
 import io.github.efkrdnz.blockcasino.game.Cards;
 import io.github.efkrdnz.blockcasino.game.Shoe;
 import io.github.efkrdnz.blockcasino.server.CasinoServer;
+import io.github.efkrdnz.blockcasino.server.Rooms;
 import io.github.efkrdnz.blockphone.client.handheld.HandheldPhone;
 import io.github.efkrdnz.blockphone.client.screen.PhoneHomeScreen;
 import io.github.efkrdnz.blockphone.item.PhoneItems;
 import java.util.UUID;
 import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.entity.FakePlayer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.minecraft.client.MinecraftClient;
@@ -113,13 +118,57 @@ public class CasinoDemo implements ClientModInitializer {
             case 310 -> click(372, 173);
             case 335 -> shot(client, "10_roulette_spinning");
             case 430 -> shot(client, "11_roulette_result");
-            case 440 -> {
+            // Tables with friends. Alex invites us to roulette; Sam and Riley have a blackjack table.
+            case 432 -> server.execute(() -> setUpFriends(server, self));
+            case 435 -> casino.keyPressed(GLFW.GLFW_KEY_ESCAPE, 0, 0);
+            case 445 -> shot(client, "13_lobby_friends");
+            case 450 -> click(214, 174);
+            case 465 -> shot(client, "14_rooms");
+            case 470 -> click(388, 87);
+            case 475 -> server.execute(() -> {
+                friend("room_act", sam, "action", "bet", "bet", 50);
+                friend("room_act", riley, "action", "bet", "bet", 25);
+            });
+            case 485 -> click(318, 211);
+            case 487 -> click(64, 211);
+            case 489 -> click(64, 211);
+            case 492 -> shot(client, "15_table_bets");
+            case 495 -> click(386, 211);
+            case 520 -> shot(client, "16_table_dealing");
+            case 562 -> server.execute(() -> friend("room_act", sam, "action", "hit"));
+            case 574 -> shot(client, "17_table_turns");
+            case 585 -> server.execute(() -> friend("room_act", riley, "action", "stand"));
+            case 597 -> shot(client, "18_table_your_turn");
+            case 600 -> click(286, 211);
+            case 645 -> shot(client, "19_table_result");
+            // Up from the table, and over to Alex's wheel.
+            case 650 -> casino.keyPressed(GLFW.GLFW_KEY_ESCAPE, 0, 0);
+            case 665 -> click(388, 63);
+            case 670 -> server.execute(() -> {
+                friend("room_act", alex, "action", "bet", "kind", "BLACK", "amount", 50);
+                friend("room_act", alex, "action", "bet", "kind", "STRAIGHT", "n", 17, "amount", 10);
+                friend("room_act", jo, "action", "bet", "kind", "ODD", "amount", 20);
+                friend("room_act", jo, "action", "bet", "kind", "STRAIGHT", "n", 20, "amount", 5);
+                friend("room_act", jo, "action", "bet", "kind", "DOZEN", "n", 2, "amount", 25);
+            });
+            case 675 -> click(264, 148);
+            case 677 -> click(294, 66);
+            case 680 -> click(286, 120);
+            case 683 -> click(270, 104);
+            case 692 -> shot(client, "20_roulette_room");
+            case 695 -> click(27, 11);
+            case 708 -> shot(client, "21_invite");
+            case 712 -> casino.keyPressed(GLFW.GLFW_KEY_ESCAPE, 0, 0);
+            case 715 -> server.execute(() -> friend("room_act", alex, "action", "spin"));
+            case 740 -> shot(client, "22_roulette_room_spinning");
+            case 830 -> shot(client, "23_roulette_room_result");
+            case 840 -> {
                 client.setScreen(null);
                 client.player.getInventory().selectedSlot = 0;
                 HandheldPhone.show(new CasinoHandheldView());
             }
-            case 480 -> shot(client, "12_in_hand");
-            case 490 -> client.scheduleStop();
+            case 880 -> shot(client, "12_in_hand");
+            case 890 -> client.scheduleStop();
             default -> {
             }
         }
@@ -134,6 +183,58 @@ public class CasinoDemo implements ClientModInitializer {
         CasinoServer.stackShoe(self, Shoe.stacked(Cards.of(13, Cards.SPADES), Cards.of(6, Cards.HEARTS),
                 Cards.of(7, Cards.DIAMONDS), Cards.of(7, Cards.CLUBS), Cards.of(4, Cards.CLUBS), Cards.of(10, Cards.HEARTS)));
         CasinoServer.wheel = () -> 17;
+    }
+
+    private FakePlayer alex;
+    private FakePlayer sam;
+    private FakePlayer riley;
+    private FakePlayer jo;
+
+    private void setUpFriends(MinecraftServer server, UUID self) {
+        BankData.get(server).names.put(self, server.getPlayerManager().getPlayer(self).getGameProfile().getName());
+        alex = fake(server, "Alex");
+        sam = fake(server, "Sam");
+        riley = fake(server, "Riley");
+        jo = fake(server, "Jo");
+        int roulette = friend("room_create", alex, "game", "roulette", "open", false).get("id").getAsInt();
+        friend("room_invite", alex, "to", self.toString());
+        friend("room_invite", alex, "to", jo.getUuidAsString());
+        friend("room_join", jo, "id", roulette);
+        int blackjack = friend("room_create", sam, "game", "blackjack", "open", true).get("id").getAsInt();
+        friend("room_join", riley, "id", blackjack);
+        // Sam 9 7 and hits a 5; Riley K 8 stands; we get A 6 and double into a 4; the dealer has 10 6 and draws a 2.
+        Rooms.stackShoe(sam.getUuid(), Shoe.stacked(Cards.of(9, Cards.SPADES), Cards.of(13, Cards.DIAMONDS),
+                Cards.of(1, Cards.HEARTS), Cards.of(10, Cards.CLUBS), Cards.of(7, Cards.HEARTS), Cards.of(8, Cards.CLUBS),
+                Cards.of(6, Cards.SPADES), Cards.of(6, Cards.DIAMONDS), Cards.of(5, Cards.CLUBS), Cards.of(4, Cards.DIAMONDS),
+                Cards.of(2, Cards.HEARTS)));
+    }
+
+    private static FakePlayer fake(MinecraftServer server, String name) {
+        FakePlayer player = FakePlayer.get(server.getOverworld(), new GameProfile(UUID.nameUUIDFromBytes(name.getBytes()), name));
+        BankServer.change(server, player.getUuid(), 1_000, "deposit", "", "");
+        BankData.get(server).names.put(player.getUuid(), name);
+        return player;
+    }
+
+    /** A friend does something at the casino, as their app would ask. */
+    private static JsonObject friend(String action, ServerPlayerEntity player, Object... args) {
+        JsonObject json = new JsonObject();
+        for (int i = 0; i < args.length; i += 2) {
+            if (args[i + 1] instanceof Number number) {
+                json.addProperty((String) args[i], number);
+            } else if (args[i + 1] instanceof Boolean bool) {
+                json.addProperty((String) args[i], bool);
+            } else {
+                json.addProperty((String) args[i], String.valueOf(args[i + 1]));
+            }
+        }
+        CasinoServer.forgetCooldowns(player.getUuid());
+        try {
+            return CasinoServer.dispatch(player, action, json);
+        } catch (CasinoServer.Refused e) {
+            System.out.println("DEMO refused " + action + ": " + e.getMessage());
+            return new JsonObject();
+        }
     }
 
     private static void shot(MinecraftClient client, String name) {

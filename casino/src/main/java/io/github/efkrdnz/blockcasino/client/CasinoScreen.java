@@ -91,7 +91,10 @@ public class CasinoScreen extends Screen {
                 minBet = json.get("min_bet").getAsLong();
                 maxBet = json.get("max_bet").getAsLong();
                 maxRouletteTotal = json.get("max_roulette_total").getAsLong();
-                if (json.has("hand")) {
+                if (json.has("room")) {
+                    // Sitting at a table with friends: back to it.
+                    RoomsPage.openTable(this, json.getAsJsonObject("room"));
+                } else if (json.has("hand")) {
                     // A hand was left open: back to the table.
                     BlackjackPage table = new BlackjackPage(this);
                     table.resume(json.getAsJsonObject("hand"));
@@ -343,6 +346,14 @@ public class CasinoScreen extends Screen {
             }
         }
         return page.mouseClicked(x, y, button);
+    }
+
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
+        if (progress() < 1 || closingAt >= 0) {
+            return true;
+        }
+        return page.mouseScrolled(toCanvasX(mouseX), toCanvasY(mouseY), verticalAmount);
     }
 
     /** Clicks a point of the canvas, as the mouse would. For the scripted demo. */

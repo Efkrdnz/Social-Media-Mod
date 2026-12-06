@@ -138,6 +138,11 @@ public final class CasinoServer {
             // Back to a hand left open (the app was closed in the middle of it).
             out.add("hand", handJson(table.hand));
         }
+        JsonObject room = Rooms.stateOf(player.getServer(), player.getUuid());
+        if (room != null) {
+            // Back to the table with friends.
+            out.add("room", room);
+        }
         return out;
     }
 

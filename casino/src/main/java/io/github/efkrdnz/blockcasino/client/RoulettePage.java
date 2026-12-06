@@ -20,6 +20,10 @@ import net.minecraft.util.math.MathHelper;
  * European roulette. Put chips on the table (left-click adds the chip you picked, right-click
  * takes it off), then spin. The server picks the number; the wheel and ball play it out and the
  * winnings show when the ball drops.
+ *
+ * <p>At a table with friends ({@link #room}) everyone's chips are on the same board, each in
+ * their own colour. Chips go to the server as they are placed, and the wheel spins when the
+ * table's clock runs out or the host spins it.
  */
 public class RoulettePage extends CasinoPage {
     private static final float WHEEL_X = 94;
@@ -45,6 +49,8 @@ public class RoulettePage extends CasinoPage {
     /** The last bets spun, for Rebet. */
     private static Map<String, Spot> lastBets = new LinkedHashMap<>();
     private static long chip = 5;
+    /** Each player's colour at a table with friends. */
+    static final int[] COLOURS = {0xFFF0C75E, 0xFF5EC8F0, 0xFFF07EB8, 0xFF9AE05E, 0xFFF0A04E, 0xFFB08AF0, 0xFFF4F1EA, 0xFFE05E5E};
 
     /** A place on the table and what is on it. */
     private record Spot(Kind kind, int n, long amount) {
@@ -55,6 +61,10 @@ public class RoulettePage extends CasinoPage {
         Spot plus(long more) {
             return new Spot(kind, n, amount + more);
         }
+    }
+
+    /** Someone else's chips at a table with friends. */
+    private record Theirs(Kind kind, int n, long amount, int colour, int order) {
     }
 
     /** A clickable area of the board and the bet it takes. */
@@ -76,9 +86,154 @@ public class RoulettePage extends CasinoPage {
     /** When the spin ended, the number stays marked on the board. */
     private int marker = -1;
 
+    // At a table with friends.
+    private final boolean inRoom;
+    private JsonObject room;
+    private int version = -1;
+    private int shownRound = -1;
+    private boolean first = true;
+    private int colour;
+    private final List<Theirs> theirs = new ArrayList<>();
+    private final List<Integer> roomHistory = new ArrayList<>();
+
     public RoulettePage(CasinoScreen screen) {
+        this(screen, false);
+    }
+
+    private RoulettePage(CasinoScreen screen, boolean inRoom) {
         super(screen);
+        this.inRoom = inRoom;
         buildCells();
+        if (inRoom) {
+            sync();
+        }
+    }
+
+    /** The wheel at the table with friends the player sits at. */
+    static RoulettePage room(CasinoScreen screen) {
+        return new RoulettePage(screen, true);
+    }
+
+    private List<Integer> history() {
+        return inRoom ? roomHistory : history;
+    }
+
+    // ---- following the table ----
+
+    private void sync() {
+        if (CasinoClient.roomVersion() == version) {
+            return;
+        }
+        version = CasinoClient.roomVersion();
+        JsonObject next = CasinoClient.room();
+        if (next == null || !next.get("game").getAsString().equals("roulette")) {
+            screen.show(new RoomsPage(screen));
+            return;
+        }
+        applyRoom(next);
+    }
+
+    private void applyRoom(JsonObject next) {
+        room = next;
+        boolean instant = first;
+        first = false;
+        String phase = next.get("phase").getAsString();
+        bets.clear();
+        theirs.clear();
+        JsonObject me = null;
+        int order = 0;
+        for (var element : next.getAsJsonArray("players")) {
+            JsonObject player = element.getAsJsonObject();
+            boolean you = player.get("you").getAsBoolean();
+            if (you) {
+                me = player;
+                colour = player.get("colour").getAsInt();
+            }
+            for (var b : player.getAsJsonArray("bets")) {
+                JsonObject bet = b.getAsJsonObject();
+                Kind kind = Kind.valueOf(bet.get("kind").getAsString());
+                int n = bet.get("n").getAsInt();
+                long amount = bet.get("amount").getAsLong();
+                if (you) {
+                    Spot spot = new Spot(kind, n, amount);
+                    bets.put(spot.key(), spot);
+                } else {
+                    theirs.add(new Theirs(kind, n, amount, player.get("colour").getAsInt(), order));
+                }
+            }
+            if (!you) {
+                order++;
+            }
+        }
+        if (phase.equals("betting") || instant) {
+            roomHistory.clear();
+            next.getAsJsonArray("history").forEach(e -> roomHistory.add(e.getAsInt()));
+        }
+        int round = next.get("round").getAsInt();
+        if (phase.equals("spinning") && round != shownRound) {
+            shownRound = round;
+            result = next.get("number").getAsInt();
+            returned = me != null && me.has("returned") ? me.get("returned").getAsLong() : 0;
+            spent = me == null ? 0 : me.get("total").getAsLong();
+            if (!bets.isEmpty()) {
+                lastBets = new LinkedHashMap<>(bets);
+            }
+            if (instant) {
+                landed = true;
+                marker = result;
+                spinAt = Util.getMeasuringTimeMs() - SPIN_MS;
+            } else {
+                staked = next.get("balance").getAsLong() - returned;
+                wheelFrom = wheelAngle(Util.getMeasuringTimeMs());
+                spinAt = Util.getMeasuringTimeMs();
+                landed = false;
+                marker = -1;
+                screen.play(SoundEvents.BLOCK_WOODEN_BUTTON_CLICK_ON, 0.6f, 1);
+            }
+        }
+    }
+
+    private boolean roomBetting() {
+        return room != null && room.get("phase").getAsString().equals("betting");
+    }
+
+    private void act(String action, JsonObject args) {
+        if (busy) {
+            return;
+        }
+        busy = true;
+        args.addProperty("action", action);
+        CasinoClient.request("room_act", args).whenComplete((json, error) -> client.execute(() -> {
+            busy = false;
+            if (error != null) {
+                screen.flash(CasinoException.describe(error));
+                return;
+            }
+            CasinoClient.setRoom(json);
+        }));
+    }
+
+    private static JsonObject spotJson(Kind kind, int n, long amount) {
+        JsonObject bet = new JsonObject();
+        bet.addProperty("kind", kind.name());
+        bet.addProperty("n", n);
+        if (amount > 0) {
+            bet.addProperty("amount", amount);
+        }
+        return bet;
+    }
+
+    @Override
+    public boolean back() {
+        if (!inRoom) {
+            return false;
+        }
+        // Getting up gives back chips not yet spun.
+        screen.play(SoundEvents.UI_BUTTON_CLICK.value(), 1);
+        CasinoClient.request("room_leave", new JsonObject());
+        CasinoClient.setRoom(null);
+        screen.show(new RoomsPage(screen));
+        return true;
     }
 
     @Override
@@ -129,6 +284,19 @@ public class RoulettePage extends CasinoPage {
         if (spinning() || busy) {
             return;
         }
+        if (inRoom) {
+            if (!roomBetting()) {
+                return;
+            }
+            if (total() + chip > screen.maxRouletteTotal) {
+                screen.flash(Text.translatable("casino.blockcasino.error.bet_too_high"));
+                return;
+            }
+            act("bet", spotJson(cell.kind, cell.n, chip));
+            marker = -1;
+            screen.play(SoundEvents.BLOCK_STONE_BUTTON_CLICK_ON, 1.5f + (float) Math.random() * 0.2f, 0.6f);
+            return;
+        }
         if (marker >= 0 && landed) {
             // A new bet after a spin starts a new round.
             marker = -1;
@@ -156,6 +324,13 @@ public class RoulettePage extends CasinoPage {
         if (spot == null) {
             return;
         }
+        if (inRoom) {
+            if (roomBetting()) {
+                act("unbet", spotJson(cell.kind, cell.n, 0));
+                screen.play(SoundEvents.BLOCK_STONE_BUTTON_CLICK_OFF, 1.3f, 0.6f);
+            }
+            return;
+        }
         if (spot.amount <= chip) {
             bets.remove(key);
         } else {
@@ -173,6 +348,18 @@ public class RoulettePage extends CasinoPage {
             screen.flash(Text.translatable("casino.blockcasino.error.insufficient"));
             return;
         }
+        if (inRoom) {
+            JsonArray list = new JsonArray();
+            for (Spot spot : lastBets.values()) {
+                list.add(spotJson(spot.kind, spot.n, spot.amount));
+            }
+            JsonObject args = new JsonObject();
+            args.add("bets", list);
+            act("bets", args);
+            marker = -1;
+            screen.play(SoundEvents.BLOCK_STONE_BUTTON_CLICK_ON, 1.5f, 0.6f);
+            return;
+        }
         bets.clear();
         bets.putAll(lastBets);
         marker = -1;
@@ -180,6 +367,10 @@ public class RoulettePage extends CasinoPage {
     }
 
     private void spin() {
+        if (inRoom) {
+            act("spin", new JsonObject());
+            return;
+        }
         if (busy || spinning() || bets.isEmpty()) {
             return;
         }
@@ -216,11 +407,13 @@ public class RoulettePage extends CasinoPage {
     private void finishSpin() {
         landed = true;
         marker = result;
-        history.add(0, result);
-        while (history.size() > HISTORY) {
-            history.remove(history.size() - 1);
+        history().add(0, result);
+        while (history().size() > HISTORY) {
+            history().remove(history().size() - 1);
         }
-        bets.clear();
+        if (!inRoom) {
+            bets.clear();
+        }
         if (returned > 0) {
             screen.play(SoundEvents.ENTITY_PLAYER_LEVELUP, 1.2f, 0.6f);
         } else {
@@ -282,6 +475,12 @@ public class RoulettePage extends CasinoPage {
 
     @Override
     public void render(DrawContext ctx, int mouseX, int mouseY, float delta) {
+        if (inRoom) {
+            sync();
+            if (screen.page() != this) {
+                return;
+            }
+        }
         long now = Util.getMeasuringTimeMs();
         if (spinAt >= 0 && !landed && now - spinAt >= SPIN_MS) {
             finishSpin();
@@ -298,6 +497,39 @@ public class RoulettePage extends CasinoPage {
         drawBoard(ctx, mouseX, mouseY);
         drawControls(ctx, mouseX, mouseY);
         drawStatus(ctx);
+        if (inRoom) {
+            drawTable(ctx, mouseX, mouseY);
+        }
+    }
+
+    /** Who plays at this table, in their colours, and the way to invite more. */
+    private void drawTable(DrawContext ctx, int mouseX, int mouseY) {
+        var players = room.getAsJsonArray("players");
+        if (players.size() < 8) {
+            button(ctx, 4, 4, 46, Text.translatable("casino.blockcasino.invite"), 0xFF3A5A8A, true, mouseX, mouseY,
+                    () -> screen.show(new InvitePage(screen, this)));
+        }
+        var m = ctx.getMatrices();
+        m.push();
+        m.translate(6, CasinoScreen.CANVAS_H - 9, 0);
+        m.scale(0.75f, 0.75f, 1);
+        int x = 0;
+        Text name = RoomsPage.tableName(room.get("host").getAsString(), "roulette");
+        ctx.drawText(font, name, x, 0, 0xFFCFE6D6, true);
+        x += font.getWidth(name) + 10;
+        for (var element : players) {
+            JsonObject player = element.getAsJsonObject();
+            int c = COLOURS[player.get("colour").getAsInt() % COLOURS.length];
+            Shapes.disc(ctx, x + 3, 3.5f, 3.5f, c);
+            String line = player.get("name").getAsString();
+            long total = player.get("total").getAsLong();
+            if (total > 0) {
+                line += " " + Money.number(total);
+            }
+            ctx.drawText(font, line, x + 9, 0, player.get("you").getAsBoolean() ? 0xFFFFFFFF : 0xFFB8CCBE, true);
+            x += font.getWidth(line) + 18;
+        }
+        m.pop();
     }
 
     /** A click each time the ball crosses into another pocket once it has dropped. */
@@ -316,6 +548,7 @@ public class RoulettePage extends CasinoPage {
     private void drawHistory(DrawContext ctx) {
         ctx.drawText(font, Text.translatable("casino.blockcasino.roulette.last"), BOARD_X, 10, 0xFFCFE6D6, false);
         int x = BOARD_X + font.getWidth(Text.translatable("casino.blockcasino.roulette.last")) + 6;
+        List<Integer> history = history();
         for (int i = 0; i < history.size() && x + 15 <= CasinoScreen.CANVAS_W - 4; i++) {
             int number = history.get(i);
             Shapes.rounded(ctx, x, 6, x + 15, 21, i == 0 ? CasinoScreen.GOLD : 0xFF0B0B10);
@@ -361,10 +594,23 @@ public class RoulettePage extends CasinoPage {
             ctx.fill(over.x, over.y, over.x + 1, over.y + over.h, CasinoScreen.GOLD);
             ctx.fill(x2 - 1, over.y, x2, over.y + over.h, CasinoScreen.GOLD);
         }
-        // The chips.
+        // The chips: other players' a little to the side, each ringed in their colour.
+        for (Theirs other : theirs) {
+            for (Cell cell : cells) {
+                if (cell.kind == other.kind && cell.n == other.n) {
+                    float ox = cell.x + cell.w / 2f + 3 + (other.order % 3) * 2;
+                    float oy = cell.y + cell.h / 2f - 3 - (other.order % 3);
+                    Shapes.disc(ctx, ox, oy, 5.5f, COLOURS[other.colour % COLOURS.length]);
+                    CardArt.chip(ctx, font, ox, oy, 4.5f, other.amount, false);
+                }
+            }
+        }
         for (Spot spot : bets.values()) {
             for (Cell cell : cells) {
                 if (cell.kind == spot.kind && cell.n == spot.n) {
+                    if (inRoom) {
+                        Shapes.disc(ctx, cell.x + cell.w / 2f, cell.y + cell.h / 2f, 7.5f, COLOURS[colour % COLOURS.length]);
+                    }
                     CardArt.chip(ctx, font, cell.x + cell.w / 2f, cell.y + cell.h / 2f, 6.5f, spot.amount, false);
                     String text = CardArt.shortValue(spot.amount);
                     var m = ctx.getMatrices();
@@ -439,23 +685,37 @@ public class RoulettePage extends CasinoPage {
         Text bet = Text.translatable("casino.blockcasino.bet", Money.number(total()));
         ctx.drawText(font, bet, NUMBERS_X + 10 + 5 * 24 + 4, CHIPS_Y - 4, 0xFFFFFFFF, true);
 
-        boolean idle = !spinning() && !busy;
+        boolean idle = !spinning() && !busy && (!inRoom || roomBetting());
         int x = NUMBERS_X;
         button(ctx, x, 56, Text.translatable("casino.blockcasino.clear"), 0xFF5A4A42, idle && !bets.isEmpty(), mouseX, mouseY, () -> {
-            bets.clear();
+            if (inRoom) {
+                act("clear", new JsonObject());
+            } else {
+                bets.clear();
+            }
             screen.play(SoundEvents.UI_BUTTON_CLICK.value(), 1);
         });
         button(ctx, x + 62, 56, Text.translatable("casino.blockcasino.rebet"), 0xFF3A5A8A,
                 idle && bets.isEmpty() && !lastBets.isEmpty(), mouseX, mouseY, this::rebet);
-        button(ctx, x + 124, 84, Text.translatable("casino.blockcasino.spin"), 0xFFB0892A, idle && !bets.isEmpty(), mouseX, mouseY, this::spin);
+        if (!inRoom) {
+            button(ctx, x + 124, 84, Text.translatable("casino.blockcasino.spin"), 0xFFB0892A, idle && !bets.isEmpty(), mouseX, mouseY, this::spin);
+        } else if (room.get("you_host").getAsBoolean()) {
+            // The host can spin before the clock runs out, once there are chips down.
+            boolean any = !bets.isEmpty() || !theirs.isEmpty();
+            button(ctx, x + 124, 84, Text.translatable("casino.blockcasino.room.spin_now"), 0xFFB0892A, idle && any, mouseX, mouseY, this::spin);
+        }
     }
 
     private void drawStatus(DrawContext ctx) {
         int y = BUTTONS_Y + 22;
         Text line;
         int color = 0xFFCFE6D6;
-        if (spinning() || busy) {
+        long seconds = inRoom ? (CasinoClient.roomTimeLeft() + 999) / 1000 : 0;
+        if (spinning() || (busy && !inRoom)) {
             line = Text.translatable("casino.blockcasino.roulette.spinning");
+        } else if (inRoom && roomBetting() && seconds > 0) {
+            line = Text.translatable("casino.blockcasino.room.spins_in", seconds);
+            color = seconds <= 5 ? 0xFFF08A7E : 0xFFCFE6D6;
         } else if (marker >= 0) {
             String colour = marker == 0 ? "green" : Roulette.red(marker) ? "red" : "black";
             Text number = Text.translatable("casino.blockcasino.roulette.number." + colour, marker);
@@ -468,7 +728,7 @@ public class RoulettePage extends CasinoPage {
                 line = Text.translatable("casino.blockcasino.roulette.lost", number);
             }
         } else {
-            line = Text.translatable("casino.blockcasino.roulette.hint");
+            line = Text.translatable(inRoom ? "casino.blockcasino.room.roulette_hint" : "casino.blockcasino.roulette.hint");
         }
         ctx.drawText(font, line, NUMBERS_X, y, color, true);
     }

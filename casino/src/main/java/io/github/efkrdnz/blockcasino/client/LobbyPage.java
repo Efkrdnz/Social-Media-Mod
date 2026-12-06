@@ -11,8 +11,8 @@ import net.minecraft.util.math.RotationAxis;
 /** The Casino's front room: a tile for each game. */
 public class LobbyPage extends CasinoPage {
     private static final int TILE_W = 168;
-    private static final int TILE_H = 132;
-    private static final int TILE_Y = 48;
+    private static final int TILE_H = 112;
+    private static final int TILE_Y = 42;
 
     public LobbyPage(CasinoScreen screen) {
         super(screen);
@@ -25,13 +25,13 @@ public class LobbyPage extends CasinoPage {
 
     @Override
     public void renderBackground(DrawContext ctx, int x, int y, int width, int height) {
-        Room.wall(ctx, x, y, width, height);
+        Parlor.wall(ctx, x, y, width, height);
     }
 
     @Override
     public void render(DrawContext ctx, int mouseX, int mouseY, float delta) {
         int cx = CasinoScreen.CANVAS_W / 2;
-        Room.neon(ctx, font, Text.translatable("casino.blockcasino.lobby.title"), cx, 12, 2);
+        Parlor.neon(ctx, font, Text.translatable("casino.blockcasino.lobby.title"), cx, 12, 2);
         if (!CasinoClient.available()) {
             centered(ctx, Text.translatable("casino.blockcasino.unavailable"), cx, 100, 0xFFE0D6C8);
             return;
@@ -40,17 +40,37 @@ public class LobbyPage extends CasinoPage {
         int right = cx + 8;
         tile(ctx, left, mouseX, mouseY, 0xFF1C6A3C, 0xFF124A29,
                 Text.translatable("casino.blockcasino.blackjack"), Text.translatable("casino.blockcasino.lobby.blackjack"));
-        blackjackArt(ctx, left + TILE_W / 2, TILE_Y + 52);
+        blackjackArt(ctx, left + TILE_W / 2, TILE_Y + 42);
         screen.hit(left, TILE_Y, TILE_W, TILE_H, () -> open(new BlackjackPage(screen)));
 
         tile(ctx, right, mouseX, mouseY, 0xFF4A2716, 0xFF2C160B,
                 Text.translatable("casino.blockcasino.roulette"), Text.translatable("casino.blockcasino.lobby.roulette"));
         float spin = (Util.getMeasuringTimeMs() % 36_000L) / 100f;
-        RouletteWheel.draw(ctx, font, right + TILE_W / 2f, TILE_Y + 50, 38, spin, -spin * 1.7f, 0.86f, -1);
+        RouletteWheel.draw(ctx, font, right + TILE_W / 2f, TILE_Y + 41, 34, spin, -spin * 1.7f, 0.86f, -1);
         screen.hit(right, TILE_Y, TILE_W, TILE_H, () -> open(new RoulettePage(screen)));
 
+        friends(ctx, cx, TILE_Y + TILE_H + 10, mouseX, mouseY);
         Text limits = Text.translatable("casino.blockcasino.lobby.limits", Money.number(screen.minBet), Money.number(screen.maxBet));
-        centered(ctx, limits, cx, TILE_Y + TILE_H + 14, 0xFFB8A890);
+        centered(ctx, limits, cx, TILE_Y + TILE_H + 38, 0xFFB8A890);
+    }
+
+    /** The way to the tables with friends, with the number of invitations waiting. */
+    private void friends(DrawContext ctx, int cx, int y, int mouseX, int mouseY) {
+        int w = 2 * TILE_W + 16;
+        int x = cx - w / 2;
+        boolean over = hovered(x, y, w, 20, mouseX, mouseY);
+        Shapes.rounded(ctx, x - 1, y - 1, x + w + 1, y + 21, over ? CasinoScreen.GOLD : 0xFF7A5A2A);
+        ctx.fillGradient(x, y, x + w, y + 20, 0xFF3A2A5A, 0xFF22183A);
+        Text label = Text.translatable("casino.blockcasino.lobby.friends");
+        ctx.drawText(font, label, cx - font.getWidth(label) / 2, y + 6, over ? CasinoScreen.GOLD : 0xFFFFFFFF, true);
+        int invites = CasinoClient.invites().size();
+        if (invites > 0) {
+            String count = Integer.toString(invites);
+            float bx = cx + font.getWidth(label) / 2f + 10;
+            Shapes.disc(ctx, bx, y + 10, 6, 0xFFD83A3A);
+            ctx.drawText(font, count, (int) bx - font.getWidth(count) / 2 + 1, y + 6, 0xFFFFFFFF, false);
+        }
+        screen.hit(x, y, w, 20, () -> open(new RoomsPage(screen)));
     }
 
     private void open(CasinoPage page) {

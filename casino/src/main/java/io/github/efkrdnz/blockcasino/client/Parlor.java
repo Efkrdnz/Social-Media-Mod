@@ -5,8 +5,8 @@ import net.minecraft.client.gui.DrawContext;
 import net.minecraft.text.Text;
 
 /** The casino's surroundings: patterned walls and a neon sign. */
-final class Room {
-    private Room() {
+final class Parlor {
+    private Parlor() {
     }
 
     /** A dark red wall with a diamond wallpaper and a gold trim along the bottom. */

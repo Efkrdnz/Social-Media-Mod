@@ -35,12 +35,12 @@ public final class Rooms {
         UUID id = player.getUuid();
         String name = player.getGameProfile().getName();
         return switch (action) {
-            case "rooms" -> list(id);
+            case "rooms" -> list(server, id);
             case "room_create" -> create(server, id, name, gameArg(args), !args.has("open") || args.get("open").getAsBoolean());
             case "room_join" -> join(server, id, name, args.get("id").getAsInt());
             case "room_leave" -> {
                 left(server, id);
-                yield list(id);
+                yield list(server, id);
             }
             case "room_invite" -> invite(server, id, args);
             case "players" -> players(server, id);
@@ -58,7 +58,7 @@ public final class Rooms {
     }
 
     /** The rooms this player can see, and the one they are in. */
-    public static JsonObject list(UUID player) {
+    public static JsonObject list(MinecraftServer server, UUID player) {
         JsonArray list = new JsonArray();
         for (Room room : rooms.values()) {
             if (room.visibleTo(player)) {
@@ -69,7 +69,7 @@ public final class Rooms {
         out.add("rooms", list);
         Room mine = roomOf.get(player);
         if (mine != null) {
-            out.add("room", mine.state(player, clock.getAsLong()));
+            out.add("room", state(server, mine, player));
         }
         return out;
     }
@@ -82,7 +82,7 @@ public final class Rooms {
         rooms.put(id, room);
         enter(room, player, name);
         broadcast(server, room);
-        return room.state(player, clock.getAsLong());
+        return state(server, room, player);
     }
 
     public static JsonObject join(MinecraftServer server, UUID player, String name, int id) {
@@ -91,7 +91,7 @@ public final class Rooms {
             throw new CasinoServer.Refused("no_room");
         }
         if (room.members.contains(player)) {
-            return room.state(player, clock.getAsLong());
+            return state(server, room, player);
         }
         if (!room.visibleTo(player)) {
             throw new CasinoServer.Refused("not_invited");
@@ -103,7 +103,7 @@ public final class Rooms {
         enter(room, player, name);
         room.invited.remove(player);
         broadcast(server, room);
-        return room.state(player, clock.getAsLong());
+        return state(server, room, player);
     }
 
     private static void enter(Room room, UUID player, String name) {
@@ -187,7 +187,7 @@ public final class Rooms {
         String what = args.has("action") ? args.get("action").getAsString() : "";
         room.act(server, player, what, args);
         broadcast(server, room);
-        return room.state(player, clock.getAsLong());
+        return state(server, room, player);
     }
 
     static void tick(MinecraftServer server) {
@@ -210,13 +210,28 @@ public final class Rooms {
         roomOf.clear();
     }
 
+    /**
+     * The room as a member sees it, with their balance after everything paid so far: the app
+     * shows winnings only once the cards or the ball say so, and needs the figure to hold back.
+     */
+    static JsonObject state(MinecraftServer server, Room room, UUID member) {
+        JsonObject json = room.state(member, clock.getAsLong());
+        json.addProperty("balance", BankData.get(server).balance(member));
+        return json;
+    }
+
+    /** The room a player is in, as they see it; null if none. */
+    public static JsonObject stateOf(MinecraftServer server, UUID player) {
+        Room room = roomOf.get(player);
+        return room == null ? null : state(server, room, player);
+    }
+
     /** Sends each member online the room as they may see it. */
     static void broadcast(MinecraftServer server, Room room) {
-        long now = clock.getAsLong();
         for (UUID member : room.members) {
             ServerPlayerEntity online = server.getPlayerManager().getPlayer(member);
             if (online != null && ServerPlayNetworking.canSend(online, CasinoPayloads.Event.ID)) {
-                ServerPlayNetworking.send(online, new CasinoPayloads.Event("room", room.state(member, now).toString()));
+                ServerPlayNetworking.send(online, new CasinoPayloads.Event("room", state(server, room, member).toString()));
             }
         }
     }

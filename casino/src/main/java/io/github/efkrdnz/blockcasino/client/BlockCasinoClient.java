@@ -14,6 +14,8 @@ public class BlockCasinoClient implements ClientModInitializer {
                         BlockCasino.id("textures/gui/app/casino.png"))
                 .screen(CasinoScreen::new)
                 .handheld(CasinoHandheldView::new)
+                .notifications()
+                .badge(() -> CasinoClient.invites().size())
                 .register();
     }
 }
