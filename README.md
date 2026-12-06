@@ -130,7 +130,7 @@ BlockTech is a separate mod (`tech/`) that needs BlockPhone. It adds two blocks 
 - **Ceiling:** turns all the way round and looks down.
 - **Floor:** turns all the way round and looks ahead or up.
 
-The camera's new aim is saved on the block, so the head visibly turns in the world for everyone. A camera's settings (the gear icon) let you rename it and turn **motion alerts** on or off. With alerts on, your phone gets a notification when a monster or another player walks into its view, at most once every 30 seconds per camera. Feeds work while you're within render distance of the camera; further away they show "No signal".
+The camera's new aim is saved on the block, so the head visibly turns in the world for everyone. A camera's settings (the gear icon) let you rename it and turn **motion alerts** on or off. With alerts on, your phone gets a notification when a monster or another player walks into its view, at most once every 30 seconds per camera. You show up on your own cameras like anyone else. Feeds work while you're within render distance of the camera; further away they show "No signal".
 
 **Printer** (paper over iron, redstone and iron). Use paper on it to load paper, and ink sacs or black dye to add ink (8 ink per item). In the **Print** app, pick a printer, a photo from the Gallery, and a size: 1×1, 2×1 or 2×2 maps. Then press Print. The phone converts the photo to map colours (with dithering) and shows a preview. The printer pushes out locked maps that you can hold or put in item frames; each piece is labelled, for example "Photo (top left)". Each map uses one paper and one ink, and creative players print for free.
 

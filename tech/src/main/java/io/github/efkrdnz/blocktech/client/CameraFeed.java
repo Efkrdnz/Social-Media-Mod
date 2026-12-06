@@ -10,7 +10,8 @@ import org.jetbrains.annotations.Nullable;
 /**
  * What the game view is showing while a camera feed is open: the world is drawn from the
  * camera's lens instead of the player's eyes. The view follows a stand-in entity that only
- * exists on this client, so the game's own view of the player (hand, hotbar) steps aside.
+ * exists on this client, so the hand and hotbar step aside and (with WorldRendererMixin) the
+ * player's own body shows up if they walk into the shot.
  */
 public final class CameraFeed {
     /** The camera being watched, or null when the game shows the player's own view. */
