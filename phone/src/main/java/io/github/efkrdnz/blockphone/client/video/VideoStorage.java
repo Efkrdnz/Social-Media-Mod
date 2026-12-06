@@ -36,7 +36,7 @@ public final class VideoStorage {
         return PhotoStorage.list(videosDir()).stream().filter(p -> Files.isRegularFile(videoFor(p))).toList();
     }
 
-    static Path newVideoFile() throws IOException {
+    public static Path newVideoFile() throws IOException {
         Path dir = videosDir();
         Files.createDirectories(dir);
         String base = FILE_NAME.format(LocalDateTime.now());
@@ -66,7 +66,7 @@ public final class VideoStorage {
         return dot < 0 ? name : name.substring(0, dot);
     }
 
-    static void writeMetadata(Path poster, JsonObject metadata) throws IOException {
+    public static void writeMetadata(Path poster, JsonObject metadata) throws IOException {
         try (Writer writer = Files.newBufferedWriter(poster.resolveSibling(stem(poster) + ".json"))) {
             GSON.toJson(metadata, writer);
         }

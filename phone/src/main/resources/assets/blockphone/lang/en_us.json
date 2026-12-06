@@ -344,5 +344,19 @@
   "games.blockphone.game_over": "Game over",
   "games.blockphone.final": "Score: %s",
   "games.blockphone.press_start": "Space or click to start",
-  "games.blockphone.press_resume": "Space or click to resume"
+  "games.blockphone.press_resume": "Space or click to resume",
+  "photo.blockphone.field.source": "Saved from",
+  "browser.blockphone.save.unsupported": "Only pictures and videos can be saved",
+  "browser.blockphone.save.saving_photo": "Saving picture...",
+  "browser.blockphone.save.saving_video": "Saving video...",
+  "browser.blockphone.save.saved_photo": "Saved to Gallery",
+  "browser.blockphone.save.saved_video": "Saved to Videos",
+  "browser.blockphone.save.failed": "Could not save it",
+  "browser.blockphone.save.converter": "Getting the converter...",
+  "browser.blockphone.save.view": "View",
+  "browser.blockphone.menu.save_photo": "Save picture to Gallery",
+  "browser.blockphone.menu.save_video": "Save video to Gallery",
+  "browser.blockphone.menu.video_streamed": "This video streams in pieces and can't be saved",
+  "browser.blockphone.menu.open_photo": "Open picture in new tab",
+  "browser.blockphone.menu.open_link": "Open link in new tab"
 }

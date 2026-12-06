@@ -15,6 +15,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Vector;
 import java.util.concurrent.CopyOnWriteArrayList;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.texture.AbstractTexture;
@@ -24,7 +26,11 @@ import net.minecraft.util.Identifier;
 import net.minecraft.util.Util;
 import org.cef.browser.CefBrowser;
 import org.cef.browser.CefFrame;
+import org.cef.CefSettings;
+import org.cef.callback.CefContextMenuParams;
 import org.cef.callback.CefFileDialogCallback;
+import org.cef.callback.CefMenuModel;
+import org.cef.handler.CefContextMenuHandlerAdapter;
 import org.cef.handler.CefDialogHandler;
 import org.cef.handler.CefDisplayHandlerAdapter;
 import org.cef.handler.CefLifeSpanHandlerAdapter;
@@ -390,6 +396,26 @@ public final class PhoneBrowser {
             }
 
             @Override
+            public boolean onConsoleMessage(CefBrowser b, CefSettings.LogSeverity level, String message, String source, int line) {
+                if (message == null || !message.startsWith(MEDIA_PREFIX) || !isOurs(b)) {
+                    return false;
+                }
+                JsonObject found;
+                try {
+                    found = JsonParser.parseString(message.substring(MEDIA_PREFIX.length())).getAsJsonObject();
+                } catch (RuntimeException e) {
+                    return true;
+                }
+                client.execute(() -> {
+                    BrowserTab tab = find(b);
+                    if (tab != null) {
+                        BrowserScreen.mediaMenu(tab, text(found, "img"), text(found, "video"), text(found, "link"));
+                    }
+                });
+                return true;
+            }
+
+            @Override
             public void onTitleChange(CefBrowser b, String newTitle) {
                 client.execute(() -> {
                     BrowserTab tab = find(b);
@@ -423,6 +449,7 @@ public final class PhoneBrowser {
                 // As early as possible, before the page's own scripts look.
                 if (frame.isMain() && isOurs(b)) {
                     frame.executeJavaScript(ALWAYS_VISIBLE_SCRIPT, "", 0);
+                    frame.executeJavaScript(MEDIA_SCRIPT, "", 0);
                 }
             }
 
@@ -438,6 +465,7 @@ public final class PhoneBrowser {
                             tab.applyZoom();
                             tab.script(NEW_WINDOW_SCRIPT);
                             tab.script(ALWAYS_VISIBLE_SCRIPT);
+                            tab.script(MEDIA_SCRIPT);
                             BrowserData.visited(address, tab.title);
                         }
                     });
@@ -483,6 +511,17 @@ public final class PhoneBrowser {
             });
             return true;
         });
+        // Right-clicking the page shows the phone's own menu (see MEDIA_SCRIPT), not Chromium's,
+        // which a page drawn off screen cannot show anyway.
+        MCEF.getClient().addContextMenuHandler(new CefContextMenuHandlerAdapter() {
+            @Override
+            public void onBeforeContextMenu(CefBrowser b, CefFrame frame, CefContextMenuParams params, CefMenuModel model) {
+                if (isOurs(b)) {
+                    model.clear();
+                }
+            }
+        });
+        BrowserDownloads.register(MCEF.getClient().getHandle());
         CefResourceRequestHandler mobile = new CefResourceRequestHandlerAdapter() {
             @Override
             public boolean onBeforeResourceLoad(CefBrowser b, CefFrame frame, CefRequest request) {
@@ -537,7 +576,7 @@ public final class PhoneBrowser {
     }
 
     /** Opens a page a tab asked to show in a new window, in a new tab next to it. */
-    private static void openFrom(CefBrowser b, @Nullable String target) {
+    static void openFrom(CefBrowser b, @Nullable String target) {
         BrowserTab opener = find(b);
         if (opener == null || target == null || target.isEmpty() || target.startsWith("javascript:")) {
             return;
@@ -583,13 +622,40 @@ public final class PhoneBrowser {
             + "document.addEventListener('visibilitychange',stop,true);"
             + "document.addEventListener('webkitvisibilitychange',stop,true);})()";
 
+    private static final String MEDIA_PREFIX = "__blockphone_media__";
+
+    /**
+     * Run in each page: on a right-click, finds the picture, video and link under the mouse,
+     * looking through the see-through layers sites such as Instagram put over their pictures,
+     * and tells the game through the console.
+     */
+    static final String MEDIA_SCRIPT = "(()=>{if(window.__blockphoneMedia)return;window.__blockphoneMedia=1;"
+            + "const log=console.log.bind(console);"
+            + "const abs=u=>{try{return new URL(u,location.href).href}catch(e){return ''}};"
+            + "const bg=el=>{try{const m=getComputedStyle(el).backgroundImage.match(/url\\([\"']?(.*?)[\"']?\\)/);return m?abs(m[1]):''}catch(e){return ''}};"
+            + "window.addEventListener('contextmenu',e=>{let img='',video='',link='';"
+            + "const els=document.elementsFromPoint(e.clientX,e.clientY).slice(0,12);"
+            + "for(const el of els){"
+            + "if(!link&&el.closest){const a=el.closest('a[href]');if(a)link=a.href}"
+            + "if(!video&&el.tagName==='VIDEO'){video=el.currentSrc||el.src||'';"
+            + "if(!video){const s=el.querySelector('source[src]');if(s)video=s.src}"
+            + "if(!img&&el.poster)img=abs(el.poster)}"
+            + "if(!img&&el.tagName==='IMG')img=el.currentSrc||el.src||'';"
+            + "if(!img&&el.tagName!=='HTML'&&el.tagName!=='BODY'){const u=bg(el);if(u)img=u}"
+            + "if(img&&video)break}"
+            + "log('" + MEDIA_PREFIX + "'+JSON.stringify({img,video,link}))},true)})()";
+
+    private static String text(JsonObject json, String key) {
+        return json.has(key) && json.get(key).isJsonPrimitive() ? json.get(key).getAsString() : "";
+    }
+
     /** Called on Chromium's threads: compares without touching the list's order. */
     private static boolean isOurs(CefBrowser b) {
         return findAnyThread(b) != null;
     }
 
     @Nullable
-    private static BrowserTab findAnyThread(CefBrowser b) {
+    static BrowserTab findAnyThread(CefBrowser b) {
         for (BrowserTab tab : TABS) {
             if (tab.browser == b) {
                 return tab;

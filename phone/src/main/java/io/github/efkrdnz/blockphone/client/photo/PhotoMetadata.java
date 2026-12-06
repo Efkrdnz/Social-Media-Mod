@@ -38,6 +38,8 @@ public final class PhotoMetadata {
     public enum Field {
         TAKEN("taken", false, "taken"),
         PHOTOGRAPHER("photographer", false, "photographer"),
+        /** The site a picture or video was saved from in the Browser. */
+        SOURCE("source", false, "source"),
         WORLD("world", false, "world", "singleplayer"),
         DIMENSION("dimension", false, "dimension"),
         BIOME("biome", false, "biome"),
@@ -188,6 +190,18 @@ public final class PhotoMetadata {
             }
             case PHOTOGRAPHER -> {
                 return literal(string(json, "photographer"));
+            }
+            case SOURCE -> {
+                String source = string(json, "source");
+                if (source == null || source.isEmpty()) {
+                    return null;
+                }
+                try {
+                    String host = java.net.URI.create(source).getHost();
+                    return Text.literal(host == null ? source : host.startsWith("www.") ? host.substring(4) : host);
+                } catch (IllegalArgumentException e) {
+                    return Text.literal(source);
+                }
             }
             case WORLD -> {
                 String world = string(json, "world");

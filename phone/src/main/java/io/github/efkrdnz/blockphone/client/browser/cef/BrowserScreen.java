@@ -59,6 +59,10 @@ public class BrowserScreen extends Screen {
     private record Hit(int x, int y, int w, int h, Runnable action) {
     }
 
+    /** A line of the right-click menu; no action for one that only explains. */
+    private record MenuItem(Text label, @Nullable Runnable action) {
+    }
+
     @Nullable
     private final Screen parent;
     private final List<Hit> hits = new ArrayList<>();
@@ -73,6 +77,18 @@ public class BrowserScreen extends Screen {
     private long closingAt = -1;
     /** When the phone was last turned between upright and sideways, for its little animation. */
     private long turnedAt = -1;
+    /** The right-click menu, while it shows, and where. */
+    @Nullable
+    private List<MenuItem> menu;
+    private double menuX;
+    private double menuY;
+    private final List<Hit> menuHits = new ArrayList<>();
+    /** A message over the page (saving, saved...), until a time, with the Gallery tab to view. */
+    @Nullable
+    private static Text notice;
+    private static long noticeUntil;
+    @Nullable
+    private static GalleryScreen.Tab noticeTab;
 
     // Layout, worked out in init: the phone-shaped panel and the page inside it.
     private boolean tall;
@@ -142,6 +158,54 @@ public class BrowserScreen extends Screen {
         if (typed != null) {
             address.setText(typed);
         }
+    }
+
+    /**
+     * Shows a message over the page; {@code open} adds a button to see it in the Gallery.
+     *
+     * @return false if the Browser is not on screen, so the message was not shown
+     */
+    static boolean notice(Text message, @Nullable GalleryScreen.Tab open) {
+        if (!(MinecraftClient.getInstance().currentScreen instanceof BrowserScreen)) {
+            return false;
+        }
+        notice = message;
+        noticeTab = open;
+        noticeUntil = Util.getMeasuringTimeMs() + (open != null ? 5000L : 3500L);
+        return true;
+    }
+
+    /**
+     * The page said what was under the mouse when it was right-clicked: offer to save the
+     * picture or video, or to open the picture or link in a new tab.
+     */
+    static void mediaMenu(BrowserTab tab, String img, String video, String link) {
+        if (!(MinecraftClient.getInstance().currentScreen instanceof BrowserScreen screen) || tab != tab()) {
+            return;
+        }
+        List<MenuItem> items = new ArrayList<>();
+        if (!video.isEmpty()) {
+            if (video.startsWith("http") || video.startsWith("data:")) {
+                items.add(new MenuItem(Text.translatable("browser.blockphone.menu.save_video"), () -> BrowserDownloads.save(tab, video)));
+            } else {
+                items.add(new MenuItem(Text.translatable("browser.blockphone.menu.video_streamed"), null));
+            }
+        }
+        if (img.startsWith("http") || img.startsWith("data:")) {
+            items.add(new MenuItem(Text.translatable("browser.blockphone.menu.save_photo"), () -> BrowserDownloads.save(tab, img)));
+            if (img.startsWith("http")) {
+                items.add(new MenuItem(Text.translatable("browser.blockphone.menu.open_photo"), () -> PhoneBrowser.openFrom(tab.browser, img)));
+            }
+        }
+        if (link.startsWith("http")) {
+            BrowserDownloads.Kind kind = BrowserDownloads.kindOf(null, null, link);
+            if (kind != null && !link.equals(img) && !link.equals(video)) {
+                items.add(new MenuItem(Text.translatable(kind == BrowserDownloads.Kind.PHOTO ? "browser.blockphone.menu.save_photo"
+                        : "browser.blockphone.menu.save_video"), () -> BrowserDownloads.save(tab, link)));
+            }
+            items.add(new MenuItem(Text.translatable("browser.blockphone.menu.open_link"), () -> PhoneBrowser.openFrom(tab.browser, link)));
+        }
+        screen.menu = items.isEmpty() ? null : items;
     }
 
     /** A page asked for a new window, which opened as a tab: show it. */
@@ -308,6 +372,8 @@ public class BrowserScreen extends Screen {
         if (!showingTabs) {
             address.render(ctx, mouseX, mouseY, delta);
             renderShareHint(ctx);
+            renderNotice(ctx, mouseX, mouseY);
+            renderMenu(ctx, mouseX, mouseY);
         }
         matrices.pop();
     }
@@ -362,6 +428,72 @@ public class BrowserScreen extends Screen {
      * While a photo or video from the gallery waits for the page to ask for it: a strip along
      * the bottom of the page saying how to get there. Its X drops it.
      */
+    /** Saving and saved messages, and how far a download has got, at the top of the page. */
+    private void renderNotice(DrawContext ctx, int mouseX, int mouseY) {
+        int done = BrowserDownloads.progress();
+        if (done >= 0) {
+            int w = panelW * Math.max(3, done) / 100;
+            ctx.fill(panelX, pageTop, panelX + w, pageTop + 2, ACCENT);
+        }
+        if (notice == null || Util.getMeasuringTimeMs() > noticeUntil) {
+            return;
+        }
+        Text view = noticeTab != null ? Text.translatable("browser.blockphone.save.view") : null;
+        int viewW = view == null ? 0 : textRenderer.getWidth(view) + 10;
+        int w = Math.min(panelW - 8, textRenderer.getWidth(notice) + 10 + viewW);
+        int x = panelX + (panelW - w) / 2;
+        int y = pageTop + 6;
+        var lines = textRenderer.wrapLines(notice, w - 10 - viewW);
+        int h = 5 + lines.size() * 9;
+        ctx.fill(x, y, x + w, y + h, 0xE8101016);
+        ctx.fill(x, y + h - 1, x + w, y + h, ACCENT);
+        for (int i = 0; i < lines.size(); i++) {
+            ctx.drawText(textRenderer, lines.get(i), x + 5, y + 3 + i * 9, TEXT, false);
+        }
+        if (view != null) {
+            int vx = x + w - viewW;
+            boolean over = mouseX >= vx && mouseX < x + w && mouseY >= y && mouseY < y + h;
+            ctx.fill(vx, y, x + w, y + h - 1, over ? 0xFF4A80D8 : ACCENT);
+            ctx.drawText(textRenderer, view, vx + 5, y + (h - 8) / 2, TEXT, false);
+            GalleryScreen.Tab tab = noticeTab;
+            hits.add(new Hit(vx, y, viewW, h, () -> {
+                notice = null;
+                client.setScreen(new GalleryScreen(this, tab));
+            }));
+        }
+    }
+
+    private void renderMenu(DrawContext ctx, int mouseX, int mouseY) {
+        menuHits.clear();
+        if (menu == null) {
+            return;
+        }
+        int w = 0;
+        for (MenuItem item : menu) {
+            w = Math.max(w, textRenderer.getWidth(item.label()) + 12);
+        }
+        w = Math.min(w, panelW - 8);
+        int h = menu.size() * 14 + 2;
+        int x = (int) MathHelper.clamp(menuX, panelX + 4, panelX + panelW - 4 - w);
+        int y = (int) MathHelper.clamp(menuY, pageTop + 2, pageBottom - 2 - h);
+        ctx.fill(x - 1, y - 1, x + w + 1, y + h + 1, 0xFF0B0B10);
+        ctx.fill(x, y, x + w, y + h, CHROME);
+        int rowY = y + 1;
+        for (MenuItem item : menu) {
+            boolean over = item.action() != null && mouseX >= x && mouseX < x + w && mouseY >= rowY && mouseY < rowY + 14;
+            if (over) {
+                ctx.fill(x, rowY, x + w, rowY + 14, ACCENT);
+            }
+            String label = textRenderer.trimToWidth(item.label().getString(), w - 12);
+            ctx.drawText(textRenderer, label, x + 6, rowY + 3, item.action() != null ? TEXT : MUTED, false);
+            if (item.action() != null) {
+                Runnable action = item.action();
+                menuHits.add(new Hit(x, rowY, w, 14, action));
+            }
+            rowY += 14;
+        }
+    }
+
     private void renderShareHint(DrawContext ctx) {
         Text hint = PhoneBrowser.shareHint(tab());
         if (hint == null || tab().onStart()) {
@@ -785,6 +917,17 @@ public class BrowserScreen extends Screen {
         if (!fullyOpen()) {
             return true;
         }
+        if (menu != null) {
+            // Any click closes the menu; one on a line also does what it says.
+            menu = null;
+            for (Hit hit : List.copyOf(menuHits)) {
+                if (button == 0 && mouseX >= hit.x && mouseX < hit.x + hit.w && mouseY >= hit.y && mouseY < hit.y + hit.h) {
+                    PhoneSounds.click();
+                    hit.action.run();
+                }
+            }
+            return true;
+        }
         for (Hit hit : List.copyOf(hits)) {
             if (button == 0 && mouseX >= hit.x && mouseX < hit.x + hit.w && mouseY >= hit.y && mouseY < hit.y + hit.h) {
                 PhoneSounds.click();
@@ -798,6 +941,10 @@ public class BrowserScreen extends Screen {
             address.setFocused(false);
             pageFocused = true;
             browser.setFocus(true);
+            if (button == 1) {
+                menuX = mouseX;
+                menuY = mouseY;
+            }
             browser.sendMousePress(pageX(mouseX), pageY(mouseY), button);
             draggingPage = true;
             return true;
@@ -863,6 +1010,10 @@ public class BrowserScreen extends Screen {
         }
         if (showingTabs && keyCode == GLFW.GLFW_KEY_ESCAPE) {
             back();
+            return true;
+        }
+        if (menu != null && keyCode == GLFW.GLFW_KEY_ESCAPE) {
+            menu = null;
             return true;
         }
         if (address.isFocused()) {
