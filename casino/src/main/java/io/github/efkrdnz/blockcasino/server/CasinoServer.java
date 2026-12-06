@@ -20,6 +20,7 @@ import java.util.Random;
 import java.util.UUID;
 import java.util.function.IntSupplier;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.server.MinecraftServer;
@@ -49,7 +50,11 @@ public final class CasinoServer {
             "bj_hit", 100L,
             "bj_stand", 100L,
             "bj_double", 100L,
-            "roulette_spin", 1_500L);
+            "roulette_spin", 1_500L,
+            "room_create", 1_000L,
+            "room_join", 500L,
+            "room_invite", 500L,
+            "room_act", 60L);
     private static final Random RANDOM = new SecureRandom();
 
     /** The wheel. Tests swap it for one that lands where they want. */
@@ -71,7 +76,9 @@ public final class CasinoServer {
         ServerPlayNetworking.registerGlobalReceiver(CasinoPayloads.Request.ID,
                 (payload, context) -> handle(context.player(), payload));
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> left(server, handler.getPlayer().getUuid()));
+        ServerTickEvents.END_SERVER_TICK.register(Rooms::tick);
         ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
+            Rooms.stop(server);
             for (UUID id : new ArrayList<>(tables.keySet())) {
                 finishHand(server, id);
             }
@@ -114,6 +121,8 @@ public final class CasinoServer {
             case "bj_stand" -> blackjackMove(player, "stand");
             case "bj_double" -> blackjackMove(player, "double");
             case "roulette_spin" -> rouletteSpin(player, args);
+            case "rooms", "room_create", "room_join", "room_leave", "room_invite", "players", "room_act" ->
+                    Rooms.dispatch(player, action, args);
             default -> throw new Refused("unknown_action");
         };
     }
@@ -195,6 +204,7 @@ public final class CasinoServer {
      * Public so tests can leave without a network connection.
      */
     public static void left(MinecraftServer server, UUID player) {
+        Rooms.left(server, player);
         finishHand(server, player);
         tables.remove(player);
         lastAction.remove(player);
@@ -253,18 +263,7 @@ public final class CasinoServer {
             throw new Refused("too_many_bets");
         }
         for (JsonElement element : list) {
-            JsonObject bet = element.getAsJsonObject();
-            Roulette.Kind kind;
-            try {
-                kind = Roulette.Kind.valueOf(bet.get("kind").getAsString());
-            } catch (RuntimeException e) {
-                throw new Refused("bad_bet");
-            }
-            int n = bet.has("n") ? bet.get("n").getAsInt() : 0;
-            Roulette.Bet parsed = new Roulette.Bet(kind, n, amount(bet, "amount", MAX_ROULETTE_TOTAL));
-            if (!parsed.valid()) {
-                throw new Refused("bad_bet");
-            }
+            Roulette.Bet parsed = parseBet(element.getAsJsonObject());
             bets.add(parsed);
             total += parsed.amount();
         }
@@ -291,6 +290,22 @@ public final class CasinoServer {
         return out;
     }
 
+    /** A roulette bet as the app sends it: {"kind": "RED", "n": 0, "amount": 5}. */
+    static Roulette.Bet parseBet(JsonObject bet) {
+        Roulette.Kind kind;
+        try {
+            kind = Roulette.Kind.valueOf(bet.get("kind").getAsString());
+        } catch (RuntimeException e) {
+            throw new Refused("bad_bet");
+        }
+        int n = bet.has("n") ? bet.get("n").getAsInt() : 0;
+        Roulette.Bet parsed = new Roulette.Bet(kind, n, amount(bet, "amount", MAX_ROULETTE_TOTAL));
+        if (!parsed.valid()) {
+            throw new Refused("bad_bet");
+        }
+        return parsed;
+    }
+
     // ---- money ----
 
     private static long balance(ServerPlayerEntity player) {
@@ -298,10 +313,22 @@ public final class CasinoServer {
     }
 
     private static boolean take(ServerPlayerEntity player, long amount, String what) {
-        return BankServer.change(player.getServer(), player.getUuid(), -amount, KIND, what, "");
+        return take(player.getServer(), player.getUuid(), amount, what);
     }
 
-    private static long amount(JsonObject args, String key, long max) {
+    /** Takes a bet from a player's account; false, taking nothing, if it doesn't hold that much. */
+    static boolean take(MinecraftServer server, UUID player, long amount, String what) {
+        return BankServer.change(server, player, -amount, KIND, what, "");
+    }
+
+    /** Pays winnings (or a returned bet) into a player's account, even if they are offline. */
+    static void give(MinecraftServer server, UUID player, long amount, String what) {
+        if (amount > 0) {
+            BankServer.change(server, player, amount, KIND, what, "");
+        }
+    }
+
+    static long amount(JsonObject args, String key, long max) {
         long amount;
         try {
             amount = args.get(key).getAsLong();

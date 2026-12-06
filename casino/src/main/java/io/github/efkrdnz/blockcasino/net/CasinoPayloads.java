@@ -41,8 +41,23 @@ public final class CasinoPayloads {
         }
     }
 
+    /** Server to client, unasked: a room changed, or an invitation to one. */
+    public record Event(String type, String json) implements CustomPayload {
+        public static final Id<Event> ID = new Id<>(BlockCasino.id("event"));
+        public static final PacketCodec<io.netty.buffer.ByteBuf, Event> CODEC = PacketCodec.tuple(
+                PacketCodecs.string(64), Event::type,
+                PacketCodecs.string(32_768), Event::json,
+                Event::new);
+
+        @Override
+        public Id<? extends CustomPayload> getId() {
+            return ID;
+        }
+    }
+
     public static void register() {
         PayloadTypeRegistry.playC2S().register(Request.ID, Request.CODEC);
         PayloadTypeRegistry.playS2C().register(Response.ID, Response.CODEC);
+        PayloadTypeRegistry.playS2C().register(Event.ID, Event.CODEC);
     }
 }

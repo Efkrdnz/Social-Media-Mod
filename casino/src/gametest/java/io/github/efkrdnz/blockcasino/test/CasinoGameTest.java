@@ -11,7 +11,10 @@ import io.github.efkrdnz.blockcasino.game.Roulette;
 import io.github.efkrdnz.blockcasino.game.Roulette.Bet;
 import io.github.efkrdnz.blockcasino.game.Roulette.Kind;
 import io.github.efkrdnz.blockcasino.game.Shoe;
+import io.github.efkrdnz.blockcasino.server.BlackjackRoom;
 import io.github.efkrdnz.blockcasino.server.CasinoServer;
+import io.github.efkrdnz.blockcasino.server.Rooms;
+import io.github.efkrdnz.blockcasino.server.RouletteRoom;
 import java.util.List;
 import java.util.UUID;
 import java.util.function.IntSupplier;
@@ -286,6 +289,218 @@ public class CasinoGameTest implements FabricGameTest {
         ctx.assertEquals(18, reds, "half the numbers are red");
         ctx.assertEquals(37L, java.util.Arrays.stream(Roulette.WHEEL).distinct().count(), "every number is on the wheel once");
         ctx.assertEquals(3L, new Bet(Kind.COLUMN, 3, 1).returns(36), "36 is in the third column, 2 to 1");
+        ctx.complete();
+    }
+
+    // ---- rooms ----
+
+    /** A clock the test moves by hand; put back with {@link #realTime}. */
+    private static long[] fakeTime() {
+        long[] now = {1_000_000};
+        Rooms.clock = () -> now[0];
+        return now;
+    }
+
+    private static void realTime() {
+        Rooms.clock = System::currentTimeMillis;
+    }
+
+    private static JsonObject room(ServerPlayerEntity player, String action, Object... args) {
+        JsonObject json = new JsonObject();
+        for (int i = 0; i < args.length; i += 2) {
+            Object value = args[i + 1];
+            if (value instanceof Number number) {
+                json.addProperty((String) args[i], number);
+            } else if (value instanceof Boolean bool) {
+                json.addProperty((String) args[i], bool);
+            } else {
+                json.addProperty((String) args[i], String.valueOf(value));
+            }
+        }
+        return act(player, action, json);
+    }
+
+    private static String roomRefusal(ServerPlayerEntity player, String action, Object... args) {
+        try {
+            room(player, action, args);
+            return null;
+        } catch (CasinoServer.Refused e) {
+            return e.getMessage();
+        }
+    }
+
+    private static JsonObject seat(ServerPlayerEntity player, int index) {
+        return Rooms.stateOf(player.getUuid()).getAsJsonArray("seats").get(index).getAsJsonObject();
+    }
+
+    private static String phase(ServerPlayerEntity player) {
+        return Rooms.stateOf(player.getUuid()).get("phase").getAsString();
+    }
+
+    @GameTest(templateName = EMPTY_STRUCTURE)
+    public void blackjackRoomPlaysARound(TestContext ctx) {
+        long[] now = fakeTime();
+        try {
+            FakePlayer ann = player(ctx, "Ann", 100);
+            FakePlayer bob = player(ctx, "Bob", 100);
+            int id = room(ann, "room_create", "game", "blackjack", "open", true).get("id").getAsInt();
+            boolean listed = false;
+            for (var entry : room(bob, "rooms").getAsJsonArray("rooms")) {
+                listed |= entry.getAsJsonObject().get("id").getAsInt() == id;
+            }
+            ctx.assertTrue(listed, "an open room is listed for everyone");
+            room(bob, "room_join", "id", id);
+            // Ann 10+9, Bob 5+6 (doubles into a 10), dealer 10 + 7.
+            Rooms.stackShoe(ann.getUuid(), Shoe.stacked(Cards.of(10, S), Cards.of(5, S), Cards.of(10, H),
+                    Cards.of(9, C), Cards.of(6, C), Cards.of(7, D), Cards.of(10, C)));
+            room(ann, "room_act", "action", "bet", "bet", 10);
+            ctx.assertEquals("betting", phase(ann), "the round waits for Bob");
+            ctx.assertEquals(90L, balance(ctx, ann), "the bet is taken when placed");
+            room(bob, "room_act", "action", "bet", "bet", 20);
+            ctx.assertEquals("playing", phase(ann), "everyone has bet, so the cards come out");
+            JsonObject state = Rooms.stateOf(bob.getUuid());
+            ctx.assertEquals(Cards.HIDDEN, state.getAsJsonArray("dealer").get(1).getAsInt(), "the hole card stays hidden");
+            ctx.assertEquals(0, state.get("turn").getAsInt(), "the first seat plays first");
+            ctx.assertEquals("not_your_turn", roomRefusal(bob, "room_act", "action", "hit"), "Bob waits for Ann");
+            room(ann, "room_act", "action", "stand");
+            ctx.assertEquals(1, Rooms.stateOf(bob.getUuid()).get("turn").getAsInt(), "then it is Bob's turn");
+            room(bob, "room_act", "action", "double");
+            ctx.assertEquals("result", phase(ann), "the dealer plays once everyone is done");
+            ctx.assertEquals("win", seat(ann, 0).get("outcome").getAsString(), "19 beats 17");
+            ctx.assertEquals("win", seat(ann, 1).get("outcome").getAsString(), "21 beats 17");
+            ctx.assertEquals(110L, balance(ctx, ann), "Ann wins even money");
+            ctx.assertEquals(140L, balance(ctx, bob), "Bob wins on his doubled bet");
+            ctx.assertEquals(7, Rooms.stateOf(ann.getUuid()).getAsJsonArray("dealer").get(1).getAsInt() % 13 + 1,
+                    "the hole card shows at the end");
+            now[0] += 60_000;
+            Rooms.tickNow(ctx.getWorld().getServer());
+            ctx.assertEquals("betting", phase(ann), "a new round starts after the result");
+            ctx.assertEquals(0, seat(bob, 1).getAsJsonArray("cards").size(), "the table is cleared");
+            room(ann, "room_leave");
+            room(bob, "room_leave");
+        } finally {
+            realTime();
+        }
+        ctx.complete();
+    }
+
+    @GameTest(templateName = EMPTY_STRUCTURE)
+    public void blackjackRoomTimersAndLeaving(TestContext ctx) {
+        long[] now = fakeTime();
+        try {
+            FakePlayer ann = player(ctx, "Slow", 100);
+            FakePlayer bob = player(ctx, "Quitter", 100);
+            FakePlayer cat = player(ctx, "Late", 100);
+            int id = room(ann, "room_create", "game", "blackjack").get("id").getAsInt();
+            room(bob, "room_join", "id", id);
+            room(cat, "room_join", "id", id);
+            // Ann 10+8, Bob 10+7, dealer 10 + 9; Cat doesn't bet.
+            Rooms.stackShoe(ann.getUuid(), Shoe.stacked(Cards.of(10, S), Cards.of(10, H), Cards.of(10, C),
+                    Cards.of(8, S), Cards.of(7, H), Cards.of(9, D)));
+            room(ann, "room_act", "action", "bet", "bet", 10);
+            room(bob, "room_act", "action", "bet", "bet", 10);
+            ctx.assertEquals("betting", phase(ann), "Cat hasn't bet yet");
+            now[0] += BlackjackRoom.BET_MS + 1;
+            Rooms.tickNow(ctx.getWorld().getServer());
+            ctx.assertEquals("playing", phase(ann), "the clock deals without Cat");
+            ctx.assertEquals(0, seat(ann, 2).getAsJsonArray("cards").size(), "Cat sits this one out");
+            now[0] += 60_000;
+            Rooms.tickNow(ctx.getWorld().getServer());
+            ctx.assertEquals(1, Rooms.stateOf(ann.getUuid()).get("turn").getAsInt(), "Ann ran out of time and stands");
+            room(bob, "room_leave");
+            ctx.assertEquals("result", phase(ann), "Bob left mid-hand: he stands and the round ends");
+            ctx.assertEquals(90L, balance(ctx, ann), "18 loses to 19");
+            ctx.assertEquals(90L, balance(ctx, bob), "Bob's 17 loses too, though he left");
+            now[0] += 60_000;
+            Rooms.tickNow(ctx.getWorld().getServer());
+            room(cat, "room_act", "action", "bet", "bet", 25);
+            room(cat, "room_leave");
+            ctx.assertEquals(100L, balance(ctx, cat), "a bet not yet played is given back on leaving");
+            room(ann, "room_leave");
+            ctx.assertTrue(Rooms.stateOf(ann.getUuid()) == null, "Ann is out");
+            ctx.assertEquals("no_room", roomRefusal(cat, "room_join", "id", id), "the empty room closed");
+        } finally {
+            realTime();
+        }
+        ctx.complete();
+    }
+
+    @GameTest(templateName = EMPTY_STRUCTURE)
+    public void privateRoomsNeedAnInvite(TestContext ctx) {
+        FakePlayer host = player(ctx, "Host", 10);
+        FakePlayer friend = player(ctx, "Friend", 10);
+        BankData.get(ctx.getWorld().getServer()).names.put(friend.getUuid(), "Friend");
+        int id = room(host, "room_create", "game", "roulette", "open", false).get("id").getAsInt();
+        for (var entry : room(friend, "rooms").getAsJsonArray("rooms")) {
+            ctx.assertTrue(entry.getAsJsonObject().get("id").getAsInt() != id, "a private room isn't listed");
+        }
+        ctx.assertEquals("not_invited", roomRefusal(friend, "room_join", "id", id), "nor can anyone walk in");
+        ctx.assertEquals("unknown_player", roomRefusal(host, "room_invite", "to", UUID.randomUUID()), "only known players");
+        room(host, "room_invite", "to", friend.getUuid());
+        boolean invited = false;
+        for (var entry : room(friend, "rooms").getAsJsonArray("rooms")) {
+            JsonObject summary = entry.getAsJsonObject();
+            invited |= summary.get("id").getAsInt() == id && summary.get("invited").getAsBoolean();
+        }
+        ctx.assertTrue(invited, "the invited player sees it");
+        room(friend, "room_join", "id", id);
+        ctx.assertEquals(2, Rooms.stateOf(host.getUuid()).getAsJsonArray("members").size(), "and can sit down");
+        room(host, "room_leave");
+        ctx.assertTrue(Rooms.stateOf(friend.getUuid()).get("you_host").getAsBoolean(), "the host leaving hands the room on");
+        room(friend, "room_leave");
+        ctx.complete();
+    }
+
+    @GameTest(templateName = EMPTY_STRUCTURE)
+    public void rouletteRoomSpinsForEveryone(TestContext ctx) {
+        long[] now = fakeTime();
+        IntSupplier old = CasinoServer.wheel;
+        CasinoServer.wheel = () -> 17;
+        try {
+            FakePlayer ann = player(ctx, "Black", 100);
+            FakePlayer bob = player(ctx, "Odd", 100);
+            int id = room(ann, "room_create", "game", "roulette").get("id").getAsInt();
+            room(bob, "room_join", "id", id);
+            room(ann, "room_act", "action", "bet", "kind", "BLACK", "amount", 10);
+            room(ann, "room_act", "action", "bet", "kind", "STRAIGHT", "n", 17, "amount", 5);
+            room(ann, "room_act", "action", "bet", "kind", "BLACK", "amount", 5);
+            ctx.assertEquals(2, Rooms.stateOf(bob.getUuid()).getAsJsonArray("players").get(0).getAsJsonObject()
+                    .getAsJsonArray("bets").size(), "chips on the same spot stack, and everyone sees them");
+            room(bob, "room_act", "action", "bet", "kind", "BLACK", "amount", 20);
+            ctx.assertEquals(80L, balance(ctx, bob), "chips are paid for as they go down");
+            room(bob, "room_act", "action", "unbet", "kind", "BLACK");
+            ctx.assertEquals(100L, balance(ctx, bob), "and given back when taken off");
+            room(bob, "room_act", "action", "bet", "kind", "ODD", "amount", 50);
+            ctx.assertEquals("bet_too_high", roomRefusal(bob, "room_act", "action", "bet", "kind", "EVEN",
+                    "amount", CasinoServer.MAX_ROULETTE_TOTAL), "the limit counts all of a player's chips");
+            ctx.assertEquals("host_only", roomRefusal(bob, "room_act", "action", "spin"), "only the host spins early");
+            room(ann, "room_act", "action", "spin");
+            JsonObject state = Rooms.stateOf(bob.getUuid());
+            ctx.assertEquals("spinning", state.get("phase").getAsString(), "the wheel spins");
+            ctx.assertEquals(17, state.get("number").getAsInt(), "and lands on 17");
+            ctx.assertEquals("not_now", roomRefusal(bob, "room_act", "action", "bet", "kind", "RED", "amount", 1),
+                    "no more bets while it spins");
+            // Ann: 15 on black returns 30, 5 on 17 returns 180.
+            ctx.assertEquals(290L, balance(ctx, ann), "black and the straight-up both win");
+            ctx.assertEquals(150L, balance(ctx, bob), "odd wins even money");
+            now[0] += RouletteRoom.SPIN_MS + 1;
+            Rooms.tickNow(ctx.getWorld().getServer());
+            state = Rooms.stateOf(ann.getUuid());
+            ctx.assertEquals("betting", state.get("phase").getAsString(), "betting opens again");
+            ctx.assertEquals(17, state.getAsJsonArray("history").get(0).getAsInt(), "17 goes in the history");
+            ctx.assertEquals(0, state.getAsJsonArray("players").get(0).getAsJsonObject().getAsJsonArray("bets").size(),
+                    "the board is cleared");
+            room(ann, "room_act", "action", "bet", "kind", "HIGH", "amount", 40);
+            now[0] += RouletteRoom.BET_MS + 1;
+            Rooms.tickNow(ctx.getWorld().getServer());
+            ctx.assertEquals("spinning", phase(ann), "the clock from the first chip spins the wheel by itself");
+            ctx.assertEquals(250L, balance(ctx, ann), "17 is not high");
+            room(ann, "room_leave");
+            room(bob, "room_leave");
+        } finally {
+            CasinoServer.wheel = old;
+            realTime();
+        }
         ctx.complete();
     }
 }
