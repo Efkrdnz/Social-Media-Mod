@@ -34,6 +34,25 @@ public final class SpyConfig {
     /** Whether players' phones can be hacked at all (cameras and printers always can). */
     public boolean hackPlayers = true;
 
+    /** Whether devices and phones can be made to self-destruct. */
+    public boolean selfDestruct = true;
+    /** Whether bugged phones can be made to overheat and blow up (needs selfDestruct). */
+    public boolean overloadPhones = true;
+    /** Seconds of hacking to set off a self-destruct. */
+    public double overloadSeconds = 5;
+    /** Seconds a device sparks and beeps before it blows. */
+    public double fuseSeconds = 3;
+    /** Seconds a phone overheats before it blows: time to throw it away. */
+    public double phoneFuseSeconds = 4;
+    /** How big the bangs are (TNT is 4). */
+    public double overloadPower = 2.5;
+    public double phoneBlastPower = 2;
+    public double mineProPower = 1.5;
+    /** Whether self-destructing devices and phones break blocks around them. MinePros never do. */
+    public boolean overloadBreaksBlocks = true;
+    /** Most pages a paper storm prints. */
+    public int stormPages = 16;
+
     /** Whether satellite strikes can be called in at all. */
     public boolean satelliteStrikes = true;
     /** Whether a strike breaks blocks. When false it still hurts whoever stands in it. */

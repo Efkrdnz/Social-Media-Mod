@@ -4,6 +4,7 @@ import io.github.efkrdnz.blocktech.TechHooks;
 import io.github.efkrdnz.spytech.item.SpyItems;
 import io.github.efkrdnz.spytech.net.SpyPayloads;
 import io.github.efkrdnz.spytech.server.Hacks;
+import io.github.efkrdnz.spytech.server.Sabotage;
 import io.github.efkrdnz.spytech.server.SpyConfig;
 import io.github.efkrdnz.spytech.server.SpyServer;
 import io.github.efkrdnz.spytech.server.Strikes;
@@ -29,6 +30,7 @@ public class SpyTech implements ModInitializer {
         SpyServer.register();
         Hacks.register();
         Strikes.register();
+        Sabotage.register();
         // A hijacked camera can be turned by its hijacker; a jammed one sends no alerts.
         TechHooks.canAim = (player, device) -> Hacks.hasAccess(player.getUuid(), device.id());
         TechHooks.alertsMuted = Hacks::jammed;

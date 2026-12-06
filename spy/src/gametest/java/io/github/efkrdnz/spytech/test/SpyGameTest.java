@@ -11,6 +11,7 @@ import io.github.efkrdnz.blocktech.block.SecurityCameraBlockEntity;
 import io.github.efkrdnz.blocktech.block.TechBlocks;
 import io.github.efkrdnz.blocktech.server.TechData;
 import io.github.efkrdnz.blocktech.server.TechServer;
+import io.github.efkrdnz.blockphone.item.PhoneItems;
 import io.github.efkrdnz.spytech.item.SpyItems;
 import io.github.efkrdnz.spytech.server.Hacks;
 import io.github.efkrdnz.spytech.server.SpyConfig;
@@ -45,6 +46,10 @@ public class SpyGameTest implements FabricGameTest {
         config.scanCooldownSeconds = 0;
         config.strikeWarningSeconds = 0.05;
         config.strikeMinRadius = 1;
+        config.overloadSeconds = 0.5;
+        config.fuseSeconds = 0.25;
+        config.phoneFuseSeconds = 0.25;
+        config.overloadBreaksBlocks = false;
         SpyConfig.set(config);
     }
 
@@ -316,6 +321,70 @@ public class SpyGameTest implements FabricGameTest {
         ctx.runAtTick(6, () -> {
             String again = strike(caller, center.getX(), center.getZ(), 1);
             ctx.assertTrue(again.equals("strike_wait"), "a strike while recharging was " + again);
+            ctx.complete();
+        });
+    }
+
+    @GameTest(templateName = EMPTY_STRUCTURE)
+    public void cameraSelfDestructs(TestContext ctx) {
+        fastConfig();
+        FakePlayer owner = player(ctx, "Owner", new BlockPos(0, 1, 0));
+        FakePlayer hacker = player(ctx, "Hacker", new BlockPos(1, 1, 1));
+        give(hacker, SpyItems.GHOSTNET_CHIP);
+        String camera = cameraId(ctx, new BlockPos(1, 4, 5), owner);
+        int ticks = hack(hacker, "camera", camera, "overload").get("ticks").getAsInt();
+        ctx.runAtTick(ticks + 2, () -> {
+            ctx.expectBlock(TechBlocks.SECURITY_CAMERA, new BlockPos(1, 4, 5));
+            String again = refusal(() -> hack(hacker, "camera", camera, "overload"));
+            ctx.assertTrue(again.equals("already_armed"), "a second self-destruct was " + again);
+        });
+        ctx.runAtTick(ticks + 12, () -> {
+            ctx.expectBlock(Blocks.AIR, new BlockPos(1, 4, 5));
+            ctx.assertTrue(TechData.get(ctx.getWorld().getServer()).find(camera) == null, "the camera is still on its owner's list");
+            ctx.complete();
+        });
+    }
+
+    @GameTest(templateName = EMPTY_STRUCTURE)
+    public void phoneSelfDestructs(TestContext ctx) {
+        fastConfig();
+        FakePlayer hacker = player(ctx, "Hacker", new BlockPos(1, 1, 1));
+        FakePlayer victim = player(ctx, "Victim", new BlockPos(1, 1, 5));
+        give(hacker, SpyItems.GHOSTNET_CHIP);
+        give(victim, PhoneItems.PHONE);
+        String refused = refusal(() -> hack(hacker, "player", victim.getUuidAsString(), "overload"));
+        ctx.assertTrue(refused.equals("not_bugged"), "overloading a phone that isn't bugged was " + refused);
+        int bug = hack(hacker, "player", victim.getUuidAsString(), "bug").get("ticks").getAsInt();
+        SpyData data = SpyData.get(ctx.getWorld().getServer());
+        ctx.runAtTick(bug + 3, () -> {
+            ctx.assertTrue(data.bugged(hacker.getUuid(), victim.getUuid()), "no bug to start from");
+            int ticks = hack(hacker, "player", victim.getUuidAsString(), "overload").get("ticks").getAsInt();
+            ctx.runAtTick(bug + 3 + ticks + 12, () -> {
+                ctx.assertFalse(victim.getInventory().contains(new ItemStack(PhoneItems.PHONE)), "the phone survived");
+                ctx.assertFalse(data.bugged(hacker.getUuid(), victim.getUuid()), "a blown-up phone is still bugged");
+                ctx.complete();
+            });
+        });
+    }
+
+    @GameTest(templateName = EMPTY_STRUCTURE)
+    public void paperStormEmptiesThePrinter(TestContext ctx) {
+        fastConfig();
+        FakePlayer owner = player(ctx, "Owner", new BlockPos(0, 1, 0));
+        FakePlayer hacker = player(ctx, "Hacker", new BlockPos(1, 1, 1));
+        give(hacker, SpyItems.GHOSTNET_CHIP);
+        BlockPos relative = new BlockPos(1, 1, 5);
+        ctx.setBlockState(relative, TechBlocks.PRINTER.getDefaultState().with(PrinterBlock.FACING, Direction.NORTH));
+        BlockPos pos = ctx.getAbsolutePos(relative);
+        Devices.claim(ctx.getWorld(), pos, owner.getUuid(), TechData.Type.PRINTER);
+        PrinterBlockEntity printer = (PrinterBlockEntity) ctx.getWorld().getBlockEntity(pos);
+        printer.addPaper(4);
+        printer.addInk(8);
+        int paper = printer.paper();
+        String id = TechData.id(ctx.getWorld().getRegistryKey(), pos);
+        int ticks = hack(hacker, "printer", id, "storm").get("ticks").getAsInt();
+        ctx.runAtTick(ticks + 80, () -> {
+            ctx.assertTrue(paper - printer.paper() >= 3, "the storm printed only " + (paper - printer.paper()) + " pages");
             ctx.complete();
         });
     }

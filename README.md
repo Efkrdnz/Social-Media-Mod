@@ -4,7 +4,7 @@ A pixel-art phone for Minecraft (Fabric 1.21.1), and a social media add-on for i
 
 - **BlockPhone** (`phone/`): camera, gallery, notes, maps with a coordinate saver, a real browser and an in-game web. Other mods can add apps.
 - **BlockTech** (`tech/`): hardware for the phone. Security cameras you watch live and turn from your phone, with motion alerts; printers that print your photos as maps and posters; and the MinePro action camera, for filming yourself or strapping to your pets.
-- **Spy Tech** (`spy/`): hacker tools on top of BlockTech. The **GhostNet** app and a GhostNet Chip let you bug other players' phones, see through their eyes, ring and track them, hijack and jam security cameras, tap pet MinePros and make printers print junk. A Firewall Chip and a phone scan protect you. A Satellite Uplink calls in satellite strikes that blow craters in the map.
+- **Spy Tech** (`spy/`): hacker tools on top of BlockTech. The **GhostNet** app and a GhostNet Chip let you bug other players' phones, see through their eyes, ring and track them, hijack and jam security cameras, tap pet MinePros and make printers print junk, or make any of them self-destruct. A Firewall Chip and a phone scan protect you. A Satellite Uplink calls in satellite strikes that blow craters in the map.
 - **BlockSocial** (`social/`): Blockgram (share photos, like, comment), Messages (chat with players of your world) and BlockWeb (make little websites). Everything is saved in the world, no outside service.
 
 Status: early development. Working: the phone item, home screen, app API, **Camera** (photos and videos with sound, zoom, filters, selfie), **Gallery** (photos, videos and screenshots, viewer, video player, photo details), the **phone in hand** with a live screen and a minimap, **Maps** with saved places, **Notes**, **Settings** (wallpapers, notifications), the **App Store**, **Browser** (the real web, with the MCEF mod), **Blockgram**, **Messages** and **BlockWeb**. Want to make your own apps? See [docs/ADDONS.md](docs/ADDONS.md). See [docs/DESIGN.md](docs/DESIGN.md) for the plan.
@@ -179,10 +179,12 @@ Spy Tech needs BlockTech. It adds two chips and a Satellite Uplink (Tools tab) a
 
 | Target | Hack | Then |
 | --- | --- | --- |
-| A player's phone | **Plant bug** (4 s) | **Eyes**: watch live through their eyes, and **R** films it. **Ring**: their phone rings out loud for everyone nearby to hear. **Track**: a marker shows where they are, through walls, and points the way when they're off screen. **Remove bug**. |
-| Security camera | **Hijack** (3 s): watch and turn it for 3 minutes. **Jam** (2 s): for 2 minutes its owner sees only static and gets no motion alerts. | Inside a hijacked feed GhostNet keeps scanning from the camera's lens, so you can hack what the camera sees with 1 to 4. That includes the next camera, and you hop straight to it, or a player walking past. |
-| MinePro on a pet | **Tap feed** (3 s) | Watch from the pet's head for 3 minutes. |
-| Printer | **Print junk** (2 s) | It prints a page of static with HACKED across it, using the owner's paper and ink. |
+| A player's phone | **Plant bug** (4 s) | **Eyes**: watch live through their eyes, and **R** films it. **Ring**: their phone rings out loud for everyone nearby to hear. **Track**: a marker shows where they are, through walls, and points the way when they're off screen. **Self-destruct** (5 s): the phone overheats. Its owner gets a 4-second warning to throw it away (**Q**). If it's still in their pocket, it blows up on them; if they dropped it, it blows up where it landed; if they stashed it in a chest, it dies quietly. A blown-up phone loses every bug in it. **Remove bug** is in the app. |
+| Security camera | **Hijack** (3 s): watch and turn it for 3 minutes. **Jam** (2 s): for 2 minutes its owner sees only static and gets no motion alerts. **Self-destruct** (5 s): it sparks and beeps for 3 seconds, then explodes and takes a chunk of the wall with it. | Inside a hijacked feed GhostNet keeps scanning from the camera's lens, so you can hack what the camera sees with 1 to 4. That includes the next camera, and you hop straight to it, or a player walking past. |
+| MinePro on a pet | **Tap feed** (3 s). **Self-destruct** (5 s): the MinePro pops off the pet with a small bang that hurts it but doesn't break blocks. | Watch from the pet's head for 3 minutes. |
+| Printer | **Print junk** (2 s): one page. **Paper storm** (2 s): it prints junk every half second until it runs out of paper or ink. **Self-destruct** (5 s): it sparks, then explodes. | Pages of static with HACKED across them, using the owner's paper and ink. |
+
+Owners get a notification and a log entry when one of their devices is blown up or flooded with junk.
 
 **Being hacked.** The moment someone starts hacking your phone, a card at the top of your screen says someone is getting into your phone and shows how far along they are, while the screen edges glow red. Get out of range or behind a wall to cut them off. Without a Firewall Chip the source is "unknown"; with one, you see the hacker's name. Bugs are silent once planted. In GhostNet, **Scan for bugs** finds and removes every bug in your phone, and the hacker is told their bug was found. With a Firewall Chip the result also says who planted them. Owners get a notification when one of their cameras is hijacked or jammed, their printer is hacked or their pet's MinePro is tapped. **Your phone** keeps a log of all of it.
 
@@ -190,7 +192,7 @@ Spy Tech needs BlockTech. It adds two chips and a Satellite Uplink (Tools tab) a
 
 **GhostNet app.** Shows your bugged phones (Eyes, Ring, Track and Remove for each), the cameras and MinePros you control and how long you have left, a bug scan, and the log.
 
-Server settings are in `config/spytech.json`: range, how long each hack takes, how long hijacks and jams last, the firewall slowdown, the scan cooldown, and `hackPlayers` (set to false to protect players' phones while still allowing device hacks). For strikes: `satelliteStrikes` (turn them off), `strikeBreaksBlocks` (false keeps the damage but leaves the world alone), `strikeRange`, `strikeMinRadius`, `strikeMaxRadius`, `strikeWarningSeconds`, `strikeCooldownMinutes` and `strikeDamage`.
+Server settings are in `config/spytech.json`: range, how long each hack takes, how long hijacks and jams last, the firewall slowdown, the scan cooldown, and `hackPlayers` (set to false to protect players' phones while still allowing device hacks). For strikes: `satelliteStrikes` (turn them off), `strikeBreaksBlocks` (false keeps the damage but leaves the world alone), `strikeRange`, `strikeMinRadius`, `strikeMaxRadius`, `strikeWarningSeconds`, `strikeCooldownMinutes` and `strikeDamage`. For self-destruct: `selfDestruct` and `overloadPhones` (turn them off), `overloadSeconds`, `fuseSeconds`, `phoneFuseSeconds`, `overloadPower`, `phoneBlastPower`, `mineProPower`, `overloadBreaksBlocks` and `stormPages`.
 
 ![Hack mode](docs/images/spytech/hack_mode.png)
 ![Planting a bug](docs/images/spytech/breaching.png)
@@ -201,6 +203,10 @@ Server settings are in `config/spytech.json`: range, how long each hack takes, h
 ![Someone is hacking you](docs/images/spytech/intrusion.png)
 ![GhostNet app](docs/images/spytech/ghostnet_app.png)
 ![GhostNet: your phone's security](docs/images/spytech/ghostnet_security.png)
+![A printer's hacks](docs/images/spytech/printer_options.png)
+![A camera set to self-destruct](docs/images/spytech/camera_fuse.png)
+![It blew up](docs/images/spytech/camera_blown.png)
+![Your phone is overheating](docs/images/spytech/phone_overheating.png)
 ![Aiming a satellite strike](docs/images/spytech/satellite_map.png)
 ![The strike is marked](docs/images/spytech/strike_marked.png)
 ![Impact](docs/images/spytech/strike_impact.png)

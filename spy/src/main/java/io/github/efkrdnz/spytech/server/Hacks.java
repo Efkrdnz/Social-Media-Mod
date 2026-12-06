@@ -73,7 +73,8 @@ public final class Hacks {
             case "player/bug" -> config.bugSeconds;
             case "camera/hijack", "minepro/tap" -> config.hijackSeconds;
             case "camera/jam" -> config.jamSeconds;
-            case "printer/junk" -> config.junkSeconds;
+            case "printer/junk", "printer/storm" -> config.junkSeconds;
+            case "player/overload", "camera/overload", "printer/overload", "minepro/overload" -> config.overloadSeconds;
             default -> null;
         };
     }
@@ -92,6 +93,15 @@ public final class Hacks {
         if (kind.equals(Targets.PLAYER) && !config.hackPlayers) {
             throw new SpyServer.Refused("players_off");
         }
+        if (action.equals("overload") && (!config.selfDestruct || (kind.equals(Targets.PLAYER) && !config.overloadPhones))) {
+            throw new SpyServer.Refused("sabotage_off");
+        }
+        if (action.equals("overload") && Sabotage.armed(id)) {
+            throw new SpyServer.Refused("already_armed");
+        }
+        if (action.equals("storm") && Sabotage.storming(id)) {
+            throw new SpyServer.Refused("already_storming");
+        }
         Targets.Target target = Targets.find(server, kind, id);
         if (target == null) {
             throw new SpyServer.Refused("not_found");
@@ -109,8 +119,13 @@ public final class Hacks {
         if (!Targets.inSight(origin, target)) {
             throw new SpyServer.Refused("no_sight");
         }
-        if (kind.equals(Targets.PLAYER) && SpyData.get(server).bugged(hacker.getUuid(), target.owner())) {
+        boolean bugged = kind.equals(Targets.PLAYER) && SpyData.get(server).bugged(hacker.getUuid(), target.owner());
+        if (action.equals("bug") && bugged) {
             throw new SpyServer.Refused("already_bugged");
+        }
+        // Only a phone you're already inside can be overloaded.
+        if (kind.equals(Targets.PLAYER) && action.equals("overload") && !bugged) {
+            throw new SpyServer.Refused("not_bugged");
         }
         boolean firewall = Targets.firewalled(server, target);
         int ticks = config.ticks(seconds * (firewall ? config.firewallSlowdown : 1));
@@ -258,6 +273,11 @@ public final class Hacks {
                 }
                 logDevice(server, target, "junk");
             }
+            case "printer/storm" -> {
+                Sabotage.storm(target);
+                logDevice(server, target, "storm");
+            }
+            case "player/overload", "camera/overload", "printer/overload", "minepro/overload" -> Sabotage.arm(server, target, job.hacker());
             default -> {
                 return;
             }
@@ -274,7 +294,7 @@ public final class Hacks {
     }
 
     /** Tells a device's owner it was hacked, and writes it in their log. They don't learn who. */
-    private static void logDevice(MinecraftServer server, Targets.Target target, String what) {
+    static void logDevice(MinecraftServer server, Targets.Target target, String what) {
         SpyData.get(server).log(target.owner(), new SpyData.LogEntry(System.currentTimeMillis(), target.kind(), "",
                 what + "|" + target.name()));
         JsonObject body = new JsonObject();
@@ -369,7 +389,7 @@ public final class Hacks {
     }
 
     /** Prints one page of junk: static with HACKED across it. False when the printer is empty. */
-    private static boolean junk(Targets.Target target) {
+    static boolean junk(Targets.Target target) {
         if (!(target.world().getBlockEntity(target.block()) instanceof PrinterBlockEntity printer) || !printer.use(1)) {
             return false;
         }
@@ -394,5 +414,6 @@ public final class Hacks {
         access.clear();
         jams.clear();
         ringing.clear();
+        Sabotage.reset();
     }
 }

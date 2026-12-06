@@ -19,7 +19,9 @@ import io.github.efkrdnz.spytech.client.Tracking;
 import io.github.efkrdnz.spytech.item.SpyItems;
 import io.github.efkrdnz.spytech.server.Hacks;
 import io.github.efkrdnz.spytech.server.SpyServer;
+import io.github.efkrdnz.spytech.server.Sabotage;
 import io.github.efkrdnz.spytech.server.Strikes;
+import io.github.efkrdnz.spytech.server.Targets;
 import java.util.List;
 import java.util.UUID;
 import net.fabricmc.api.ClientModInitializer;
@@ -163,7 +165,24 @@ public class SpyDemo implements ClientModInitializer {
                 Strikes.call(alex, origin.getX() + 2, origin.getZ() + 3, 6);
             });
             case 1140 -> shot(client, "17_strike_warning");
-            case 1150 -> client.scheduleStop();
+            // Sabotage: a printer's options, a camera that blows up, and your own phone overheating.
+            case 1240 -> {
+                server.execute(() -> view(server, self, origin.add(0, 3, 0), Vec3d.ofCenter(printerPos)));
+                HackMode.toggle();
+            }
+            case 1290 -> shot(client, "18_printer_options");
+            case 1295 -> {
+                server.execute(() -> view(server, self, origin.add(0, 3, 0), Vec3d.ofCenter(cameraPos)));
+                act(client, "camera", "overload");
+            }
+            case 1420 -> shot(client, "19_camera_fuse");
+            case 1462 -> shot(client, "20_camera_blown");
+            case 1470 -> {
+                HackMode.toggle();
+                server.execute(() -> Sabotage.arm(server, Targets.find(server, Targets.PLAYER, self.toString()), alex.getUuid()));
+            }
+            case 1500 -> shot(client, "21_phone_overheating");
+            case 1600 -> client.scheduleStop();
             default -> {
             }
         }

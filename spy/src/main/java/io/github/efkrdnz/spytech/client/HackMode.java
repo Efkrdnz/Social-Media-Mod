@@ -217,15 +217,18 @@ public final class HackMode {
         if (target.mine()) {
             return List.of();
         }
+        Action overload = new Action("overload", true);
         return switch (target.kind()) {
             case "player" -> target.bugged()
-                    ? List.of(new Action("eyes", false), new Action("ring", false), new Action("track", false), new Action("unbug", false))
+                    ? List.of(new Action("eyes", false), new Action("ring", false), new Action("track", false), overload)
                     : List.of(new Action("bug", true));
             case "camera" -> target.access() > 0
-                    ? List.of(new Action("watch", false), new Action("jam", true))
-                    : List.of(new Action("hijack", true), new Action("jam", true));
-            case "minepro" -> target.access() > 0 ? List.of(new Action("watch", false)) : List.of(new Action("tap", true));
-            case "printer" -> List.of(new Action("junk", true));
+                    ? List.of(new Action("watch", false), new Action("jam", true), overload)
+                    : List.of(new Action("hijack", true), new Action("jam", true), overload);
+            case "minepro" -> target.access() > 0
+                    ? List.of(new Action("watch", false), overload)
+                    : List.of(new Action("tap", true), overload);
+            case "printer" -> List.of(new Action("junk", true), new Action("storm", true), overload);
             default -> List.of();
         };
     }
@@ -331,6 +334,15 @@ public final class HackMode {
         if (target.camera() && action.equals("hijack") && client.currentScreen instanceof HijackFeedScreen feed) {
             feed.hop(target);
         }
+    }
+
+    /** Something you set to self-destruct went off. */
+    static void boom(JsonObject json) {
+        boolean fizzled = json.has("fizzled") && json.get("fizzled").getAsBoolean();
+        toast(fizzled ? "cross" : "warn", fizzled ? Hud.MUTED : Hud.DANGER,
+                Text.translatable(fizzled ? "spytech.toast.fizzled" : "spytech.toast.boom"),
+                Text.literal(json.get("name").getAsString()));
+        scanTicks = 99;
     }
 
     static void failed(JsonObject json) {

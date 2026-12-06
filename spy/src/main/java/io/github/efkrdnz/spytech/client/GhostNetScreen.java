@@ -195,6 +195,13 @@ public class GhostNetScreen extends ScrollingAppScreen {
         }
         for (LogLine line : log) {
             boolean cleaned = line.kind().equals("bug_removed");
+            if (line.kind().equals("phone_blown")) {
+                Hud.icon(ctx, "phone", left + 6, y, Hud.DANGER);
+                y += drawWrapped(ctx, describe(line), left + 19, y, width - 24, TEXT);
+                ctx.drawText(textRenderer, ago(now - line.time()), left + 19, y, MUTED, false);
+                y += 14;
+                continue;
+            }
             Hud.icon(ctx, cleaned ? "check" : "warn", left + 6, y, cleaned ? Hud.OWNED : Hud.WARN);
             y += drawWrapped(ctx, describe(line), left + 19, y, width - 24, TEXT);
             ctx.drawText(textRenderer, ago(now - line.time()), left + 19, y, MUTED, false);
@@ -204,7 +211,7 @@ public class GhostNetScreen extends ScrollingAppScreen {
     }
 
     private int drawBug(DrawContext ctx, Bug bug, int left, int y, int width, int mouseX, int mouseY) {
-        int cardH = 50;
+        int cardH = 65;
         if (visible(y, cardH)) {
             ctx.fill(left + 4, y, left + width - 4, y + cardH - 2, CARD);
             Hud.icon(ctx, "phone", left + 7, y + 3, bug.online() ? Hud.OWNED : Hud.DIM);
@@ -244,6 +251,19 @@ public class GhostNetScreen extends ScrollingAppScreen {
                 }
             });
         }
+        // Self-destruct, on its own row: it needs you to see them, like any hack.
+        int sy = y + 46;
+        PixelButton boom = new PixelButton(left + 8, sy, width - 16, 13);
+        if (visible(sy, 13)) {
+            boom.draw(ctx, textRenderer, Text.translatable("spytech.action.overload"), bug.online() ? 0xFF8A2A24 : 0xFF3A3A44,
+                    hovered(boom.x(), boom.y(), boom.width(), boom.height(), mouseX, mouseY) ? mouseX : -1, mouseY);
+        }
+        hit(boom.x(), boom.y(), boom.width(), boom.height(), () -> {
+            if (bug.online()) {
+                PhoneSounds.click();
+                HackMode.act(target, new HackMode.Action("overload", true), null);
+            }
+        });
         return y + cardH;
     }
 
@@ -298,6 +318,7 @@ public class GhostNetScreen extends ScrollingAppScreen {
         return switch (line.kind()) {
             case "intrusion" -> Text.translatable("spytech.log.intrusion", who);
             case "bug_removed" -> Text.translatable("spytech.log.bug_removed", who);
+            case "phone_blown" -> Text.translatable("spytech.log.phone_blown");
             default -> {
                 String[] parts = line.what().split("\\|", 2);
                 yield Text.translatable("spytech.log.device." + parts[0], parts.length > 1 ? parts[1] : "");

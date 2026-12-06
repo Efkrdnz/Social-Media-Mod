@@ -45,6 +45,7 @@ public final class HackOverlay {
         }
         drawIntrusion(ctx, client, w, h);
         drawStrike(ctx, client, w, h);
+        drawOverheat(ctx, client, w, h);
         if (!clear) {
             return;
         }
@@ -202,8 +203,10 @@ public final class HackOverlay {
         int ry = y + 36;
         if (!target.mine()) {
             for (int i = 0; i < actions.size(); i++) {
+                boolean usable = target.sight() || !actions.get(i).hack();
+                boolean danger = actions.get(i).key().equals("overload");
                 Hud.keyHint(ctx, font, String.valueOf(i + 1), actions.get(i).label(), x + 8, ry,
-                        target.sight() || !actions.get(i).hack() ? Hud.TEXT : Hud.DIM);
+                        !usable ? Hud.DIM : danger ? Hud.DANGER : Hud.TEXT);
                 ry += 14;
             }
         }
@@ -271,6 +274,40 @@ public final class HackOverlay {
         float p = MathHelper.clamp((now - intrusion.startedAt()) / (intrusion.ticks() * 50f), 0, 1);
         Hud.bar(ctx, x + 24, y + 30, pw - 32, p, Hud.DANGER);
         ctx.drawText(font, hint, x + 24, y + 36, Hud.DIM, false);
+    }
+
+    // ---- Your phone is about to blow --------------------------------------------------------------
+
+    /** Someone set your phone to self-destruct: throw it away before the count runs out. */
+    private static void drawOverheat(DrawContext ctx, MinecraftClient client, int w, int h) {
+        TextRenderer font = client.textRenderer;
+        long now = System.currentTimeMillis();
+        SpyClient.Overheat heat = SpyClient.overheat();
+        if (heat == null) {
+            long since = now - SpyClient.overheatEndedAt();
+            if (since < 2_500 && client.currentScreen == null && SpyClient.overheatSaved()) {
+                float alpha = since > 2_000 ? (2_500 - since) / 500f : 1;
+                Hud.toast(ctx, font, w / 2, 12, "check", Hud.OWNED, Text.translatable("spytech.overheat.saved"), null, alpha);
+            }
+            return;
+        }
+        long left = Math.max(0, heat.endsAt() - now);
+        float pulse = 0.5f + 0.3f * (float) Math.sin(now / 90.0);
+        Hud.vignette(ctx, Hud.VIGNETTE_GLOW, w, h, Hud.alpha(0xFFF08030, pulse));
+        Text title = Text.translatable("spytech.overheat.title");
+        Text detail = Text.translatable("spytech.overheat.detail", client.options.dropKey.getBoundKeyLocalizedText());
+        String seconds = String.valueOf((int) Math.ceil(left / 1000.0));
+        int pw = Math.max(font.getWidth(title) + 8 + font.getWidth(seconds), font.getWidth(detail)) + 24 + 16;
+        int x = w / 2 - pw / 2;
+        int y = SpyClient.intrusion() != null ? 66 : 12;
+        Hud.panel(ctx, x, y, pw, 40);
+        int shake = (now / 40) % 3 == 0 ? 1 : (now / 40) % 3 == 1 ? -1 : 0;
+        Hud.icon(ctx, "phone", x + 9 + shake, y + 8, Hud.DANGER);
+        ctx.drawText(font, title, x + 24, y + 7, Hud.TEXT, false);
+        ctx.drawText(font, seconds, x + pw - 9 - font.getWidth(seconds), y + 7, Hud.DANGER, false);
+        ctx.drawText(font, detail, x + 24, y + 18, Hud.WARN, false);
+        float total = Math.max(1, heat.endsAt() - heat.startedAt());
+        Hud.bar(ctx, x + 24, y + 31, pw - 32, 1 - MathHelper.clamp(left / total, 0, 1), Hud.DANGER);
     }
 
     // ---- A satellite strike is coming ------------------------------------------------------------
