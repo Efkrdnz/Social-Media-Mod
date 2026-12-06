@@ -23,6 +23,7 @@ import net.minecraft.util.Identifier;
 public final class TechClient {
     public static final Identifier CAMERAS_APP = BlockTech.id("cameras");
     public static final Identifier PRINT_APP = BlockTech.id("print");
+    public static final Identifier MINEPRO_APP = BlockTech.id("minepro");
     private static final long TIMEOUT_MS = 15_000;
 
     private static final Map<Integer, Pending> pending = new HashMap<>();
@@ -31,6 +32,8 @@ public final class TechClient {
     private static boolean loaded;
     /** Motion alerts not yet looked at, for the app's badge. */
     private static int unseenAlerts;
+    /** Network ids of the entities in this world that wear a MinePro. */
+    private static final java.util.Set<Integer> petCamIds = new java.util.HashSet<>();
 
     private record Pending(CompletableFuture<JsonObject> future, long sentAt) {
     }
@@ -41,8 +44,12 @@ public final class TechClient {
     static void init() {
         ClientPlayNetworking.registerGlobalReceiver(TechPayloads.Response.ID, (payload, context) -> onResponse(payload));
         ClientPlayNetworking.registerGlobalReceiver(TechPayloads.Event.ID, (payload, context) -> onEvent(payload));
-        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> client.execute(TechClient::reset));
+        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> client.execute(() -> {
+            MineProRecorder.cancel();
+            reset();
+        }));
         ClientTickEvents.END_CLIENT_TICK.register(client -> expireRequests());
+        io.github.efkrdnz.blocktech.BlockTech.clientPetCams = petCamIds::contains;
     }
 
     /** False on servers without BlockTech, or when not in a world. */
@@ -65,10 +72,23 @@ public final class TechClient {
 
     public static void seenAlerts() {
         unseenAlerts = 0;
+        petCamIds.clear();
     }
 
     public static List<TechDevice> cameras() {
         return devices.stream().filter(TechDevice::camera).toList();
+    }
+
+    public static List<TechDevice> petCams() {
+        return devices.stream().filter(TechDevice::petCam).toList();
+    }
+
+    public static boolean wearsMinePro(int entityId) {
+        return petCamIds.contains(entityId);
+    }
+
+    public static java.util.Set<Integer> petCamIds() {
+        return petCamIds;
     }
 
     public static List<TechDevice> printers() {
@@ -134,6 +154,13 @@ public final class TechClient {
             BlockTech.LOGGER.warn("Bad BlockTech event {}", event.type());
             return;
         }
+        if (event.type().equals("pet_cams")) {
+            petCamIds.clear();
+            for (JsonElement id : json.getAsJsonArray("ids")) {
+                petCamIds.add(id.getAsInt());
+            }
+            return;
+        }
         if (event.type().equals("motion")) {
             String camera = json.get("camera").getAsString();
             String what = json.get("what").getAsString();
@@ -167,5 +194,6 @@ public final class TechClient {
         devices.clear();
         loaded = false;
         unseenAlerts = 0;
+        petCamIds.clear();
     }
 }

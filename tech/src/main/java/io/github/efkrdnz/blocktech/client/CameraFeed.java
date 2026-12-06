@@ -23,13 +23,48 @@ public final class CameraFeed {
     private static float zoom = 1;
     @Nullable
     private static Entity eye;
+    /** The pet whose MinePro is being watched, when the feed follows an entity. */
+    @Nullable
+    private static Entity following;
     private static boolean hudWasHidden;
 
     private CameraFeed() {
     }
 
     public static boolean active() {
-        return watching != null;
+        return watching != null || following != null;
+    }
+
+    @Nullable
+    public static Entity following() {
+        return following;
+    }
+
+    /** Where a MinePro on this pet sits: on top of its head, a little forward. */
+    public static Vec3d petLens(Entity pet, float tickDelta) {
+        float yaw = petYaw(pet, tickDelta);
+        Vec3d forward = Vec3d.fromPolar(0, yaw);
+        return pet.getLerpedPos(tickDelta)
+                .add(0, pet.getStandingEyeHeight() + Math.max(0.25, pet.getHeight() * 0.25), 0)
+                .add(forward.multiply(pet.getWidth() * 0.6));
+    }
+
+    public static float petYaw(Entity pet, float tickDelta) {
+        return pet instanceof net.minecraft.entity.LivingEntity living
+                ? net.minecraft.util.math.MathHelper.lerpAngleDegrees(tickDelta, living.prevHeadYaw, living.headYaw)
+                : pet.getYaw(tickDelta);
+    }
+
+    /** Shows the world from the MinePro on this pet, moving with it. Call every frame. */
+    public static void follow(Entity pet, float lensZoom) {
+        MinecraftClient client = MinecraftClient.getInstance();
+        if (client.world == null || client.player == null || pet.isRemoved()) {
+            stop();
+            return;
+        }
+        Vec3d lens = petLens(pet, 1);
+        show(null, lens, petYaw(pet, 1), pet.getPitch(), lensZoom);
+        following = pet;
     }
 
     @Nullable
@@ -54,15 +89,16 @@ public final class CameraFeed {
     }
 
     /** Shows the world from this camera. Call every frame the feed is up. */
-    public static void show(BlockPos camera, Vec3d lensPos, float lensYaw, float lensPitch, float lensZoom) {
+    public static void show(@Nullable BlockPos camera, Vec3d lensPos, float lensYaw, float lensPitch, float lensZoom) {
         MinecraftClient client = MinecraftClient.getInstance();
         if (client.world == null || client.player == null) {
             stop();
             return;
         }
-        if (watching == null) {
+        if (!active()) {
             hudWasHidden = client.options.hudHidden;
         }
+        following = null;
         if (eye == null || eye.getWorld() != client.world) {
             eye = EntityType.MARKER.create(client.world);
         }
@@ -90,11 +126,12 @@ public final class CameraFeed {
 
     /** Back to the player's own eyes. Safe to call when no feed is up. */
     public static void stop() {
-        if (watching == null) {
+        if (!active()) {
             return;
         }
         MinecraftClient client = MinecraftClient.getInstance();
         watching = null;
+        following = null;
         zoom = 1;
         client.options.hudHidden = hudWasHidden;
         client.gameRenderer.setBlockOutlineEnabled(true);
@@ -106,7 +143,7 @@ public final class CameraFeed {
 
     /** Puts the view back if the feed screen went away without saying so. */
     static void tick(MinecraftClient client) {
-        if (watching != null && !(client.currentScreen instanceof CameraFeedScreen)) {
+        if (active() && !(client.currentScreen instanceof CameraFeedScreen) && !(client.currentScreen instanceof PetFeedScreen)) {
             stop();
         }
     }

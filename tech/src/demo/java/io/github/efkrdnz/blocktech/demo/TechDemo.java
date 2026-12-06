@@ -7,6 +7,9 @@ import io.github.efkrdnz.blocktech.block.SecurityCameraBlock;
 import io.github.efkrdnz.blocktech.block.TechBlocks;
 import io.github.efkrdnz.blocktech.client.CameraFeedScreen;
 import io.github.efkrdnz.blocktech.client.CamerasScreen;
+import io.github.efkrdnz.blocktech.client.MineProRecorder;
+import io.github.efkrdnz.blocktech.client.MineProScreen;
+import io.github.efkrdnz.blocktech.client.PetFeedScreen;
 import io.github.efkrdnz.blocktech.client.PrintScreen;
 import io.github.efkrdnz.blocktech.client.TechClient;
 import io.github.efkrdnz.blocktech.server.TechData;
@@ -126,7 +129,30 @@ public class TechDemo implements ClientModInitializer {
             case 545 -> client.setScreen(new io.github.efkrdnz.blocktech.client.CameraSettingsScreen(
                     new CamerasScreen(null), TechClient.cameras().get(0)));
             case 565 -> shot(client, "12_settings");
-            case 575 -> client.scheduleStop();
+            case 570 -> {
+                client.setScreen(null);
+                server.execute(() -> mineProScene(server, self));
+            }
+            case 610 -> shot(client, "13_dog_minepro");
+            case 615 -> {
+                feed = new CameraFeedScreen(new CamerasScreen(null), new ArrayList<>(TechClient.cameras()), 0);
+                client.setScreen(feed);
+                feed.setView(168.7f, 10.5f, 4f);
+            }
+            case 650 -> shot(client, "14_wearing_minepro");
+            case 655 -> client.setScreen(new MineProScreen(null));
+            case 680 -> shot(client, "15_minepro_app");
+            case 685 -> MineProRecorder.toggleSelf(); // film yourself, with the phone open
+            case 715 -> client.setScreen(new PhoneHomeScreen());
+            case 735 -> shot(client, "16_filming_self");
+            case 760 -> client.setScreen(null);
+            case 800 -> MineProRecorder.toggleSelf();
+            case 805 -> client.setScreen(new PetFeedScreen(new MineProScreen(null), new ArrayList<>(TechClient.petCams()), 0));
+            case 840 -> shot(client, "17_dog_feed");
+            case 845 -> ((PetFeedScreen) client.currentScreen).record();
+            case 905 -> ((PetFeedScreen) client.currentScreen).record();
+            case 910 -> client.setScreen(null);
+            case 1000 -> client.scheduleStop();
             default -> {
             }
         }
@@ -197,6 +223,23 @@ public class TechDemo implements ClientModInitializer {
         player.getInventory().setStack(3, new ItemStack(Items.PAPER, 64));
         player.getInventory().selectedSlot = 1;
         player.networkHandler.requestTeleport(o.getX() + 0.5, o.getY(), o.getZ() - 2.5, -20, 12);
+    }
+
+    /** A MinePro on your head and one on a dog. */
+    private void mineProScene(MinecraftServer server, UUID self) {
+        ServerPlayerEntity player = server.getPlayerManager().getPlayer(self);
+        ServerWorld world = player.getServerWorld();
+        player.equipStack(net.minecraft.entity.EquipmentSlot.HEAD, new ItemStack(TechBlocks.MINE_PRO));
+        net.minecraft.entity.passive.WolfEntity dog = EntityType.WOLF.create(world);
+        dog.refreshPositionAndAngles(origin.add(1, 0, 1).toCenterPos().add(0, -0.5, 0), 160, 0);
+        dog.setHeadYaw(160);
+        dog.setBodyYaw(160);
+        dog.setOwner(player);
+        dog.setTamed(true, true);
+        dog.setAiDisabled(true);
+        world.spawnEntity(dog);
+        io.github.efkrdnz.blocktech.server.PetCams.attach(player, dog, new ItemStack(TechBlocks.MINE_PRO));
+        player.networkHandler.requestTeleport(origin.getX() + 0.5, origin.getY(), origin.getZ() - 2.5, -15, 25);
     }
 
     private static void name(ServerWorld world, BlockPos pos, UUID owner, TechData.Type type, String name) {

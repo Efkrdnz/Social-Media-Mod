@@ -16,6 +16,8 @@ public class BlockTechClient implements ClientModInitializer {
     public void onInitializeClient() {
         TechClient.init();
         ClientTickEvents.END_CLIENT_TICK.register(CameraFeed::tick);
+        TechClientKeys.register();
+        PetCamRenderer.register();
         ModelLoadingPlugin.register(context -> context.addModels(CameraHeadRenderer.HEAD_MODEL));
         BlockEntityRendererFactories.register(TechBlocks.SECURITY_CAMERA_ENTITY, CameraHeadRenderer::new);
         BlockRenderLayerMap.INSTANCE.putBlock(TechBlocks.SECURITY_CAMERA, RenderLayer.getCutout());
@@ -31,6 +33,11 @@ public class BlockTechClient implements ClientModInitializer {
         PhoneApps.builder(TechClient.PRINT_APP, Text.translatable("app.blocktech.print"),
                         BlockTech.id("textures/gui/app/print.png"))
                 .screen(PrintScreen::new)
+                .register();
+        PhoneApps.builder(TechClient.MINEPRO_APP, Text.translatable("app.blocktech.minepro"),
+                        BlockTech.id("textures/gui/app/minepro.png"))
+                .screen(MineProScreen::new)
+                .notifications()
                 .register();
     }
 }

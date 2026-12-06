@@ -152,6 +152,23 @@ public final class TechServer {
             }
             list.add(entry);
         }
+        data.petCams.forEach((pet, cam) -> {
+            if (!cam.owner.equals(player.getUuid())) {
+                return;
+            }
+            JsonObject entry = new JsonObject();
+            entry.addProperty("id", "pet|" + pet);
+            entry.addProperty("type", "minepro");
+            entry.addProperty("name", cam.name);
+            net.minecraft.entity.Entity entity = PetCams.find(player.getServer(), pet);
+            entry.addProperty("online", entity != null);
+            entry.addProperty("dim", (entity == null ? player.getWorld() : entity.getWorld()).getRegistryKey().getValue().toString());
+            entry.addProperty("x", entity == null ? 0 : entity.getBlockX());
+            entry.addProperty("y", entity == null ? 0 : entity.getBlockY());
+            entry.addProperty("z", entity == null ? 0 : entity.getBlockZ());
+            entry.addProperty("entity", entity == null ? -1 : entity.getId());
+            list.add(entry);
+        });
         JsonObject out = new JsonObject();
         out.add("devices", list);
         return out;

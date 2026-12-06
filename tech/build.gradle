@@ -62,6 +62,8 @@ loom {
             name 'Tech Demo'
             source sourceSets.demo
             programArgs '--width', '1280', '--height', '720'
+            // Use this machine's FFmpeg for MinePro videos instead of downloading one.
+            vmArg '-Dblockphone.ffmpeg=/usr/bin/ffmpeg'
             runDir 'build/demo'
         }
     }

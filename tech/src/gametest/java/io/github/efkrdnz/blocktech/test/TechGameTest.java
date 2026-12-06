@@ -198,4 +198,62 @@ public class TechGameTest implements FabricGameTest {
         ctx.assertTrue(MotionAlerts.spot(ctx.getWorld(), camera, device) == null, "but not through a wall");
         ctx.complete();
     }
+
+    private static net.minecraft.entity.passive.WolfEntity tamedWolf(TestContext ctx, ServerPlayerEntity owner) {
+        net.minecraft.entity.passive.WolfEntity wolf = ctx.spawnEntity(EntityType.WOLF, 2, 1, 2);
+        wolf.setAiDisabled(true);
+        wolf.setOwner(owner);
+        wolf.setTamed(true, true);
+        return wolf;
+    }
+
+    @GameTest(templateName = EMPTY_STRUCTURE)
+    public void mineProStrapsToYourOwnPetOnly(TestContext ctx) {
+        FakePlayer owner = player(ctx, "Owner");
+        FakePlayer stranger = player(ctx, "Stranger");
+        net.minecraft.entity.passive.WolfEntity wolf = tamedWolf(ctx, owner);
+        TechData data = TechData.get(ctx.getWorld().getServer());
+
+        net.minecraft.item.ItemStack theirs = new net.minecraft.item.ItemStack(TechBlocks.MINE_PRO);
+        ctx.assertEquals(net.minecraft.util.ActionResult.FAIL,
+                io.github.efkrdnz.blocktech.server.PetCams.attach(stranger, wolf, theirs), "not on someone else's dog");
+        ctx.assertEquals(1, theirs.getCount(), "the stranger keeps their MinePro");
+
+        net.minecraft.item.ItemStack mine = new net.minecraft.item.ItemStack(TechBlocks.MINE_PRO);
+        ctx.assertEquals(net.minecraft.util.ActionResult.SUCCESS,
+                io.github.efkrdnz.blocktech.server.PetCams.attach(owner, wolf, mine), "on your own dog, yes");
+        ctx.assertTrue(mine.isEmpty(), "the MinePro moved from the hand to the dog");
+        ctx.assertTrue(data.petCams.containsKey(wolf.getUuid()), "and the world remembers it");
+
+        TechServer.forgetCooldowns(owner.getUuid());
+        JsonObject devices = TechServer.dispatch(owner, "devices", new JsonObject());
+        boolean listed = false;
+        for (var entry : devices.getAsJsonArray("devices")) {
+            JsonObject device = entry.getAsJsonObject();
+            if (device.get("type").getAsString().equals("minepro")) {
+                listed = device.get("entity").getAsInt() == wolf.getId() && device.get("online").getAsBoolean();
+            }
+        }
+        ctx.assertTrue(listed, "the phone lists the dog's MinePro, ready to watch");
+
+        io.github.efkrdnz.blocktech.server.PetCams.detach(owner, wolf);
+        ctx.assertTrue(!data.petCams.containsKey(wolf.getUuid()), "taken off again");
+        ctx.assertTrue(owner.getInventory().contains(new net.minecraft.item.ItemStack(TechBlocks.MINE_PRO)), "back in the inventory");
+        ctx.complete();
+    }
+
+    @GameTest(templateName = EMPTY_STRUCTURE)
+    public void mineProDropsWhenThePetDies(TestContext ctx) {
+        FakePlayer owner = player(ctx, "Owner");
+        net.minecraft.entity.passive.WolfEntity wolf = tamedWolf(ctx, owner);
+        io.github.efkrdnz.blocktech.server.PetCams.attach(owner, wolf, new net.minecraft.item.ItemStack(TechBlocks.MINE_PRO));
+        wolf.kill();
+        ctx.runAtTick(3, () -> {
+            ctx.assertTrue(!TechData.get(ctx.getWorld().getServer()).petCams.containsKey(wolf.getUuid()), "the camera is off the pet");
+            List<ItemEntity> drops = ctx.getWorld().getEntitiesByClass(ItemEntity.class, new Box(wolf.getBlockPos()).expand(3),
+                    item -> item.getStack().isOf(TechBlocks.MINE_PRO));
+            ctx.assertEquals(1, drops.size(), "and lies on the ground to pick up");
+            ctx.complete();
+        });
+    }
 }

@@ -14,6 +14,9 @@ public class BlockTech implements ModInitializer {
     public static final String MOD_ID = "blocktech";
     public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
 
+    /** Set by the client: whether the entity with this network id wears a MinePro. */
+    public static java.util.function.IntPredicate clientPetCams = id -> false;
+
     public static Identifier id(String path) {
         return Identifier.of(MOD_ID, path);
     }
@@ -24,6 +27,7 @@ public class BlockTech implements ModInitializer {
         TechPayloads.register();
         TechServer.register();
         MotionAlerts.register();
+        io.github.efkrdnz.blocktech.server.PetCams.register();
         LOGGER.info("BlockTech initialized");
     }
 }

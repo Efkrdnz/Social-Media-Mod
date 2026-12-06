@@ -3,7 +3,7 @@
 A pixel-art phone for Minecraft (Fabric 1.21.1), and a social media add-on for it.
 
 - **BlockPhone** (`phone/`): camera, gallery, notes, maps with a coordinate saver, a real browser and an in-game web. Other mods can add apps.
-- **BlockTech** (`tech/`): hardware for the phone. Security cameras you watch live and turn from your phone, with motion alerts, and printers that print your photos as maps and posters.
+- **BlockTech** (`tech/`): hardware for the phone. Security cameras you watch live and turn from your phone, with motion alerts; printers that print your photos as maps and posters; and the MinePro action camera, for filming yourself or strapping to your pets.
 - **BlockSocial** (`social/`): Blockgram (share photos, like, comment), Messages (chat with players of your world) and BlockWeb (make little websites). Everything is saved in the world, no outside service.
 
 Status: early development. Working: the phone item, home screen, app API, **Camera** (photos and videos with sound, zoom, filters, selfie), **Gallery** (photos, videos and screenshots, viewer, video player, photo details), the **phone in hand** with a live screen and a minimap, **Maps** with saved places, **Notes**, **Settings** (wallpapers, notifications), the **App Store**, **Browser** (the real web, with the MCEF mod), **Blockgram**, **Messages** and **BlockWeb**. Want to make your own apps? See [docs/ADDONS.md](docs/ADDONS.md). See [docs/DESIGN.md](docs/DESIGN.md) for the plan.
@@ -141,6 +141,20 @@ Only the person who placed a camera or printer sees it on their phone and can co
 ![Live feed from a ceiling camera](docs/images/blocktech/feed_ceiling.png)
 ![Print app](docs/images/blocktech/print_app.png)
 ![A printed 2×2 poster in item frames](docs/images/blocktech/poster.png)
+
+### MinePro action camera
+
+**MinePro** (iron ingots around a glass pane, over iron, redstone and iron). It has two uses:
+
+- **Wear it** (use it, or put it in the helmet slot). Press **F7**, or Record in the **MinePro** app, to film yourself. It works like a screen recorder (OBS): the video contains exactly what is on your screen, including the world, the hotbar, chat, and the phone whenever you use it. A small REC light and timer appear in the top-right corner while filming, but they're drawn after each frame is taken, so they don't appear in the video. Filming stops if you take the MinePro off.
+- **Strap it to a pet.** Use it on a tamed pet you own (a dog, cat, parrot, horse, and so on). Everyone sees the camera on the pet's head. In the MinePro app, tap the pet to watch live from its head as it moves and looks around. Scroll to zoom, press **R** to film, and press Q/E to switch between pets. To take it off, sneak and use an empty hand on the pet. If the pet dies, the MinePro drops.
+
+You can also press **R** (or the red button) in a security camera feed to film it. Feed videos contain only the camera's picture, not the phone frame around it. All videos go to the phone's **Gallery** with the game's sound (and the microphone, if it's turned on in the Camera app). Long recordings are saved in 3-minute parts.
+
+![MinePro app](docs/images/blocktech/minepro_app.png)
+![A dog wearing a MinePro](docs/images/blocktech/minepro_on_dog.png)
+![Watching from the dog's MinePro](docs/images/blocktech/minepro_dog_feed.png)
+![A frame of MinePro footage: the phone, as you saw it](docs/images/blocktech/minepro_footage_phone.png)
 
 Tests and a scripted screenshot tour:
 

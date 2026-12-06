@@ -6,7 +6,8 @@
   "client": [
     "client.CameraMixin",
     "client.GameRendererMixin",
-    "client.WorldRendererMixin"
+    "client.WorldRendererMixin",
+    "client.EntityRenderDispatcherMixin"
   ],
   "injectors": {
     "defaultRequire": 1

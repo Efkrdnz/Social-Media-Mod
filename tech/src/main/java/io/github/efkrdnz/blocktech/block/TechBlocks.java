@@ -34,6 +34,9 @@ public final class TechBlocks {
     public static final Item PRINTER_ITEM = Registry.register(Registries.ITEM, BlockTech.id("printer"),
             new BlockItem(PRINTER, new Item.Settings()));
 
+    public static final Item MINE_PRO = Registry.register(Registries.ITEM, BlockTech.id("mine_pro"),
+            new io.github.efkrdnz.blocktech.item.MineProItem(new Item.Settings().maxCount(1)));
+
     public static final BlockEntityType<SecurityCameraBlockEntity> SECURITY_CAMERA_ENTITY = Registry.register(
             Registries.BLOCK_ENTITY_TYPE, BlockTech.id("security_camera"),
             BlockEntityType.Builder.create(SecurityCameraBlockEntity::new, SECURITY_CAMERA).build(null));
@@ -50,6 +53,7 @@ public final class TechBlocks {
             entries.add(SECURITY_CAMERA_ITEM);
             entries.add(PRINTER_ITEM);
         });
+        ItemGroupEvents.modifyEntriesEvent(ItemGroups.TOOLS).register(entries -> entries.add(MINE_PRO));
         ItemGroupEvents.modifyEntriesEvent(ItemGroups.FUNCTIONAL).register(entries -> {
             entries.add(SECURITY_CAMERA_ITEM);
             entries.add(PRINTER_ITEM);

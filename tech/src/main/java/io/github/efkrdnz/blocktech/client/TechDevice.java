@@ -11,7 +11,7 @@ import net.minecraft.world.World;
 /** One of the player's devices, as the server last described it. */
 public record TechDevice(String id, String type, String name, RegistryKey<World> dimension, BlockPos pos,
                          boolean online, Direction facing, float yaw, float pitch, boolean alerts,
-                         int paper, int ink) {
+                         int paper, int ink, int entity) {
     public static TechDevice of(JsonObject json) {
         Direction facing = json.has("facing") ? Direction.byName(json.get("facing").getAsString()) : null;
         return new TechDevice(
@@ -26,11 +26,17 @@ public record TechDevice(String id, String type, String name, RegistryKey<World>
                 json.has("pitch") ? json.get("pitch").getAsFloat() : 0,
                 !json.has("alerts") || json.get("alerts").getAsBoolean(),
                 json.has("paper") ? json.get("paper").getAsInt() : 0,
-                json.has("ink") ? json.get("ink").getAsInt() : 0);
+                json.has("ink") ? json.get("ink").getAsInt() : 0,
+                json.has("entity") ? json.get("entity").getAsInt() : -1);
     }
 
     public boolean camera() {
         return type.equals("camera");
+    }
+
+    /** A MinePro strapped to a pet. */
+    public boolean petCam() {
+        return type.equals("minepro");
     }
 
     public boolean printer() {

@@ -69,6 +69,19 @@ public final class TechData extends PersistentState {
     private final Map<String, Device> devices = new LinkedHashMap<>();
     /** Last known name of every player, to say whose a device is. */
     public final Map<UUID, String> playerNames = new HashMap<>();
+    /** MinePros strapped to pets: by the pet's UUID. */
+    public final Map<UUID, PetCam> petCams = new java.util.LinkedHashMap<>();
+
+    /** A MinePro on a pet: whose it is and what it's called. */
+    public static final class PetCam {
+        public final UUID owner;
+        public String name;
+
+        public PetCam(UUID owner, String name) {
+            this.owner = owner;
+            this.name = name;
+        }
+    }
 
     public static TechData get(MinecraftServer server) {
         return server.getOverworld().getPersistentStateManager().getOrCreate(TYPE, BlockTech.MOD_ID);
@@ -157,6 +170,15 @@ public final class TechData extends PersistentState {
             names.add(entry);
         });
         nbt.put("players", names);
+        NbtList pets = new NbtList();
+        petCams.forEach((pet, cam) -> {
+            NbtCompound entry = new NbtCompound();
+            entry.putUuid("pet", pet);
+            entry.putUuid("owner", cam.owner);
+            entry.putString("name", cam.name);
+            pets.add(entry);
+        });
+        nbt.put("pet_cams", pets);
         return nbt;
     }
 
@@ -177,6 +199,10 @@ public final class TechData extends PersistentState {
         for (NbtElement element : nbt.getList("players", NbtElement.COMPOUND_TYPE)) {
             NbtCompound entry = (NbtCompound) element;
             data.playerNames.put(entry.getUuid("id"), entry.getString("name"));
+        }
+        for (NbtElement element : nbt.getList("pet_cams", NbtElement.COMPOUND_TYPE)) {
+            NbtCompound entry = (NbtCompound) element;
+            data.petCams.put(entry.getUuid("pet"), new PetCam(entry.getUuid("owner"), entry.getString("name")));
         }
         return data;
     }

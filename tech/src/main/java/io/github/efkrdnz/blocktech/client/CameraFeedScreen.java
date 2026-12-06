@@ -11,7 +11,6 @@ import net.minecraft.client.util.InputUtil;
 import net.minecraft.text.Text;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
-import net.minecraft.util.math.random.Random;
 import org.lwjgl.glfw.GLFW;
 
 /**
@@ -23,9 +22,7 @@ public class CameraFeedScreen extends Screen {
     private static final float KEY_TURN_SPEED = 70; // degrees per second
     private static final float DRAG_SPEED = 0.35f;
     private static final long AIM_SEND_MS = 100;
-    private static final int BEZEL = 0xFF101014;
-    private static final int OUTSIDE = 0xE0000000;
-    private static final int GREEN = 0xFF7CFFA0;
+            private static final int GREEN = FeedChrome.GREEN;
 
     private final Screen parent;
     private final List<TechDevice> cameras;
@@ -37,7 +34,6 @@ public class CameraFeedScreen extends Screen {
     private long lastAimSent;
     private long lastFrame;
     private boolean signal;
-    private final Random noise = Random.create();
     // Viewport, in GUI pixels.
     private int vx;
     private int vy;
@@ -82,12 +78,11 @@ public class CameraFeedScreen extends Screen {
     @Override
     protected void init() {
         // A phone on its side, as large as the window allows at 16:9.
-        int maxW = width - 40;
-        int maxH = height - 64; // room under the phone for the help line
-        vw = Math.min(maxW, maxH * 16 / 9);
-        vh = vw * 9 / 16;
-        vx = (width - vw) / 2;
-        vy = (height - vh) / 2;
+        int[] view = FeedChrome.viewport(width, height);
+        vx = view[0];
+        vy = view[1];
+        vw = view[2];
+        vh = view[3];
         if (lastFrame == 0) {
             startCamera();
         }
@@ -120,19 +115,10 @@ public class CameraFeedScreen extends Screen {
         }
         sendAim(now, false);
 
-        // Everything outside the phone is dimmed; the phone has a thick dark bezel.
-        ctx.fill(0, 0, width, vy - 8, OUTSIDE);
-        ctx.fill(0, vy + vh + 8, width, height, OUTSIDE);
-        ctx.fill(0, vy - 8, vx - 14, vy + vh + 8, OUTSIDE);
-        ctx.fill(vx + vw + 14, vy - 8, width, vy + vh + 8, OUTSIDE);
-        ctx.fill(vx - 14, vy - 8, vx + vw + 14, vy, BEZEL);
-        ctx.fill(vx - 14, vy + vh, vx + vw + 14, vy + vh + 8, BEZEL);
-        ctx.fill(vx - 14, vy, vx, vy + vh, BEZEL);
-        ctx.fill(vx + vw, vy, vx + vw + 14, vy + vh, BEZEL);
-        ctx.fill(vx - 9, vy + vh / 2 - 3, vx - 4, vy + vh / 2 + 3, 0xFF2A2A34); // front camera dot
+        FeedChrome.bezel(ctx, width, height, vx, vy, vw, vh);
 
         if (!signal) {
-            drawStatic(ctx);
+            FeedChrome.staticNoise(ctx, vx, vy, vw, vh);
             Text lost = Text.translatable(camera.online() ? "tech.blocktech.feed.no_signal" : "tech.blocktech.feed.offline");
             ctx.drawCenteredTextWithShadow(textRenderer, lost, vx + vw / 2, vy + vh / 2 - 8, 0xFFFFFFFF);
             ctx.drawCenteredTextWithShadow(textRenderer, Text.translatable("tech.blocktech.feed.range"),
@@ -158,7 +144,7 @@ public class CameraFeedScreen extends Screen {
         ctx.fill(vx + vw - m - 1, vy + vh - m - l, vx + vw - m, vy + vh - m, c);
 
         // Bottom line: clock, heading and zoom.
-        String clock = clock();
+        String clock = FeedChrome.clock(client);
         ctx.drawTextWithShadow(textRenderer, clock, vx + m + 4, vy + vh - m - 12, 0xFFFFFFFF);
         String heading = Text.translatable("tech.blocktech.feed.heading", compass(yaw), Math.round(-pitch)).getString();
         String zoomText = String.format("%.1fx", zoom);
@@ -206,6 +192,7 @@ public class CameraFeedScreen extends Screen {
             ctx.drawTextWithShadow(textRenderer, "<", lx, vy + 3, inArrow(mouseX, mouseY, lx) ? GREEN : 0xFFFFFFFF);
             ctx.drawTextWithShadow(textRenderer, ">", rx, vy + 3, inArrow(mouseX, mouseY, rx) ? GREEN : 0xFFFFFFFF);
         }
+        FeedChrome.recordButton(ctx, textRenderer, vx, vy, vw, mouseX, mouseY);
         String close = "x";
         ctx.drawTextWithShadow(textRenderer, close, vx + vw - 10, vy + 3,
                 mouseX >= vx + vw - 14 && mouseY < vy + 14 && mouseY >= vy ? GREEN : 0xFFFFFFFF);
@@ -213,26 +200,6 @@ public class CameraFeedScreen extends Screen {
 
     private boolean inArrow(double mouseX, double mouseY, int x) {
         return mouseX >= x - 3 && mouseX < x + 9 && mouseY >= vy && mouseY < vy + 14;
-    }
-
-    private void drawStatic(DrawContext ctx) {
-        ctx.fill(vx, vy, vx + vw, vy + vh, 0xFF202024);
-        int cell = 3;
-        for (int y = vy; y < vy + vh; y += cell) {
-            for (int x = vx; x < vx + vw; x += cell) {
-                int v = noise.nextInt(120) + 40;
-                ctx.fill(x, y, Math.min(x + cell, vx + vw), Math.min(y + cell, vy + vh), 0xFF000000 | v << 16 | v << 8 | v);
-            }
-        }
-    }
-
-    private String clock() {
-        long time = client.world == null ? 0 : client.world.getTimeOfDay();
-        long day = time / 24000 + 1;
-        long ticks = time % 24000;
-        int hours = (int) ((ticks / 1000 + 6) % 24);
-        int minutes = (int) (ticks % 1000 * 60 / 1000);
-        return Text.translatable("tech.blocktech.feed.clock", day, String.format("%02d:%02d", hours, minutes)).getString();
     }
 
     private static String compass(float yaw) {
@@ -304,7 +271,7 @@ public class CameraFeedScreen extends Screen {
     private void updateList() {
         TechDevice c = camera();
         cameras.set(index, new TechDevice(c.id(), c.type(), c.name(), c.dimension(), c.pos(), c.online(), c.facing(),
-                yaw, pitch, c.alerts(), c.paper(), c.ink()));
+                yaw, pitch, c.alerts(), c.paper(), c.ink(), c.entity()));
     }
 
     private void switchCamera(int step) {
@@ -336,6 +303,11 @@ public class CameraFeedScreen extends Screen {
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (button == 0 && FeedChrome.hoverRecord(vx, vy, vw, mouseX, mouseY)) {
+            PhoneSounds.click();
+            record();
+            return true;
+        }
         if (button == 0 && mouseY >= vy && mouseY < vy + 14) {
             if (mouseX >= vx + vw - 14) {
                 PhoneSounds.click();
@@ -368,6 +340,10 @@ public class CameraFeedScreen extends Screen {
                 switchCamera(1);
                 return true;
             }
+            case GLFW.GLFW_KEY_R -> {
+                record();
+                return true;
+            }
             case GLFW.GLFW_KEY_EQUAL, GLFW.GLFW_KEY_KP_ADD -> {
                 zoom = Math.min(4, zoom + 0.5f);
                 return true;
@@ -380,6 +356,14 @@ public class CameraFeedScreen extends Screen {
                 return super.keyPressed(keyCode, scanCode, modifiers);
             }
         }
+    }
+
+    /** Starts or stops filming this camera's picture. */
+    public void record() {
+        if (!signal && !MineProRecorder.recording()) {
+            return;
+        }
+        MineProRecorder.toggleFeed("camera:" + camera().name());
     }
 
     @Override

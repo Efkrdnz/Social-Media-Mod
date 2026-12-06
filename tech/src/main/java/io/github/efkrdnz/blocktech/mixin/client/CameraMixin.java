@@ -26,7 +26,11 @@ public abstract class CameraMixin {
     @Inject(method = "update", at = @At("TAIL"))
     private void blocktech$atLens(BlockView area, Entity focusedEntity, boolean thirdPerson, boolean inverseView,
                                   float tickDelta, CallbackInfo ci) {
-        if (CameraFeed.active()) {
+        Entity pet = CameraFeed.following();
+        if (pet != null) {
+            setRotation(CameraFeed.petYaw(pet, tickDelta), pet.getPitch(tickDelta));
+            setPos(CameraFeed.petLens(pet, tickDelta));
+        } else if (CameraFeed.active()) {
             setRotation(CameraFeed.yaw(), CameraFeed.pitch());
             setPos(CameraFeed.lens());
         }
