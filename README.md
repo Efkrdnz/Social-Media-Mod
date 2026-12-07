@@ -1,11 +1,13 @@
-# BlockPhone + BlockSocial
+# BlockPhone and its add-ons
 
-A pixel-art phone for Minecraft (Fabric 1.21.1), and a social media add-on for it.
+A pixel-art phone for Minecraft (Fabric 1.21.1), with add-ons for social media, hardware, hacking, banking and a casino.
 
 - **BlockPhone** (`phone/`): camera, gallery, notes, maps with a coordinate saver, a real browser and an in-game web. Other mods can add apps.
 - **BlockTech** (`tech/`): hardware for the phone. Security cameras you watch live and turn from your phone, with motion alerts; printers that print your photos as maps and posters; and the MinePro action camera, for filming yourself or strapping to your pets.
 - **Spy Tech** (`spy/`): hacker tools on top of BlockTech. The **GhostNet** app and a GhostNet Chip let you bug other players' phones, see through their eyes, ring and track them, hijack and jam security cameras, tap pet MinePros and make printers print junk, or make any of them self-destruct. A Firewall Chip and a phone scan protect you. A Satellite Uplink calls in satellite strikes that blow craters in the map.
 - **BlockSocial** (`social/`): Blockgram (share photos, like, comment), Messages (chat with players of your world) and BlockWeb (make little websites). Everything is saved in the world, no outside service.
+- **BlockBank** (`bank/`): a bank account in emeralds, ATMs, transfers between players, and paying villagers with your phone. A separate mod that needs BlockPhone (not BlockSocial).
+- **BlockCasino** (`casino/`): blackjack against a villager dealer and European roulette, alone or at tables with friends, played with your BlockBank money. A separate mod that needs BlockPhone and BlockBank.
 
 Status: early development. Working: the phone item, home screen, app API, **Camera** (photos and videos with sound, zoom, filters, selfie), **Gallery** (photos, videos and screenshots, viewer, video player, photo details), the **phone in hand** with a live screen and a minimap, **Maps** with saved places, **Notes**, **Settings** (wallpapers, notifications), the **App Store**, **Browser** (the real web, with the MCEF mod), **Blockgram**, **Messages** and **BlockWeb**. Want to make your own apps? See [docs/ADDONS.md](docs/ADDONS.md). See [docs/DESIGN.md](docs/DESIGN.md) for the plan.
 
@@ -230,6 +232,38 @@ Tests and a scripted screenshot tour:
 xvfb-run -a -s "-screen 0 1280x720x24" ./gradlew :spy:runDemo
 ```
 
+## BlockBank
+
+Open **Bank** on the phone to see your balance and every payment, newest first. It updates live.
+
+<img src="docs/images/blockbank/bank_app.png" height="300" alt="The Bank app"> <img src="docs/images/blockbank/atm.png" height="300" alt="The ATM"> <img src="docs/images/blockbank/pay_villager.png" height="300" alt="Paying a villager with the phone in the trade slot">
+
+- **ATM**: craft one (a row of iron ingots on top, glass pane, emerald, glass pane in the middle, iron ingot, redstone, iron ingot at the bottom; or find it in the Functional Blocks tab), place it and right-click it. **Pay in** a number of emeralds, **Pay in all emeralds** (emerald blocks count as 9), or **Take out** emeralds. You have to stand at the ATM.
+- **Send**: tap Send, pick anyone who has joined the world (online or not), type an amount and an optional note. They get a notification on their phone.
+- **Pay villagers by phone**: in a villager's trade screen, put your phone in the slot where the emeralds go. If your account has enough, the trade appears and taking it takes the emeralds from your account; the phone stays in the slot, so shift-click buys again until the money runs out. Trades that also need an item (like a book) take it from the other slot as usual. Picking another trade in the list keeps the phone in the slot.
+- **Phone in hand**: the Bank shows your balance and latest payments; Up and Down scroll, Enter refreshes.
+- **Commands**: `/bank balance` for everyone; operators also have `/bank balance <player>`, `/bank add|take|set <players> <amount>`.
+
+Accounts are saved in the world (`<world>/data/blockbank.dat`), so the server needs BlockBank too. Works in single player, LAN and on servers.
+
+## BlockCasino
+
+Open **Casino** on the phone and it turns sideways and fills the screen, like the Browser. Pick a table in the lobby; your bank balance is at the top right. Back (the arrow or Esc) goes to the lobby, and from the lobby closes the Casino.
+
+<img src="docs/images/blockcasino/lobby.png" width="420" alt="The Casino lobby"> <img src="docs/images/blockcasino/blackjack.png" width="420" alt="Blackjack with the villager dealer"> <img src="docs/images/blockcasino/roulette.png" width="420" alt="Roulette"> <img src="docs/images/blockcasino/rooms.png" width="420" alt="Tables with friends"> <img src="docs/images/blockcasino/blackjack-friends.png" width="420" alt="Blackjack with friends"> <img src="docs/images/blockcasino/roulette-friends.png" width="420" alt="Roulette with friends">
+
+- **Blackjack**: a villager in a red croupier's cap deals at a C-shaped table. Its hands rest on the felt; for each card it reaches to the shoe, takes one and flicks it to its place, turns its hole card over by hand, and its eyes follow the cards. It shakes its head when you win. Click the chips to make your bet (right-click takes one off), then **Deal**, and **Hit**, **Stand** or **Double**. Six decks, the dealer stands on all 17s and peeks for blackjack, blackjack pays 3 to 2, double on your first two cards. No splitting or insurance yet. Close the Casino in the middle of a hand and it is still there when you come back; leave the server and the hand is played out as if you stood, and anything you won is paid.
+- **Roulette**: European, one zero. Pick a chip, click the table to put it down (right-click takes it off), then **Spin**. A number pays 35 to 1, a dozen or column 2 to 1, red/black, odd/even and 1-18/19-36 even money. **Rebet** puts the last spin's chips back.
+- **Tables with friends**: from the lobby, start a blackjack or roulette table, open to anyone on the server or only to the friends you invite (**Invite** at the table lists who is online; they get a phone notification and a badge on the app). The rooms page lists the tables you can join, invitations first.
+  - *Blackjack* seats five round the C of the table, all against the same dealer, who reaches to every seat. Everyone bets, and the cards come out once all have bet, or 15 seconds after the first bet. Each player then has 25 seconds for their turn (they stand if the clock runs out), the dealer plays, and each seat shows what it won.
+  - *Roulette* takes up to eight players on one wheel, each with their own chip colour, and everyone sees everyone's chips. The wheel spins 20 seconds after the first chip goes down, or when the host presses **Spin now**.
+  - Getting up (back or Esc) gives back a bet that hasn't been played yet. A blackjack hand already dealt stands and is still paid, even if you leave the server. Closing the phone keeps your seat, and opening the Casino again takes you back to the table. The host role passes on when the host leaves, and the table closes when the last player goes.
+- **Money**: bets come out of your bank account and winnings go back in; each shows in the Bank app's statement. Bets are 1 to 1,000 emeralds a hand (the whole roulette table counts as one).
+- **Fair**: the server deals the cards (six shuffled decks, from a secure random generator) and spins the wheel. Your phone is only told a card once it is face up, so the dealer's hole card can't be read early.
+- **Phone in hand**: the Casino shows your balance; right-click to play.
+
+The server needs BlockCasino (and BlockBank) too. Works in single player, LAN and on servers.
+
 ## Build
 
 Requires Java 21.
@@ -240,6 +274,8 @@ Requires Java 21.
 
 Jars end up in `phone/build/libs/`, `social/build/libs/`, `tech/build/libs/`, `spy/build/libs/` and `example-app/build/libs/` (the example addon, not needed to play).
 
+Jars end up in `phone/build/libs/`, `social/build/libs/`, `bank/build/libs/`, `casino/build/libs/` and `example-app/build/libs/` (the example addon, not needed to play).
+
 ## Run in development
 
 ```bash
@@ -247,3 +283,7 @@ Jars end up in `phone/build/libs/`, `social/build/libs/`, `tech/build/libs/`, `s
 ```
 
 This starts Minecraft with both mods. Craft a phone (iron ingots around a glass pane, redstone and a copper ingot), or find it in the Tools tab, then hold it, and right-click for the big phone.
+
+For the bank: `./gradlew :bank:runClient`. Its in-game tests run on a headless server with `./gradlew :bank:runGametest`, and `./gradlew :bank:runDemo` plays a scripted tour that saves screenshots in `bank/build/demo/screenshots/` (it needs a display; on a server use `xvfb-run`).
+
+For the casino: `./gradlew :casino:runClient`, with `./gradlew :casino:runGametest` for its tests and `./gradlew :casino:runDemo` for a scripted tour that deals a hand, spins the wheel and saves screenshots in `casino/build/demo/screenshots/`.

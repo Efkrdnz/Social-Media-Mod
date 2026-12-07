@@ -18,3 +18,7 @@ include 'example-app'
 include 'tech'
 // Spy add-on: the GhostNet hacking app, for phones, cameras and printers. Requires :phone and :tech.
 include 'spy'
+// Economy add-on: bank accounts, ATMs, transfers and paying villagers with the phone. Requires :phone.
+include 'bank'
+// Casino add-on: blackjack and roulette on the phone, played with BlockBank money. Requires :phone and :bank.
+include 'casino'
