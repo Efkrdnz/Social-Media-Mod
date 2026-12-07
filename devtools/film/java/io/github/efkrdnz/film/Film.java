@@ -141,15 +141,18 @@ public final class Film {
 
     /** Tells the other film client that this point was reached. */
     public static void signal(String name) {
-        run(() -> {
-            try {
-                Files.createDirectories(signalFile(name).getParent());
-                Files.writeString(signalFile(name), Long.toString(System.currentTimeMillis()));
-                System.out.println("FILM signal " + name);
-            } catch (IOException e) {
-                throw new RuntimeException(e);
-            }
-        });
+        run(() -> signalNow(name));
+    }
+
+    /** {@link #signal} right away, from inside a step or a callback. */
+    public static void signalNow(String name) {
+        try {
+            Files.createDirectories(signalFile(name).getParent());
+            Files.writeString(signalFile(name), Long.toString(System.currentTimeMillis()));
+            System.out.println("FILM signal " + name);
+        } catch (IOException e) {
+            throw new RuntimeException(e);
+        }
     }
 
     /** Waits until the other film client signals this. */

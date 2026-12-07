@@ -157,6 +157,8 @@ public class SocialFilm implements ClientModInitializer {
         s2Alice();
         s3Alice();
         s4Alice();
+        s5Alice();
+        s6Alice();
         Film.waitTicks(10);
         Film.quit();
     }
@@ -197,6 +199,8 @@ public class SocialFilm implements ClientModInitializer {
         s3Bob();
         s4Bob();
         Film.waitSignal("done4", 1200);
+        bobPrepares();
+        Film.waitSignal("done6", 6000);
         Film.waitTicks(5);
         Film.quit();
     }
@@ -392,5 +396,143 @@ public class SocialFilm implements ClientModInitializer {
         Film.waitTicks(15);
         Film.signal("done4");
         Film.stopRecording();
+    }
+
+    /** The middle of the n-th tap area (in drawing order) that scrolls, or that stays put. */
+    private static double[] hitAt(MinecraftClient client, boolean scrolled, int n) {
+        int seen = 0;
+        for (Object hit : (List<?>) Film.fieldOf(client.currentScreen, "hits")) {
+            if ((boolean) Film.fieldOf(hit, "scrolled") != scrolled) {
+                continue;
+            }
+            if (seen++ == n) {
+                int x = (int) Film.fieldOf(hit, "x");
+                int y = (int) Film.fieldOf(hit, "y");
+                int w = (int) Film.fieldOf(hit, "w");
+                int h = (int) Film.fieldOf(hit, "h");
+                return new double[] {x + w / 2.0, y + h / 2.0};
+            }
+        }
+        return new double[] {client.getWindow().getScaledWidth() / 2.0, client.getWindow().getScaledHeight() / 2.0};
+    }
+
+    private static void tapAt(java.util.function.Function<MinecraftClient, double[]> where, int ticks) {
+        Film.moveTo(where, ticks);
+        Film.waitTicks(3);
+        Film.tap();
+    }
+
+    private static void typeLines(String... lines) {
+        for (int i = 0; i < lines.length; i++) {
+            if (i > 0) {
+                Film.key(GLFW.GLFW_KEY_ENTER);
+                Film.waitTicks(2);
+            }
+            Film.type(lines[i], 1);
+        }
+    }
+
+    // ---- S5: Alice makes a BlockWeb site: address, colour, a heading, a line and a list; publish ----
+
+    private static void s5Alice() {
+        Film.waitTicks(20);
+        Film.run(() -> MinecraftClient.getInstance().setScreen(null));
+        Film.waitTicks(10);
+        Film.record("S5");
+        Film.waitTicks(10);
+        Film.run(() -> MinecraftClient.getInstance().setScreen(
+                new io.github.efkrdnz.blocksocial.client.web.WebHomeScreen(null)));
+        Film.waitTicks(20);
+        pointerFrom(0.6, 0.8);
+        tapAt(c -> hitAt(c, true, 0), 10);
+        Film.waitTicks(8);
+        Film.showPointer(false);
+        Film.type("bakery", 2);
+        Film.waitTicks(4);
+        Film.showPointer(true);
+        tapAt(c -> Film.center(Film.fieldOf(c.currentScreen, "titleField")), 8);
+        Film.waitTicks(3);
+        Film.showPointer(false);
+        Film.type("Alice's Bakery", 1);
+        Film.waitTicks(4);
+        Film.showPointer(true);
+        tapAt(c -> hitAt(c, false, 4), 8);
+        Film.waitTicks(6);
+        tapAt(c -> Film.center(Film.fieldOf(c.currentScreen, "create")), 8);
+        Film.waitUntil(() -> MinecraftClient.getInstance().currentScreen
+                instanceof io.github.efkrdnz.blocksocial.client.web.WebPageScreen, 200);
+        Film.waitTicks(15);
+        // The pencil: edit the home page.
+        tapAt(c -> hitAt(c, false, 1), 10);
+        Film.waitTicks(8);
+        Film.showPointer(false);
+        typeLines("# Fresh bread daily", "Open every morning by the well.", "- Bread: 2 emeralds",
+                "- Cake: 5 emeralds", "- Cookies: 1 emerald");
+        Film.waitTicks(8);
+        Film.showPointer(true);
+        tapAt(c -> Film.center(Film.fieldOf(c.currentScreen, "save")), 10);
+        Film.showPointer(false);
+        Film.waitUntil(() -> MinecraftClient.getInstance().currentScreen
+                instanceof io.github.efkrdnz.blocksocial.client.web.WebPageScreen, 200);
+        Film.waitTicks(55);
+        Film.stopRecording();
+        Film.signal("done5");
+    }
+
+    // ---- S6: Alice taps Bob's name on his post, sees his profile, follows him, then the Following tab ----
+
+    private static void s6Alice() {
+        Film.waitSignal("bobposted", 1200);
+        Film.run(() -> MinecraftClient.getInstance().setScreen(null));
+        Film.waitTicks(10);
+        Film.record("S6");
+        Film.waitTicks(10);
+        Film.run(() -> MinecraftClient.getInstance().setScreen(new FeedScreen(null)));
+        Film.waitUntil(() -> MinecraftClient.getInstance().currentScreen instanceof FeedScreen feed
+                && !((List<?>) Film.fieldOf(feed, "posts")).isEmpty(), 200);
+        Film.waitTicks(15);
+        pointerFrom(0.6, 0.8);
+        tapAt(c -> hitAt(c, true, 0), 10);
+        Film.waitTicks(30);
+        // Follow (after the followers / following counts).
+        tapAt(c -> hitAt(c, true, 2), 10);
+        Film.waitTicks(25);
+        // Back to the feed, then its Following tab.
+        Film.run(() -> {
+            MinecraftClient c = MinecraftClient.getInstance();
+            c.setScreen((net.minecraft.client.gui.screen.Screen) Film.fieldOf(c.currentScreen, "parent"));
+        });
+        Film.waitTicks(12);
+        tapAt(c -> hitAt(c, false, 3), 10);
+        Film.showPointer(false);
+        Film.waitTicks(45);
+        Film.stopRecording();
+        Film.signal("done6");
+    }
+
+    /** Off camera: Bob writes a bio and posts a photo of where he is, so his profile has something on it. */
+    private static void bobPrepares() {
+        Film.run(() -> MinecraftClient.getInstance().options.hudHidden = true);
+        Film.look(() -> MinecraftClient.getInstance().player.getYaw() + 150F, 2, 10);
+        Film.waitTicks(4);
+        Film.then(c -> {
+            Path photo = PhotoStorage.save(ScreenshotRecorder.takeScreenshot(c.getFramebuffer()), PhotoFilter.NONE,
+                    PhotoMetadata.capture(c, PhotoFilter.NONE, false, 1F)).join();
+            c.options.hudHidden = false;
+            var bio = new com.google.gson.JsonObject();
+            bio.addProperty("bio", "Farmer and fisher. Best wheat in the village.");
+            io.github.efkrdnz.blocksocial.client.net.SocialClient.request("set_bio", bio);
+            byte[] png = io.github.efkrdnz.blocksocial.client.blockgram.ComposeScreen.encode(photo);
+            var post = new com.google.gson.JsonObject();
+            post.addProperty("upload", io.github.efkrdnz.blocksocial.client.net.SocialClient.upload(png));
+            post.addProperty("caption", "Harvest day");
+            post.add("details", new com.google.gson.JsonObject());
+            io.github.efkrdnz.blocksocial.client.net.SocialClient.request("post", post)
+                    .whenComplete((json, error) -> {
+                        System.out.println("FILM bob posted " + (error == null ? "ok" : error));
+                        Film.signalNow("bobposted");
+                    });
+            return true;
+        });
     }
 }
