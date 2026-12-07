@@ -178,13 +178,19 @@ xvfb-run -a -s "-screen 0 1280x720x24" ./gradlew :tech:runDemo
 
 ## Spy Tech: GhostNet
 
-Spy Tech needs BlockTech. It adds two chips and a Satellite Uplink (Tools tab) and the **GhostNet** app. Each works as long as it's anywhere in your inventory:
+Spy Tech needs BlockTech. It adds two chips and a Satellite Uplink (Tools tab), the **GhostNet** app and the **Security** app.
 
-- **GhostNet Chip** (gold nuggets in the corners, redstone, an ender pearl in the middle) lets you hack.
+**Jailbreak.** GhostNet isn't in the App Store. Every phone starts with **Security** instead, which only protects you: it scans your phone for bugs and keeps your security log. To get GhostNet, carry a phone and use (right-click) a **GhostNet Chip**. The chip is used up, your phone is jailbroken, and GhostNet replaces Security on your home screen, with everything Security had. The jailbreak is for good and belongs to you, not to one phone item. Server owners can set `requireJailbreak` to `false` in `config/spytech.json` to give everyone GhostNet.
+
+<img src="docs/images/spytech/jailbreak.png" width="420" alt="Before and after a jailbreak: Security becomes GhostNet">
+
+After the jailbreak, the chips and the uplink work as long as they're anywhere in your inventory:
+
+- **GhostNet Chip** (gold nuggets in the corners, redstone, an ender pearl in the middle) lets you hack. You need a second one after the jailbreak.
 - **Firewall Chip** (gold nuggets in the corners, copper ingots, a redstone torch in the middle) protects your phone. Hacks against you take 2.5 times longer, and the warning shows who is hacking you.
 - **Satellite Uplink** (a daylight detector on top, diamonds either side of a GhostNet Chip, iron ingots and a block of redstone below) calls in satellite strikes.
 
-**Hack mode.** Carry a GhostNet Chip and press **G**. The edges of the screen darken and GhostNet puts a small round marker over everything within 32 blocks that it can hack: other players' phones, security cameras, printers, and MinePros on pets. Look at one to pick it. A card next to it lists what you can do, and **1** to **4** choose an action. In hack mode the number keys don't change your hotbar slot. A hack takes a few seconds and fills a ring around the marker while it connects. It only works while you keep the target in sight and in range: walk away, or let a wall get in between, and the connection is lost.
+**Hack mode.** With a jailbroken phone, carry a GhostNet Chip and press **G**. The edges of the screen darken and GhostNet puts a small round marker over everything within 32 blocks that it can hack: other players' phones, security cameras, printers, and MinePros on pets. Look at one to pick it. A card next to it lists what you can do, and **1** to **4** choose an action. In hack mode the number keys don't change your hotbar slot. A hack takes a few seconds and fills a ring around the marker while it connects. It only works while you keep the target in sight and in range: walk away, or let a wall get in between, and the connection is lost.
 
 | Target | Hack | Then |
 | --- | --- | --- |
@@ -195,7 +201,7 @@ Spy Tech needs BlockTech. It adds two chips and a Satellite Uplink (Tools tab) a
 
 Owners get a notification and a log entry when one of their devices is blown up or flooded with junk.
 
-**Being hacked.** The moment someone starts hacking your phone, a card at the top of your screen says someone is getting into your phone and shows how far along they are, while the screen edges glow red. Get out of range or behind a wall to cut them off. Without a Firewall Chip the source is "unknown"; with one, you see the hacker's name. Bugs are silent once planted. In GhostNet, **Scan for bugs** finds and removes every bug in your phone, and the hacker is told their bug was found. With a Firewall Chip the result also says who planted them. Owners get a notification when one of their cameras is hijacked or jammed, their printer is hacked or their pet's MinePro is tapped. **Your phone** keeps a log of all of it.
+**Being hacked.** The moment someone starts hacking your phone, a card at the top of your screen says someone is getting into your phone and shows how far along they are, while the screen edges glow red. Get out of range or behind a wall to cut them off. Without a Firewall Chip the source is "unknown"; with one, you see the hacker's name. Bugs are silent once planted. In Security (or GhostNet), **Scan for bugs** finds and removes every bug in your phone, and the hacker is told their bug was found. With a Firewall Chip the result also says who planted them. Owners get a notification when one of their cameras is hijacked or jammed, their printer is hacked or their pet's MinePro is tapped. **Your phone** keeps a log of all of it.
 
 **Satellite strikes.** Carry a Satellite Uplink, open GhostNet and tap **Open the map**. You get a top-down map of the land around you, drawn like a Minecraft map, with the phones you bugged on it. Drag to move it and scroll to zoom. Click to aim, set the blast size with **−** and **+** (3 to 12 blocks), and press **Fire**. A red ring appears on the ground and a beam comes down from the sky, with a beep that speeds up. Everyone within 32 blocks of the blast gets a warning with a countdown, and if they're inside it, how far they have to run. Six seconds later the strike lands. It vaporises everything in the circle, leaves a scorched crater with magma and fires around the edge, and does heavy damage to anyone still inside. Bedrock, obsidian and other blast-proof blocks survive. A strike reaches 160 blocks, needs an open sky (no signal in the Nether or the End), can't hit spawn protection, and the uplink then recharges for 10 minutes.
 
@@ -282,7 +288,7 @@ Jars end up in `phone/build/libs/`, `social/build/libs/`, `bank/build/libs/`, `c
 ./gradlew :social:runClient
 ```
 
-This starts Minecraft with both mods. Craft a phone (iron ingots around a glass pane, redstone and a copper ingot), or find it in the Tools tab, then hold it, and right-click for the big phone.
+This starts Minecraft with both mods. Every player gets a free phone the first time they join a world (turn this off with `/gamerule blockphoneStarterPhone false`). To make more, craft one (iron ingots around a glass pane, redstone and a copper ingot), or find it in the Tools tab. Hold it and right-click for the big phone.
 
 For the bank: `./gradlew :bank:runClient`. Its in-game tests run on a headless server with `./gradlew :bank:runGametest`, and `./gradlew :bank:runDemo` plays a scripted tour that saves screenshots in `bank/build/demo/screenshots/` (it needs a display; on a server use `xvfb-run`).
 

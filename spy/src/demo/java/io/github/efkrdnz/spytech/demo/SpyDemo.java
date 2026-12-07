@@ -98,6 +98,19 @@ public class SpyDemo implements ClientModInitializer {
         switch (tick) {
             case 30 -> client.getTutorialManager().setStep(net.minecraft.client.tutorial.TutorialStep.NONE);
             case 40 -> server.execute(() -> setUpWorld(server, self));
+            // Before the jailbreak the phone has Security, not GhostNet; after it, GhostNet.
+            case 52 -> client.setScreen(new io.github.efkrdnz.blockphone.client.screen.PhoneHomeScreen());
+            case 56 -> client.currentScreen.mouseScrolled(640, 360, 0, -1);
+            case 64 -> shot(client, "0a_home_before_jailbreak");
+            case 66 -> server.execute(() -> {
+                var player = server.getPlayerManager().getPlayer(self);
+                System.out.println("[SpyDemo] starter phone tag: " + player.getCommandTags());
+                io.github.efkrdnz.spytech.server.Jailbreak.use(player, player.getInventory().getStack(1));
+            });
+            case 72 -> client.setScreen(new io.github.efkrdnz.blockphone.client.screen.PhoneHomeScreen());
+            case 76 -> client.currentScreen.mouseScrolled(640, 360, 0, -1);
+            case 84 -> shot(client, "0b_home_after_jailbreak");
+            case 90 -> client.setScreen(null);
             case 100 -> client.player.getInventory().selectedSlot = 1;
             case 110 -> shot(client, "1_world");
             case 115 -> HackMode.toggle();
@@ -234,6 +247,8 @@ public class SpyDemo implements ClientModInitializer {
         server.getPlayerManager().sendToAll(PlayerListS2CPacket.entryFromPlayer(List.of(alex)));
         world.spawnEntity(alex);
         SpyServer.addTestPlayer(alex);
+        // Alex hacks you later on, so Alex's phone is jailbroken.
+        io.github.efkrdnz.spytech.server.SpyData.get(server).jailbroken.add(alex.getUuid());
 
         cameraPos = o.add(3, 3, 13);
         world.setBlockState(cameraPos, TechBlocks.SECURITY_CAMERA.getDefaultState().with(SecurityCameraBlock.FACING, Direction.NORTH));

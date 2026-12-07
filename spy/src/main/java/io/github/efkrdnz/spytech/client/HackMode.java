@@ -148,6 +148,10 @@ public final class HackMode {
             message(Text.translatable("spytech.error.unavailable"));
             return;
         }
+        if (!SpyClient.jailbroken()) {
+            message(Text.translatable("spytech.need_jailbreak"));
+            return;
+        }
         if (!hasChip(client)) {
             message(Text.translatable("spytech.need_chip"));
             return;

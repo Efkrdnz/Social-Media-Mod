@@ -46,8 +46,20 @@ public class GhostNetScreen extends ScrollingAppScreen {
     @Nullable
     private Text scanResult;
 
+    /** Only your own phone's security: the Security app of a phone that isn't jailbroken. */
+    private final boolean securityOnly;
+
     public GhostNetScreen(Screen parent) {
-        super(Text.translatable("app.spytech.ghostnet"), parent, ACCENT);
+        this(parent, false);
+    }
+
+    public static GhostNetScreen security(Screen parent) {
+        return new GhostNetScreen(parent, true);
+    }
+
+    private GhostNetScreen(Screen parent, boolean securityOnly) {
+        super(Text.translatable(securityOnly ? "app.spytech.security" : "app.spytech.ghostnet"), parent, ACCENT);
+        this.securityOnly = securityOnly;
         addTitleButton(REFRESH, this::load);
     }
 
@@ -63,6 +75,25 @@ public class GhostNetScreen extends ScrollingAppScreen {
             status = Text.translatable("spytech.error.unavailable");
             return;
         }
+        if (securityOnly) {
+            loaded = true;
+        } else {
+            loadHacker();
+        }
+        SpyClient.request("log", new JsonObject()).whenComplete((json, error) -> client.execute(() -> {
+            if (error == null) {
+                log.clear();
+                for (JsonElement e : json.getAsJsonArray("log")) {
+                    JsonObject l = e.getAsJsonObject();
+                    log.add(new LogLine(l.get("time").getAsLong(), l.get("kind").getAsString(),
+                            l.get("who").getAsString(), l.get("what").getAsString()));
+                }
+            }
+        }));
+    }
+
+    /** What a jailbroken phone also shows: bugged phones and hijacked devices. */
+    private void loadHacker() {
         SpyClient.request("bugs", new JsonObject()).whenComplete((json, error) -> client.execute(() -> {
             if (error != null) {
                 status = SpyException.describe(error);
@@ -85,16 +116,6 @@ public class GhostNetScreen extends ScrollingAppScreen {
                 }
             }
         }));
-        SpyClient.request("log", new JsonObject()).whenComplete((json, error) -> client.execute(() -> {
-            if (error == null) {
-                log.clear();
-                for (JsonElement e : json.getAsJsonArray("log")) {
-                    JsonObject l = e.getAsJsonObject();
-                    log.add(new LogLine(l.get("time").getAsLong(), l.get("kind").getAsString(),
-                            l.get("who").getAsString(), l.get("what").getAsString()));
-                }
-            }
-        }));
     }
 
     @Override
@@ -103,67 +124,77 @@ public class GhostNetScreen extends ScrollingAppScreen {
         boolean chip = client.player != null && SpyItems.carries(client.player, SpyItems.GHOSTNET_CHIP);
         boolean firewall = client.player != null && SpyItems.carries(client.player, SpyItems.FIREWALL_CHIP);
 
-        // Status: what you carry.
-        ctx.fill(left + 4, y, left + width - 4, y + 40, CARD);
-        Hud.icon(ctx, "chip", left + 9, y + 6, chip ? Hud.OWNED : Hud.DIM);
-        ctx.drawText(textRenderer, Text.translatable(chip ? "spytech.app.chip_ok" : "spytech.app.chip_missing"),
-                left + 23, y + 7, chip ? TEXT : MUTED, false);
-        Hud.icon(ctx, "shield", left + 9, y + 23, firewall ? Hud.WARN : Hud.DIM);
-        ctx.drawText(textRenderer, Text.translatable(firewall ? "spytech.app.firewall_on" : "spytech.app.firewall_off"),
-                left + 23, y + 24, firewall ? TEXT : MUTED, false);
-        y += 44;
-        if (chip) {
-            y += drawWrapped(ctx, Text.translatable("spytech.app.hack_key", HackMode.keyName()), left + 5, y, width - 10, MUTED) + 6;
-        }
-
-        // Bugged phones.
-        y += drawHeading(ctx, Text.translatable("spytech.app.bugs"), left + 4, y);
-        if (status != null) {
-            y += drawWrapped(ctx, status, left + 5, y + 2, width - 10, 0xFFD06060) + 8;
-        } else if (loaded && bugs.isEmpty()) {
-            y += drawWrapped(ctx, Text.translatable("spytech.app.no_bugs", HackMode.keyName()), left + 5, y + 2, width - 10, MUTED) + 8;
-        }
-        for (Bug bug : new ArrayList<>(bugs)) {
-            y = drawBug(ctx, bug, left, y, width, mouseX, mouseY);
-        }
-
-        // Hijacked devices.
-        if (!hijacked.isEmpty()) {
-            y += 4;
-            y += drawHeading(ctx, Text.translatable("spytech.app.hijacked"), left + 4, y);
-            for (SpyTarget device : new ArrayList<>(hijacked)) {
-                int rowH = 26;
-                if (visible(y, rowH)) {
-                    boolean hover = hovered(left + 4, y, width - 8, rowH - 2, mouseX, mouseY);
-                    ctx.fill(left + 4, y, left + width - 4, y + rowH - 2, hover ? 0xFF1C2A22 : CARD);
-                    Hud.icon(ctx, HackOverlay.icon(device), left + 7, y + 3, Hud.OWNED);
-                    ctx.drawText(textRenderer, device.name(), left + 20, y + 4, TEXT, false);
-                    ctx.drawText(textRenderer, Text.translatable("spytech.app.hijacked_line",
-                            Text.translatable("spytech.kind." + device.kind()), device.owner()), left + 20, y + 14, MUTED, false);
-                    String left2 = HackOverlay.clock(device.access());
-                    ctx.drawText(textRenderer, left2, left + width - 9 - textRenderer.getWidth(left2), y + 4, Hud.OWNED, false);
-                }
-                hit(left + 4, y, width - 8, rowH - 2, () -> HackMode.watch(device, this));
-                y += rowH;
-            }
-        }
-
-        // Satellite.
-        y += 4;
-        y += drawHeading(ctx, Text.translatable("spytech.app.satellite"), left + 4, y);
-        boolean uplink = client.player != null && SpyItems.carries(client.player, SpyItems.SATELLITE_UPLINK);
-        if (uplink) {
-            PixelButton open = new PixelButton(left + 8, y, width - 16, 14);
-            open.draw(ctx, textRenderer, Text.translatable("spytech.app.open_map"), 0xFF7A3030,
-                    hovered(open.x(), open.y(), open.width(), open.height(), mouseX, mouseY) ? mouseX : -1, mouseY);
-            hit(open.x(), open.y(), open.width(), open.height(), () -> {
-                PhoneSounds.click();
-                client.setScreen(new SatelliteScreen(this));
-            });
-            y += 18;
+        if (securityOnly) {
+            // Only the Firewall Chip matters to a phone that isn't jailbroken.
+            ctx.fill(left + 4, y, left + width - 4, y + 22, CARD);
+            Hud.icon(ctx, "shield", left + 9, y + 6, firewall ? Hud.WARN : Hud.DIM);
+            ctx.drawText(textRenderer, Text.translatable(firewall ? "spytech.app.firewall_on" : "spytech.app.firewall_off"),
+                    left + 23, y + 7, firewall ? TEXT : MUTED, false);
+            y += 26;
         } else {
-            Hud.icon(ctx, "satellite", left + 6, y + 1, Hud.DIM);
-            y += Math.max(12, drawWrapped(ctx, Text.translatable("spytech.app.no_uplink"), left + 19, y + 2, width - 24, MUTED)) + 6;
+            // Status: what you carry.
+            ctx.fill(left + 4, y, left + width - 4, y + 40, CARD);
+            Hud.icon(ctx, "chip", left + 9, y + 6, chip ? Hud.OWNED : Hud.DIM);
+            ctx.drawText(textRenderer, Text.translatable(chip ? "spytech.app.chip_ok" : "spytech.app.chip_missing"),
+                    left + 23, y + 7, chip ? TEXT : MUTED, false);
+            Hud.icon(ctx, "shield", left + 9, y + 23, firewall ? Hud.WARN : Hud.DIM);
+            ctx.drawText(textRenderer, Text.translatable(firewall ? "spytech.app.firewall_on" : "spytech.app.firewall_off"),
+                    left + 23, y + 24, firewall ? TEXT : MUTED, false);
+            y += 44;
+            if (chip) {
+                y += drawWrapped(ctx, Text.translatable("spytech.app.hack_key", HackMode.keyName()), left + 5, y, width - 10, MUTED) + 6;
+            }
+
+            // Bugged phones.
+            y += drawHeading(ctx, Text.translatable("spytech.app.bugs"), left + 4, y);
+            if (status != null) {
+                y += drawWrapped(ctx, status, left + 5, y + 2, width - 10, 0xFFD06060) + 8;
+            } else if (loaded && bugs.isEmpty()) {
+                y += drawWrapped(ctx, Text.translatable("spytech.app.no_bugs", HackMode.keyName()), left + 5, y + 2, width - 10, MUTED) + 8;
+            }
+            for (Bug bug : new ArrayList<>(bugs)) {
+                y = drawBug(ctx, bug, left, y, width, mouseX, mouseY);
+            }
+
+            // Hijacked devices.
+            if (!hijacked.isEmpty()) {
+                y += 4;
+                y += drawHeading(ctx, Text.translatable("spytech.app.hijacked"), left + 4, y);
+                for (SpyTarget device : new ArrayList<>(hijacked)) {
+                    int rowH = 26;
+                    if (visible(y, rowH)) {
+                        boolean hover = hovered(left + 4, y, width - 8, rowH - 2, mouseX, mouseY);
+                        ctx.fill(left + 4, y, left + width - 4, y + rowH - 2, hover ? 0xFF1C2A22 : CARD);
+                        Hud.icon(ctx, HackOverlay.icon(device), left + 7, y + 3, Hud.OWNED);
+                        ctx.drawText(textRenderer, device.name(), left + 20, y + 4, TEXT, false);
+                        ctx.drawText(textRenderer, Text.translatable("spytech.app.hijacked_line",
+                                Text.translatable("spytech.kind." + device.kind()), device.owner()), left + 20, y + 14, MUTED, false);
+                        String left2 = HackOverlay.clock(device.access());
+                        ctx.drawText(textRenderer, left2, left + width - 9 - textRenderer.getWidth(left2), y + 4, Hud.OWNED, false);
+                    }
+                    hit(left + 4, y, width - 8, rowH - 2, () -> HackMode.watch(device, this));
+                    y += rowH;
+                }
+            }
+
+            // Satellite.
+            y += 4;
+            y += drawHeading(ctx, Text.translatable("spytech.app.satellite"), left + 4, y);
+            boolean uplink = client.player != null && SpyItems.carries(client.player, SpyItems.SATELLITE_UPLINK);
+            if (uplink) {
+                PixelButton open = new PixelButton(left + 8, y, width - 16, 14);
+                open.draw(ctx, textRenderer, Text.translatable("spytech.app.open_map"), 0xFF7A3030,
+                        hovered(open.x(), open.y(), open.width(), open.height(), mouseX, mouseY) ? mouseX : -1, mouseY);
+                hit(open.x(), open.y(), open.width(), open.height(), () -> {
+                    PhoneSounds.click();
+                    client.setScreen(new SatelliteScreen(this));
+                });
+                y += 18;
+            } else {
+                Hud.icon(ctx, "satellite", left + 6, y + 1, Hud.DIM);
+                y += Math.max(12, drawWrapped(ctx, Text.translatable("spytech.app.no_uplink"), left + 19, y + 2, width - 24, MUTED)) + 6;
+            }
+
         }
 
         // Your phone's security.

@@ -66,6 +66,10 @@ public final class SpyServer {
     public static JsonObject dispatch(ServerPlayerEntity player, String action, JsonObject args) {
         cooldown(player, action);
         MinecraftServer server = player.getServer();
+        // Everything but your own phone's defences needs a jailbroken phone.
+        if (!action.equals("phone_scan") && !action.equals("log") && !Jailbreak.has(player)) {
+            throw new Refused("no_jailbreak");
+        }
         return switch (action) {
             case "scan" -> scan(player, string(args, "via"));
             case "hack" -> {

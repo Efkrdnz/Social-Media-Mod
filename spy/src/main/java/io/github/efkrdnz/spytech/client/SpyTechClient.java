@@ -18,6 +18,15 @@ public class SpyTechClient implements ClientModInitializer {
                 .screen(GhostNetScreen::new)
                 .badge(SpyClient::unseen)
                 .notifications()
+                .available(SpyClient::jailbroken)
+                .register();
+        // Until the phone is jailbroken it only gets GhostNet's defences.
+        PhoneApps.builder(SpyClient.SECURITY_APP, Text.translatable("app.spytech.security"),
+                        SpyTech.id("textures/gui/app/security.png"))
+                .screen(GhostNetScreen::security)
+                .badge(SpyClient::unseen)
+                .notifications()
+                .available(() -> !SpyClient.jailbroken())
                 .register();
     }
 }

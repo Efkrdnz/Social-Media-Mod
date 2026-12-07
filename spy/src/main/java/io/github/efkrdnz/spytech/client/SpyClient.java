@@ -25,6 +25,8 @@ import net.minecraft.util.Identifier;
 /** GhostNet's line to the server: requests, and the events that arrive unasked. */
 public final class SpyClient {
     public static final Identifier APP = SpyTech.id("ghostnet");
+    /** Bug scan and security log, for phones that aren't jailbroken. */
+    public static final Identifier SECURITY_APP = SpyTech.id("security");
     private static final long TIMEOUT_MS = 15_000;
 
     private static final Map<Integer, Pending> pending = new HashMap<>();
@@ -33,6 +35,17 @@ public final class SpyClient {
     private static final Set<String> jammed = new HashSet<>();
     /** Log lines and lost bugs not looked at yet, for the app's badge. */
     private static int unseen;
+    private static boolean jailbroken;
+
+    /** Whether this player's phone is jailbroken, so it runs GhostNet. */
+    public static boolean jailbroken() {
+        return jailbroken;
+    }
+
+    /** The app that shows on this phone: GhostNet once jailbroken, else Security. */
+    public static Identifier phoneApp() {
+        return jailbroken ? APP : SECURITY_APP;
+    }
 
     /** Someone is hacking this player's phone right now. */
     public record Intrusion(String who, long startedAt, int ticks, boolean firewall) {
@@ -199,7 +212,14 @@ public final class SpyClient {
                 strikes.removeIf(strike -> strike.mine() && strike.x() == x && strike.z() == z);
                 HackMode.toast("satellite", Hud.DANGER, Text.translatable("spytech.toast.strike_landed"), null);
             }
-            case "ring" -> PhoneNotifications.post(APP, Text.translatable("spytech.ring.title"),
+            case "jailbreak" -> {
+                jailbroken = json.get("on").getAsBoolean();
+                if (jailbroken && json.get("fresh").getAsBoolean()) {
+                    PhoneNotifications.post(APP, Text.translatable("spytech.notify.jailbroken"),
+                            Text.translatable("spytech.jailbreak.done"));
+                }
+            }
+            case "ring" -> PhoneNotifications.post(phoneApp(), Text.translatable("spytech.ring.title"),
                     Text.translatable("spytech.ring.message"));
             case "bug_lost" -> {
                 unseen++;
@@ -209,7 +229,7 @@ public final class SpyClient {
             }
             case "device_hacked" -> {
                 unseen++;
-                PhoneNotifications.post(APP, Text.translatable("spytech.device_hacked.title"),
+                PhoneNotifications.post(phoneApp(), Text.translatable("spytech.device_hacked.title"),
                         Text.translatable("spytech.device_hacked." + json.get("what").getAsString(), json.get("name").getAsString()));
             }
             default -> {
@@ -233,6 +253,7 @@ public final class SpyClient {
     }
 
     private static void reset() {
+        jailbroken = false;
         for (Pending request : pending.values()) {
             request.future().completeExceptionally(new SpyException("unavailable"));
         }

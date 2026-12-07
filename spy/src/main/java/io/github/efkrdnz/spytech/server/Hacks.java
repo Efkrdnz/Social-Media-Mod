@@ -87,6 +87,9 @@ public final class Hacks {
         if (seconds == null) {
             throw new SpyServer.Refused("bad_request");
         }
+        if (!Jailbreak.has(hacker)) {
+            throw new SpyServer.Refused("no_jailbreak");
+        }
         if (!SpyItems.carries(hacker, SpyItems.GHOSTNET_CHIP)) {
             throw new SpyServer.Refused("no_chip");
         }

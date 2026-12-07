@@ -31,6 +31,11 @@ public final class SpyConfig {
     public double jamMinutes = 2;
     /** Seconds between two phone scans. */
     public double scanCooldownSeconds = 30;
+    /**
+     * Whether GhostNet needs a jailbroken phone: you use up a GhostNet Chip to jailbreak
+     * yours before the app appears. When false, everyone has GhostNet (hacks still need a chip).
+     */
+    public boolean requireJailbreak = true;
     /** Whether players' phones can be hacked at all (cameras and printers always can). */
     public boolean hackPlayers = true;
 

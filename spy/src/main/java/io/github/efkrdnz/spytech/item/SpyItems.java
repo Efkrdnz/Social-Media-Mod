@@ -12,12 +12,26 @@ import net.minecraft.registry.Registries;
 import net.minecraft.registry.Registry;
 import net.minecraft.text.Text;
 import net.minecraft.util.Formatting;
+import io.github.efkrdnz.spytech.server.Jailbreak;
+import net.minecraft.server.network.ServerPlayerEntity;
+import net.minecraft.util.Hand;
 import net.minecraft.util.Rarity;
+import net.minecraft.util.TypedActionResult;
+import net.minecraft.world.World;
 
 /** The chips and the uplink. None does anything in your hand: it's enough to carry one. */
 public final class SpyItems {
     /** Lets your phone run GhostNet's hacks. */
-    public static final Item GHOSTNET_CHIP = new Chip(new Item.Settings().maxCount(1).rarity(Rarity.RARE), "ghostnet_chip");
+    public static final Item GHOSTNET_CHIP = new Chip(new Item.Settings().maxCount(1).rarity(Rarity.RARE), "ghostnet_chip") {
+        @Override
+        public TypedActionResult<ItemStack> use(World world, PlayerEntity user, Hand hand) {
+            ItemStack stack = user.getStackInHand(hand);
+            if (user instanceof ServerPlayerEntity player) {
+                Jailbreak.use(player, stack);
+            }
+            return TypedActionResult.success(stack, world.isClient());
+        }
+    };
     /** Slows hacks against your phone and shows you who is behind them. */
     public static final Item FIREWALL_CHIP = new Chip(new Item.Settings().maxCount(1).rarity(Rarity.UNCOMMON), "firewall_chip");
 
@@ -49,7 +63,7 @@ public final class SpyItems {
         return false;
     }
 
-    private static final class Chip extends Item {
+    private static class Chip extends Item {
         private final String key;
 
         Chip(Settings settings, String key) {
@@ -61,6 +75,9 @@ public final class SpyItems {
         public void appendTooltip(ItemStack stack, TooltipContext context, List<Text> tooltip, TooltipType type) {
             tooltip.add(Text.translatable("item.spytech." + key + ".tooltip").formatted(Formatting.GRAY));
             tooltip.add(Text.translatable("item.spytech." + key + ".tooltip2").formatted(Formatting.DARK_GRAY));
+            if (this == GHOSTNET_CHIP) {
+                tooltip.add(Text.translatable("item.spytech.ghostnet_chip.tooltip3").formatted(Formatting.DARK_GRAY));
+            }
         }
     }
 }

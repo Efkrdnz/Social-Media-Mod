@@ -14,6 +14,7 @@ import io.github.efkrdnz.blocktech.server.TechServer;
 import io.github.efkrdnz.blockphone.item.PhoneItems;
 import io.github.efkrdnz.spytech.item.SpyItems;
 import io.github.efkrdnz.spytech.server.Hacks;
+import io.github.efkrdnz.spytech.server.Jailbreak;
 import io.github.efkrdnz.spytech.server.SpyConfig;
 import io.github.efkrdnz.spytech.server.SpyData;
 import io.github.efkrdnz.spytech.server.SpyServer;
@@ -60,6 +61,8 @@ public class SpyGameTest implements FabricGameTest {
         player.refreshPositionAndAngles(at.x, at.y, at.z, 0, 0);
         SpyServer.addTestPlayer(player);
         SpyServer.forgetCooldowns(player.getUuid());
+        // Most tests are about hacking, so their players start with a jailbroken phone.
+        SpyData.get(ctx.getWorld().getServer()).jailbroken.add(player.getUuid());
         return player;
     }
 
@@ -110,6 +113,51 @@ public class SpyGameTest implements FabricGameTest {
         FakePlayer victim = player(ctx, "Victim", new BlockPos(1, 1, 5));
         String refused = refusal(() -> hack(hacker, "player", victim.getUuidAsString(), "bug"));
         ctx.assertTrue(refused.equals("no_chip"), "hacking without a chip was " + refused);
+        ctx.complete();
+    }
+
+    @GameTest(templateName = EMPTY_STRUCTURE)
+    public void jailbreakUnlocksGhostNet(TestContext ctx) {
+        fastConfig();
+        FakePlayer hacker = player(ctx, "Hacker", new BlockPos(1, 1, 1));
+        FakePlayer victim = player(ctx, "Victim", new BlockPos(1, 1, 5));
+        SpyData.get(ctx.getWorld().getServer()).jailbroken.remove(hacker.getUuid());
+        give(hacker, SpyItems.GHOSTNET_CHIP);
+        // A chip alone isn't enough, but your own phone's defences always work.
+        String refused = refusal(() -> hack(hacker, "player", victim.getUuidAsString(), "bug"));
+        ctx.assertTrue(refused.equals("no_jailbreak"), "hacking without a jailbreak was " + refused);
+        refused = refusal(() -> SpyServer.dispatch(hacker, "bugs", new JsonObject()));
+        ctx.assertTrue(refused.equals("no_jailbreak"), "listing bugs without a jailbreak was " + refused);
+        SpyServer.dispatch(hacker, "phone_scan", new JsonObject());
+        SpyServer.dispatch(hacker, "log", new JsonObject());
+        // No phone to jailbreak: nothing happens and the chip stays.
+        ItemStack chip = hacker.getInventory().getStack(hacker.getInventory().getSlotWithStack(new ItemStack(SpyItems.GHOSTNET_CHIP)));
+        Jailbreak.use(hacker, chip);
+        ctx.assertFalse(Jailbreak.has(hacker), "jailbroken without a phone");
+        ctx.assertTrue(chip.getCount() == 1, "chip used up without a phone");
+        // With a phone: jailbroken, and the chip is used up.
+        give(hacker, io.github.efkrdnz.blockphone.item.PhoneItems.PHONE);
+        Jailbreak.use(hacker, chip);
+        ctx.assertTrue(Jailbreak.has(hacker), "not jailbroken with a phone");
+        ctx.assertTrue(chip.isEmpty(), "chip not used up");
+        // Hacking now needs another chip in the inventory.
+        refused = refusal(() -> hack(hacker, "player", victim.getUuidAsString(), "bug"));
+        ctx.assertTrue(refused.equals("no_chip"), "hacking without a second chip was " + refused);
+        // Servers can turn the jailbreak off: then everyone has GhostNet.
+        SpyData.get(ctx.getWorld().getServer()).jailbroken.remove(hacker.getUuid());
+        SpyConfig.get().requireJailbreak = false;
+        ctx.assertTrue(Jailbreak.has(hacker), "jailbreak still needed with requireJailbreak off");
+        SpyConfig.get().requireJailbreak = true;
+        ctx.complete();
+    }
+
+    @GameTest(templateName = EMPTY_STRUCTURE)
+    public void starterPhoneOnlyOnce(TestContext ctx) {
+        FakePlayer newcomer = player(ctx, "Newcomer", new BlockPos(1, 1, 1));
+        ctx.assertTrue(io.github.efkrdnz.blockphone.item.StarterPhone.give(newcomer), "no starter phone");
+        ctx.assertTrue(SpyItems.carries(newcomer, io.github.efkrdnz.blockphone.item.PhoneItems.PHONE), "phone not in the inventory");
+        newcomer.getInventory().clear();
+        ctx.assertFalse(io.github.efkrdnz.blockphone.item.StarterPhone.give(newcomer), "a second starter phone");
         ctx.complete();
     }
 

@@ -28,6 +28,7 @@ public class SpyTech implements ModInitializer {
         SpyItems.register();
         SpyPayloads.register();
         SpyServer.register();
+        io.github.efkrdnz.spytech.server.Jailbreak.register();
         Hacks.register();
         Strikes.register();
         Sabotage.register();

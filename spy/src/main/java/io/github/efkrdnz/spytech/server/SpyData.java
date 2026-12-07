@@ -25,6 +25,8 @@ public final class SpyData extends PersistentState {
     public final Map<UUID, Set<UUID>> bugs = new HashMap<>();
     /** Each player's security log, newest first. */
     public final Map<UUID, List<LogEntry>> logs = new HashMap<>();
+    /** Players whose phone was jailbroken with a GhostNet Chip: only they can run GhostNet. */
+    public final Set<UUID> jailbroken = new LinkedHashSet<>();
 
     /** One line of a phone's security log. {@code who} is empty when the hacker stayed hidden. */
     public record LogEntry(long time, String kind, String who, String what) {
@@ -108,6 +110,9 @@ public final class SpyData extends PersistentState {
             logsNbt.put(player.toString(), list);
         });
         nbt.put("logs", logsNbt);
+        NbtList jailbrokenNbt = new NbtList();
+        jailbroken.forEach(player -> jailbrokenNbt.add(NbtString.of(player.toString())));
+        nbt.put("jailbroken", jailbrokenNbt);
         return nbt;
     }
 
@@ -128,6 +133,9 @@ public final class SpyData extends PersistentState {
                 entries.add(LogEntry.read((NbtCompound) entry));
             }
             data.logs.put(UUID.fromString(player), entries);
+        }
+        for (NbtElement player : nbt.getList("jailbroken", NbtElement.STRING_TYPE)) {
+            data.jailbroken.add(UUID.fromString(player.asString()));
         }
         return data;
     }
