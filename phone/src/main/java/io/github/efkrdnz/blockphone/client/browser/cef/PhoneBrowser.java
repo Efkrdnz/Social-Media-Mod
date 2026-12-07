@@ -666,12 +666,14 @@ public final class PhoneBrowser {
 
     /**
      * Which kinds of file a page's file input accepts, from its {@code accept} list
-     * ("image/*", "video/mp4", ".mov"...): {photos, videos}. Both when it does not say.
+     * ("image/*", "video/mp4", ".mov"...): {photos, videos}. Both when it does not say, or
+     * when it also takes other kinds of file (".pdf", "application/*", "*\/*"...): a general
+     * "upload a file" input takes videos too, even if its list names only picture types.
      */
     static boolean[] acceptedKinds(@Nullable List<String> accept) {
         boolean photos = false;
         boolean videos = false;
-        boolean known = false;
+        boolean other = false;
         if (accept != null) {
             for (String raw : accept) {
                 for (String part : raw.toLowerCase(Locale.ROOT).split("[,;|\\s]+")) {
@@ -680,14 +682,16 @@ public final class PhoneBrowser {
                     }
                     if (part.startsWith("image/") || part.matches("\\.?(png|jpe?g|gif|webp|heic|heif|bmp)")) {
                         photos = true;
-                        known = true;
                     } else if (part.startsWith("video/") || part.matches("\\.?(mp4|mov|m4v|webm|mkv|avi|3gp)")) {
                         videos = true;
-                        known = true;
+                    } else if (part.startsWith(".") || part.contains("/")) {
+                        // A file type that is neither: documents, audio, "*\/*", anything.
+                        other = true;
                     }
+                    // Anything else is a description ("Image Types|.png;.jpg"), not a type.
                 }
             }
         }
-        return known ? new boolean[] {photos, videos} : new boolean[] {true, true};
+        return other || (!photos && !videos) ? new boolean[] {true, true} : new boolean[] {photos, videos};
     }
 }
