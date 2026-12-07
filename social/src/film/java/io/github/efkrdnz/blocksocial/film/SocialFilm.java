@@ -34,6 +34,8 @@ public class SocialFilm implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         boolean bob = "bob".equals(System.getenv("FILM_ROLE"));
+        // No microphone here: voice messages record a made-up voice instead.
+        System.setProperty("blockphone.video.fakeMic", "true");
         String clip = System.getenv().getOrDefault("FILM_CLIP", "S1");
         clearPhotos();
         if (bob) {
@@ -148,8 +150,14 @@ public class SocialFilm implements ClientModInitializer {
         Film.waitSignal("liked", 1200);
         Film.waitTicks(10);
         Film.run(() -> MinecraftClient.getInstance().setScreen(new FeedScreen(null)));
-        Film.waitTicks(60);
-        Film.signal("done");
+        Film.waitTicks(50);
+        Film.stopRecording();
+        Film.signal("done1");
+        Film.waitTicks(20);
+        s2Alice();
+        s3Alice();
+        s4Alice();
+        Film.waitTicks(10);
         Film.quit();
     }
 
@@ -183,7 +191,196 @@ public class SocialFilm implements ClientModInitializer {
         Film.waitTicks(6);
         Film.signal("liked");
         Film.showPointer(false);
-        Film.waitSignal("done", 600);
+        Film.waitSignal("done1", 600);
+        Film.stopRecording();
+        s2Bob();
+        s3Bob();
+        s4Bob();
+        Film.waitSignal("done4", 1200);
+        Film.waitTicks(5);
         Film.quit();
+    }
+
+    // ---- shared helpers ----
+
+    private static String bobId;
+    private static String aliceId;
+
+    /** Where a tap area of a social screen is: the biggest one in the list, or the lowest one. */
+    private static double[] hitCenter(MinecraftClient client, boolean lowest) {
+        List<?> hits = (List<?>) Film.fieldOf(client.currentScreen, "hits");
+        double[] best = null;
+        double bestScore = -1;
+        for (Object hit : hits) {
+            int x = (int) Film.fieldOf(hit, "x");
+            int y = (int) Film.fieldOf(hit, "y");
+            int w = (int) Film.fieldOf(hit, "w");
+            int h = (int) Film.fieldOf(hit, "h");
+            boolean scrolled = (boolean) Film.fieldOf(hit, "scrolled");
+            if (!scrolled) {
+                continue;
+            }
+            double score = lowest ? y : w * h;
+            if (score > bestScore) {
+                bestScore = score;
+                best = new double[] {x + w / 2.0, y + h / 2.0};
+            }
+        }
+        return best != null ? best : new double[] {client.getWindow().getScaledWidth() / 2.0, client.getWindow().getScaledHeight() / 2.0};
+    }
+
+    /** The middle of one of the chat's input bar buttons ("send" or "attach"). */
+    private static double[] inputButton(MinecraftClient client, String which) {
+        Object input = Film.fieldOf(client.currentScreen, "input");
+        Object button = Film.fieldOf(input, which);
+        return Film.center(button);
+    }
+
+    private static double[] titleButton(MinecraftClient client) {
+        var frame = PhoneSteps.frame(client);
+        return new double[] {frame.screenRight() - 12 + 3.5, frame.contentTop() + 3 + 3.5};
+    }
+
+    private static void pointerFrom(double fx, double fy) {
+        Film.moveTo(c -> new double[] {c.getWindow().getScaledWidth() * fx, c.getWindow().getScaledHeight() * fy}, 0);
+        Film.showPointer(true);
+    }
+
+    private static void startClip(String id, boolean bob, String go) {
+        if (bob) {
+            Film.waitSignal(go, 2400);
+        } else {
+            Film.signal(go);
+        }
+        Film.record(bob ? id + "b" : id);
+    }
+
+    // ---- S2: Alice texts Bob and sends a photo; Bob gets the pop-up and opens the photo ----
+
+    private static void s2Alice() {
+        Film.run(() -> bobId = MinecraftClient.getInstance().getServer().getPlayerManager()
+                .getPlayer("Bob").getUuidAsString());
+        Film.run(() -> MinecraftClient.getInstance().setScreen(null));
+        startClip("S2", false, "go2");
+        Film.waitTicks(15);
+        Film.run(() -> MinecraftClient.getInstance().setScreen(
+                new io.github.efkrdnz.blocksocial.client.messages.ChatScreen(null, bobId, "Bob")));
+        Film.waitTicks(15);
+        Film.type("look at this", 2);
+        Film.waitTicks(6);
+        Film.key(GLFW.GLFW_KEY_ENTER);
+        Film.waitTicks(12);
+        pointerFrom(0.6, 0.8);
+        Film.moveTo(c -> inputButton(c, "attach"), 10);
+        Film.waitTicks(3);
+        Film.tap();
+        Film.waitTicks(10);
+        Film.moveTo(c -> {
+            Object gallery = c.currentScreen;
+            int x = (int) Film.invoke(gallery, "cellX", new Class<?>[] {int.class}, 0);
+            int y = (int) Film.invoke(gallery, "cellY", new Class<?>[] {int.class}, 0);
+            int size = (int) Film.invoke(gallery, "cellSize", new Class<?>[0]);
+            return new double[] {x + size / 2.0, y + size / 2.0};
+        }, 8);
+        Film.waitTicks(3);
+        Film.tap();
+        Film.showPointer(false);
+        Film.waitTicks(30);
+        Film.signal("sent2");
+        Film.waitSignal("done2", 1200);
+        Film.stopRecording();
+    }
+
+    private static void s2Bob() {
+        Film.run(() -> {
+            MinecraftClient c = MinecraftClient.getInstance();
+            aliceId = c.getNetworkHandler().getPlayerListEntry("Alice").getProfile().getId().toString();
+            c.setScreen(null);
+        });
+        Film.run(() -> Film.clearToasts = false);
+        startClip("S2", true, "go2");
+        Film.waitSignal("sent2", 1200);
+        Film.waitTicks(30);
+        Film.run(() -> MinecraftClient.getInstance().setScreen(
+                new io.github.efkrdnz.blocksocial.client.messages.MessagesScreen(null)));
+        Film.waitTicks(20);
+        pointerFrom(0.6, 0.8);
+        Film.moveTo(c -> hitCenter(c, false), 10);
+        Film.waitTicks(3);
+        Film.tap();
+        Film.waitTicks(25);
+        Film.moveTo(c -> hitCenter(c, false), 10);
+        Film.waitTicks(3);
+        Film.tap();
+        Film.showPointer(false);
+        Film.waitTicks(40);
+        Film.signal("done2");
+        Film.stopRecording();
+        // Back to the chat for the next clip.
+        Film.run(() -> MinecraftClient.getInstance().setScreen(
+                new io.github.efkrdnz.blocksocial.client.messages.ChatScreen(null, aliceId, "Alice")));
+    }
+
+    // ---- S3: Alice holds the mic and sends a voice message; Bob plays it ----
+
+    private static void s3Alice() {
+        Film.waitTicks(20);
+        startClip("S3", false, "go3");
+        Film.waitTicks(15);
+        pointerFrom(0.6, 0.8);
+        Film.moveTo(c -> inputButton(c, "send"), 10);
+        Film.waitTicks(4);
+        Film.drag(0, 0, 50);
+        Film.showPointer(false);
+        Film.waitTicks(20);
+        Film.signal("sent3");
+        Film.waitSignal("done3", 1200);
+        Film.stopRecording();
+    }
+
+    private static void s3Bob() {
+        startClip("S3", true, "go3");
+        Film.waitSignal("sent3", 1200);
+        Film.waitTicks(15);
+        pointerFrom(0.6, 0.85);
+        Film.moveTo(c -> hitCenter(c, true), 10);
+        Film.waitTicks(3);
+        Film.tap();
+        Film.showPointer(false);
+        Film.waitTicks(60);
+        Film.signal("done3");
+        Film.stopRecording();
+        // Put the phone away and turn down the street for the call.
+        Film.run(() -> MinecraftClient.getInstance().setScreen(null));
+        Film.look(() -> Scenes.streetDir.asRotation(), 6, 10);
+    }
+
+    // ---- S4: Alice calls; Bob, walking with the phone away, answers with Y and keeps walking ----
+
+    private static void s4Alice() {
+        Film.waitTicks(25);
+        startClip("S4", false, "go4");
+        Film.waitTicks(15);
+        pointerFrom(0.6, 0.5);
+        Film.moveTo(SocialFilm::titleButton, 10);
+        Film.waitTicks(3);
+        Film.tap();
+        Film.showPointer(false);
+        Film.waitSignal("done4", 1200);
+        Film.stopRecording();
+    }
+
+    private static void s4Bob() {
+        startClip("S4", true, "go4");
+        Film.hold(o -> o.forwardKey, true);
+        Film.waitUntil(() -> io.github.efkrdnz.blocksocial.client.call.Calls.state()
+                == io.github.efkrdnz.blocksocial.client.call.Calls.State.INCOMING, 400);
+        Film.waitTicks(30);
+        Film.key(GLFW.GLFW_KEY_Y);
+        Film.waitTicks(50);
+        Film.hold(o -> o.forwardKey, false);
+        Film.waitTicks(15);
+        Film.signal("done4");
+        Film.stopRecording();
     }
 }

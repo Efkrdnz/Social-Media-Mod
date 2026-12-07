@@ -3,19 +3,21 @@
 
     side_by_side.py LEFT.mp4 LEFT.log RIGHT.mp4 RIGHT.log OUT.mp4
 
-Each client prints "FILM recording <id> at <epoch ms>" when it starts recording; the later
+Each client prints "FILM recording <id> at <epoch ms>" when it starts recording (the id is the
+video's file name); the later
 start is the common zero, and the earlier recording is cut to match. The result is as long
 as the shorter of the two after that.
 """
+import os
 import re
 import subprocess
 import sys
 
 
-def started(log):
+def started(log, clip):
     with open(log, errors="replace") as f:
         for line in f:
-            m = re.search(r"FILM recording \S+ at (\d+)", line)
+            m = re.search(r"FILM recording " + re.escape(clip) + r" at (\d+)", line)
             if m:
                 return int(m.group(1))
     raise SystemExit(f"no recording start in {log}")
@@ -23,7 +25,8 @@ def started(log):
 
 def main():
     left, left_log, right, right_log, out = sys.argv[1:6]
-    a, b = started(left_log), started(right_log)
+    clip = lambda path: os.path.splitext(os.path.basename(path))[0]
+    a, b = started(left_log, clip(left)), started(right_log, clip(right))
     zero = max(a, b)
     skip_left = (zero - a) / 1000
     skip_right = (zero - b) / 1000
