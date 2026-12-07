@@ -40,4 +40,41 @@ subprojects {
         sourceCompatibility = JavaVersion.VERSION_21
         targetCompatibility = JavaVersion.VERSION_21
     }
+
+    // Development only: scripted clips for the mod pages (src/film, with the helper in devtools/film).
+    // Run under Xvfb: FILM_CLIP=<id> FILM_OUT=<dir> ./gradlew :<mod>:runFilm
+    if (file('src/film').exists()) {
+        sourceSets {
+            film {
+                java.srcDir rootProject.file('devtools/film/java')
+                compileClasspath += main.compileClasspath + main.output
+                runtimeClasspath += main.runtimeClasspath + main.output
+            }
+        }
+        loom {
+            mods {
+                "${project.name}_film" {
+                    sourceSet sourceSets.film
+                }
+            }
+            runs {
+                film {
+                    client()
+                    name 'Film'
+                    source sourceSets.film
+                    programArgs '--width', '960', '--height', '540', '--username', 'Alice'
+                    vmArg '-Dblockphone.ffmpeg=/usr/bin/ffmpeg'
+                    runDir 'build/film'
+                }
+                film2 {
+                    client()
+                    name 'Film (second player)'
+                    source sourceSets.film
+                    programArgs '--width', '960', '--height', '540', '--username', 'Bob'
+                    vmArg '-Dblockphone.ffmpeg=/usr/bin/ffmpeg'
+                    runDir 'build/film2'
+                }
+            }
+        }
+    }
 }
