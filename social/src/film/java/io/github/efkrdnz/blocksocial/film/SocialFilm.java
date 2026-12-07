@@ -486,7 +486,15 @@ public class SocialFilm implements ClientModInitializer {
         tapAt(c -> hitAt(c, false, 1), 10);
         Film.waitTicks(8);
         Film.showPointer(false);
-        typeLines("# Fresh bread daily", "Open every morning by the well.", "- Bread: 2 emeralds",
+        // Select the starter text (Ctrl+A) and type over it.
+        Film.then(c -> {
+            long window = c.getWindow().getHandle();
+            c.keyboard.onKey(window, GLFW.GLFW_KEY_A, 0, GLFW.GLFW_PRESS, GLFW.GLFW_MOD_CONTROL);
+            c.keyboard.onKey(window, GLFW.GLFW_KEY_A, 0, GLFW.GLFW_RELEASE, GLFW.GLFW_MOD_CONTROL);
+            return true;
+        });
+        Film.waitTicks(8);
+        typeLines("# Alice's Bakery", "Fresh bread every morning by the well.", "## Menu", "- Bread: 2 emeralds",
                 "- Cake: 5 emeralds", "- Cookies: 1 emerald");
         Film.waitTicks(8);
         Film.showPointer(true);
