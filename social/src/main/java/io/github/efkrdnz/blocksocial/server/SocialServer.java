@@ -43,6 +43,8 @@ public final class SocialServer {
             Map.entry("comment", 2_000L),
             Map.entry("send", 500L),
             Map.entry("send_voice", 1_000L),
+            Map.entry("send_photo", 2_000L),
+            Map.entry("dm_image", 50L),
             Map.entry("voice", 50L),
             Map.entry("call", 2_000L),
             Map.entry("like", 150L),
@@ -57,6 +59,8 @@ public final class SocialServer {
 
     /** Voice messages kept with their sound in one conversation; older ones keep only their length. */
     static final int MAX_VOICE_PER_CONVERSATION = 50;
+    /** Photos kept with their picture in one conversation; older ones show as no longer available. */
+    static final int MAX_PHOTOS_PER_CONVERSATION = 30;
     public static final GameRules.Key<GameRules.BooleanRule> VOICE = GameRuleRegistry.register(
             "blocksocialVoice", GameRules.Category.CHAT, GameRuleFactory.createBooleanRule(true));
 
@@ -137,6 +141,8 @@ public final class SocialServer {
             case "thread" -> thread(player, data, args);
             case "send" -> send(player, data, args);
             case "send_voice" -> sendVoice(player, data, args);
+            case "send_photo" -> sendPhoto(player, data, args);
+            case "dm_image" -> dmImage(player, data, args);
             case "voice" -> voice(player, data, args);
             case "read" -> {
                 data.markRead(player.getUuid(), uuid(args, "peer"));
@@ -296,6 +302,10 @@ public final class SocialServer {
     /** Streams the photo in chunks and answers with its size. */
     private static JsonObject image(ServerPlayerEntity player, JsonObject args) {
         String id = string(args, "id");
+        // Photos sent in private messages only go to their two people, through dm_image.
+        if (SocialData.get(player.getServer()).isPrivateImage(id)) {
+            throw new Refused("not_found");
+        }
         byte[] png = ImageStore.read(player.getServer(), id);
         if (png == null) {
             throw new Refused("not_found");
@@ -524,6 +534,52 @@ public final class SocialServer {
         return deliver(player, data, to, new Message(data.nextId(), player.getUuid(), to, System.currentTimeMillis(), "", id, millis, wave));
     }
 
+    private static JsonObject sendPhoto(ServerPlayerEntity player, SocialData data, JsonObject args) {
+        UUID to = uuid(args, "to");
+        if (to.equals(player.getUuid())) {
+            throw new Refused("self");
+        }
+        if (!data.names.containsKey(to)) {
+            throw new Refused("unknown_player");
+        }
+        byte[] png = takeUpload(player, args.get("upload").getAsInt());
+        int[] size = ImageStore.inspect(png);
+        if (size == null) {
+            throw new Refused("bad_image");
+        }
+        String text = TextRules.clean(string(args, "text"), TextRules.MESSAGE);
+        String id;
+        try {
+            id = ImageStore.save(player.getServer(), png);
+        } catch (IOException e) {
+            BlockSocial.LOGGER.warn("Could not save a photo message", e);
+            throw new Refused("server_error");
+        }
+        return deliver(player, data, to, new Message(data.nextId(), player.getUuid(), to, System.currentTimeMillis(), text,
+                null, 0, "", id, size[0], size[1]));
+    }
+
+    /** Streams a photo from a private conversation, to its two people only. */
+    private static JsonObject dmImage(ServerPlayerEntity player, SocialData data, JsonObject args) {
+        UUID peer = uuid(args, "peer");
+        String id = string(args, "id");
+        boolean theirs = data.conversation(player.getUuid(), peer, false).stream().anyMatch(m -> id.equals(m.image()));
+        byte[] png = theirs ? ImageStore.read(player.getServer(), id) : null;
+        if (png == null) {
+            throw new Refused("not_found");
+        }
+        int total = Math.max(1, (png.length + SocialPayloads.DOWNLOAD_CHUNK - 1) / SocialPayloads.DOWNLOAD_CHUNK);
+        for (int i = 0; i < total; i++) {
+            int from = i * SocialPayloads.DOWNLOAD_CHUNK;
+            byte[] part = Arrays.copyOfRange(png, from, Math.min(png.length, from + SocialPayloads.DOWNLOAD_CHUNK));
+            ServerPlayNetworking.send(player, new SocialPayloads.ImageChunk(id, i, total, part));
+        }
+        JsonObject out = new JsonObject();
+        out.addProperty("bytes", png.length);
+        out.addProperty("chunks", total);
+        return out;
+    }
+
     /** Adds a message to its conversation, trims old ones and tells the recipient. */
     private static JsonObject deliver(ServerPlayerEntity player, SocialData data, UUID to, Message message) {
         MinecraftServer server = player.getServer();
@@ -531,7 +587,12 @@ public final class SocialServer {
         messages.add(message);
         if (messages.size() > SocialData.MAX_MESSAGES_PER_CONVERSATION) {
             List<Message> old = messages.subList(0, messages.size() - SocialData.MAX_MESSAGES_PER_CONVERSATION);
-            old.forEach(m -> VoiceStore.delete(server, m.voice()));
+            old.forEach(m -> {
+                VoiceStore.delete(server, m.voice());
+                if (m.image() != null) {
+                    ImageStore.delete(server, m.image());
+                }
+            });
             old.clear();
         }
         if (message.isVoice()) {
@@ -542,6 +603,16 @@ public final class SocialServer {
                 if (m.voice() != null && ++kept > MAX_VOICE_PER_CONVERSATION) {
                     VoiceStore.delete(server, m.voice());
                     messages.set(i, m.withoutSound());
+                }
+            }
+        }
+        if (message.isPhoto()) {
+            int kept = 0;
+            for (int i = messages.size() - 1; i >= 0; i--) {
+                Message m = messages.get(i);
+                if (m.image() != null && ++kept > MAX_PHOTOS_PER_CONVERSATION) {
+                    ImageStore.delete(server, m.image());
+                    messages.set(i, m.withoutPhoto());
                 }
             }
         }
@@ -716,6 +787,13 @@ public final class SocialServer {
             }
             json.addProperty("voiceMs", message.voiceMs());
             json.addProperty("wave", message.wave());
+        }
+        if (message.isPhoto()) {
+            if (message.image() != null) {
+                json.addProperty("image", message.image());
+            }
+            json.addProperty("imageW", message.imageW());
+            json.addProperty("imageH", message.imageH());
         }
         return json;
     }

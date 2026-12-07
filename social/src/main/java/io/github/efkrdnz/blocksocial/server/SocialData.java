@@ -331,9 +331,39 @@ public final class SocialData extends PersistentState {
      * its length and {@code wave} its little waveform). A voice message whose sound was let go
      * to save space keeps its length but no id.
      */
-    public record Message(long id, UUID from, UUID to, long time, String text, @Nullable String voice, int voiceMs, String wave) {
+    /** Whether this picture was sent in a private message (so only its conversation may see it). */
+    public boolean isPrivateImage(String imageId) {
+        for (List<Message> messages : conversations.values()) {
+            for (Message m : messages) {
+                if (imageId.equals(m.image())) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /**
+     * One private message: text, a voice message ({@code voiceMs} > 0) or a photo ({@code imageW} > 0).
+     * {@code voice} and {@code image} are null once the sound or picture was dropped to save space.
+     */
+    public record Message(long id, UUID from, UUID to, long time, String text, @Nullable String voice, int voiceMs, String wave,
+                          @Nullable String image, int imageW, int imageH) {
         public Message(long id, UUID from, UUID to, long time, String text) {
             this(id, from, to, time, text, null, 0, "");
+        }
+
+        public Message(long id, UUID from, UUID to, long time, String text, @Nullable String voice, int voiceMs, String wave) {
+            this(id, from, to, time, text, voice, voiceMs, wave, null, 0, 0);
+        }
+
+        public boolean isPhoto() {
+            return imageW > 0;
+        }
+
+        /** The same message with its picture gone. */
+        public Message withoutPhoto() {
+            return new Message(id, from, to, time, text, voice, voiceMs, wave, null, imageW, imageH);
         }
 
         public boolean isVoice() {
@@ -342,7 +372,7 @@ public final class SocialData extends PersistentState {
 
         /** The same message with its sound gone. */
         public Message withoutSound() {
-            return new Message(id, from, to, time, text, null, voiceMs, wave);
+            return new Message(id, from, to, time, text, null, voiceMs, wave, image, imageW, imageH);
         }
 
         NbtCompound write() {
@@ -359,12 +389,20 @@ public final class SocialData extends PersistentState {
                 nbt.putInt("voiceMs", voiceMs);
                 nbt.putString("wave", wave);
             }
+            if (isPhoto()) {
+                if (image != null) {
+                    nbt.putString("image", image);
+                }
+                nbt.putInt("imageW", imageW);
+                nbt.putInt("imageH", imageH);
+            }
             return nbt;
         }
 
         static Message read(NbtCompound nbt) {
             return new Message(nbt.getLong("id"), nbt.getUuid("from"), nbt.getUuid("to"), nbt.getLong("time"), nbt.getString("text"),
-                    nbt.contains("voice") ? nbt.getString("voice") : null, nbt.getInt("voiceMs"), nbt.getString("wave"));
+                    nbt.contains("voice") ? nbt.getString("voice") : null, nbt.getInt("voiceMs"), nbt.getString("wave"),
+                    nbt.contains("image") ? nbt.getString("image") : null, nbt.getInt("imageW"), nbt.getInt("imageH"));
         }
     }
 }

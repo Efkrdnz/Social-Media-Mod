@@ -2,7 +2,12 @@ package io.github.efkrdnz.blocksocial.client.messages;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import io.github.efkrdnz.blockphone.client.gallery.GalleryScreen;
+import io.github.efkrdnz.blockphone.client.photo.PhotoDrawing;
+import io.github.efkrdnz.blockphone.client.photo.PhotoTexture;
 import io.github.efkrdnz.blockphone.client.screen.PhoneSounds;
+import io.github.efkrdnz.blocksocial.client.blockgram.ComposeScreen;
+import io.github.efkrdnz.blocksocial.client.net.SocialImages;
 import io.github.efkrdnz.blocksocial.client.net.SocialClient;
 import io.github.efkrdnz.blocksocial.client.net.VoiceClips;
 import io.github.efkrdnz.blocksocial.client.voice.VoicePlayer;
@@ -115,7 +120,7 @@ public class ChatScreen extends SocialScreen {
         super.init();
         SocialClient.addListener(listener);
         input = new InputBar(textRenderer, frame.screenLeft(), frame.screenRight(), frame.screenBottom(), 256,
-                Text.translatable("messages.blocksocial.type"));
+                Text.translatable("messages.blocksocial.type"), true);
         input.field.setText(draft);
         input.field.setChangedListener(text -> draft = text);
         addDrawableChild(input.field);
@@ -157,6 +162,10 @@ public class ChatScreen extends SocialScreen {
                 y += drawVoice(ctx, message, mine, left, y, width, maxBubble, mouseX, mouseY) + 3;
                 continue;
             }
+            if (VoiceText.isPhoto(message)) {
+                y += drawPhoto(ctx, message, mine, left, y, width, maxBubble) + 3;
+                continue;
+            }
             List<OrderedText> lines = textRenderer.wrapLines(Text.literal(message.get("text").getAsString()), maxBubble - 8);
             int textWidth = 0;
             for (OrderedText line : lines) {
@@ -178,6 +187,94 @@ public class ChatScreen extends SocialScreen {
             y += bubbleHeight + 3;
         }
         return y - top;
+    }
+
+    /** A photo, at its own shape within limits, with its caption under it. Tap to see it big. */
+    private int drawPhoto(DrawContext ctx, JsonObject message, boolean mine, int left, int y, int width, int maxBubble) {
+        String id = message.has("image") ? message.get("image").getAsString() : null;
+        String caption = message.get("text").getAsString();
+        int color = mine ? MINE : THEIRS;
+        if (id == null) {
+            Text gone = Text.translatable("messages.blocksocial.photo.gone");
+            int bubbleWidth = Math.min(maxBubble, textRenderer.getWidth(gone) + 8);
+            int x = mine ? left + width - 4 - bubbleWidth : left + 4;
+            if (visible(y, 14)) {
+                ctx.fill(x + 1, y, x + bubbleWidth - 1, y + 14, color);
+                ctx.fill(x, y + 1, x + bubbleWidth, y + 13, color);
+                ctx.drawText(textRenderer, textRenderer.trimToWidth(gone.getString(), bubbleWidth - 8), x + 4, y + 3, MUTED, false);
+            }
+            return 14;
+        }
+        int w = Math.max(1, message.get("imageW").getAsInt());
+        int h = Math.max(1, message.get("imageH").getAsInt());
+        int photoW = Math.min(maxBubble - 4, 110);
+        int photoH = Math.max(40, Math.min(140, photoW * h / w));
+        List<OrderedText> lines = caption.isEmpty() ? List.of() : textRenderer.wrapLines(Text.literal(caption), photoW - 4);
+        int bubbleWidth = photoW + 4;
+        int bubbleHeight = photoH + 4 + (lines.isEmpty() ? 0 : lines.size() * 9 + 2);
+        int x = mine ? left + width - 4 - bubbleWidth : left + 4;
+        if (visible(y, bubbleHeight)) {
+            ctx.fill(x + 1, y, x + bubbleWidth - 1, y + bubbleHeight, color);
+            ctx.fill(x, y + 1, x + bubbleWidth, y + bubbleHeight - 1, color);
+            ctx.fill(x + 2, y + 2, x + 2 + photoW, y + 2 + photoH, 0xFF0B0B10);
+            PhotoTexture photo = SocialImages.getPrivate(peer, id);
+            if (photo != null) {
+                PhotoDrawing.drawCovered(ctx, photo, x + 2, y + 2, photoW, photoH);
+            } else {
+                Text label = Text.translatable(SocialImages.isFailed(id) ? "blockgram.blocksocial.photo_failed" : "social.blocksocial.loading");
+                String shown = textRenderer.trimToWidth(label.getString(), photoW - 4);
+                ctx.drawText(textRenderer, shown, x + 2 + (photoW - textRenderer.getWidth(shown)) / 2, y + 2 + photoH / 2 - 4, MUTED, false);
+            }
+            int ty = y + photoH + 5;
+            for (OrderedText line : lines) {
+                ctx.drawText(textRenderer, line, x + 4, ty, TEXT, false);
+                ty += 9;
+            }
+        }
+        String sender = mine ? client.getSession().getUsername() : title.getString();
+        hit(x, y, bubbleWidth, bubbleHeight, () -> client.setScreen(new MessagePhotoScreen(this, peer, id, sender, caption)));
+        return bubbleHeight;
+    }
+
+    /** Opens the Gallery to pick a photo; what is typed goes with it as a caption. */
+    private void pickPhoto() {
+        if (sending || recorder != null) {
+            return;
+        }
+        PhoneSounds.click();
+        client.setScreen(GalleryScreen.picker(this, Text.translatable("messages.blocksocial.photo.pick"), photo -> {
+            client.setScreen(this);
+            sendPhoto(photo);
+        }));
+    }
+
+    private void sendPhoto(java.nio.file.Path photo) {
+        String caption = draft.trim();
+        sending = true;
+        status = Text.translatable("messages.blocksocial.photo.sending");
+        CompletableFuture.supplyAsync(() -> ComposeScreen.encode(photo), Util.getIoWorkerExecutor()).thenAcceptAsync(png -> {
+            JsonObject args = new JsonObject();
+            args.addProperty("to", peer);
+            args.addProperty("upload", SocialClient.upload(png));
+            args.addProperty("text", caption);
+            SocialClient.request("send_photo", args).whenComplete((json, error) -> {
+                sending = false;
+                if (error != null) {
+                    status = SocialException.describe(error);
+                    return;
+                }
+                messages.add(json.getAsJsonObject("message"));
+                status = null;
+                input.field.setText("");
+                scrollToBottom();
+            });
+        }, client).exceptionally(error -> {
+            client.execute(() -> {
+                sending = false;
+                status = SocialException.describe(error);
+            });
+            return null;
+        });
     }
 
     /** A voice message: play button, waveform (lit up as far as it has played) and length. */
@@ -297,6 +394,9 @@ public class ChatScreen extends SocialScreen {
             return;
         }
         input.draw(ctx, textRenderer, frame.screenLeft(), frame.screenRight(), frame.screenBottom(), MessagesScreen.ACCENT, mouseX, mouseY);
+        if (recorder == null && input.attach != null) {
+            hit(input.attach.x(), input.attach.y(), input.attach.width(), input.attach.height(), this::pickPhoto);
+        }
         if (recorder != null) {
             drawRecording(ctx);
         } else if (micMode()) {

@@ -28,6 +28,14 @@ public final class SocialImages {
     private static final Set<String> loading = new HashSet<>();
     private static final Set<String> failed = new HashSet<>();
     private static final Map<String, Download> downloads = new HashMap<>();
+    /** Private photos keep their file for a while, so they can be saved to the Gallery. */
+    private static final Set<String> keepPng = new HashSet<>();
+    private static final Map<String, byte[]> pngs = new LinkedHashMap<>(8, 0.75F, true) {
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<String, byte[]> eldest) {
+            return size() > 6;
+        }
+    };
 
     private static final class Download {
         final int total;
@@ -60,6 +68,31 @@ public final class SocialImages {
         return null;
     }
 
+    /** A photo from a private conversation with {@code peer}: like {@link #get}, through dm_image. */
+    public static @Nullable PhotoTexture getPrivate(String peer, String imageId) {
+        PhotoTexture texture = cache.get(imageId);
+        if (texture != null || loading.contains(imageId) || failed.contains(imageId)) {
+            return texture;
+        }
+        loading.add(imageId);
+        keepPng.add(imageId);
+        JsonObject args = new JsonObject();
+        args.addProperty("peer", peer);
+        args.addProperty("id", imageId);
+        SocialClient.request("dm_image", args).exceptionally(error -> {
+            loading.remove(imageId);
+            downloads.remove(imageId);
+            failed.add(imageId);
+            return null;
+        });
+        return null;
+    }
+
+    /** The file of a private photo downloaded lately, for saving it; null if it isn't kept. */
+    public static byte @Nullable [] png(String imageId) {
+        return pngs.get(imageId);
+    }
+
     public static boolean isFailed(String imageId) {
         return failed.contains(imageId);
     }
@@ -79,7 +112,11 @@ public final class SocialImages {
         download.received++;
         if (download.received == download.total) {
             downloads.remove(id);
-            decode(id, download.data.toByteArray());
+            byte[] png = download.data.toByteArray();
+            if (keepPng.remove(id)) {
+                pngs.put(id, png);
+            }
+            decode(id, png);
         }
     }
 
@@ -122,5 +159,7 @@ public final class SocialImages {
         loading.clear();
         failed.clear();
         downloads.clear();
+        keepPng.clear();
+        pngs.clear();
     }
 }

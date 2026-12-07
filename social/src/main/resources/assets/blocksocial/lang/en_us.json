@@ -178,5 +178,13 @@
   "social.blocksocial.error.call_offline": "They are not online right now.",
   "social.blocksocial.error.call_no_phone": "They don't have their phone with them.",
   "social.blocksocial.error.call_busy": "They are on another call.",
-  "social.blocksocial.error.call_gone": "That call has ended."
+  "social.blocksocial.error.call_gone": "That call has ended.",
+  "messages.blocksocial.photo.preview": "Photo",
+  "messages.blocksocial.photo.pick": "Send a photo",
+  "messages.blocksocial.photo.sending": "Sending photo...",
+  "messages.blocksocial.photo.gone": "Photo no longer available",
+  "messages.blocksocial.photo.save": "Save to Gallery",
+  "messages.blocksocial.photo.saving": "Saving...",
+  "messages.blocksocial.photo.saved": "Saved to Gallery",
+  "messages.blocksocial.photo.save_failed": "Could not save the photo"
 }

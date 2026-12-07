@@ -18,10 +18,19 @@ public final class VoiceText {
         return s / 60 + ":" + String.format("%02d", s % 60);
     }
 
-    /** The message's text, or "Voice message (0:07)". */
+    /** Whether the message is a photo. */
+    public static boolean isPhoto(JsonObject message) {
+        return message.has("imageW") && message.get("imageW").getAsInt() > 0;
+    }
+
+    /** The message's text, "Voice message (0:07)", or "Photo" (with its caption). */
     public static String preview(JsonObject message) {
         if (isVoice(message)) {
             return Text.translatable("messages.blocksocial.voice.preview", time(message.get("voiceMs").getAsInt())).getString();
+        }
+        if (isPhoto(message)) {
+            String caption = message.get("text").getAsString();
+            return Text.translatable("messages.blocksocial.photo.preview").getString() + (caption.isEmpty() ? "" : ": " + caption);
         }
         return message.get("text").getAsString();
     }
