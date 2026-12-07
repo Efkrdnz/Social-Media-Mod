@@ -14,6 +14,8 @@ public final class CardArt {
     private static final int PAPER = 0xFFF6F2E8;
     private static final int RED = 0xFFC8283A;
     private static final int BLACK = 0xFF1E1E26;
+    /** Clubs are printed a very dark green, so they don't pass for spades at a glance. */
+    private static final int CLUB_GREEN = 0xFF1C5A36;
     private static final int BACK = 0xFFA8243A;
     private static final int BACK_LIGHT = 0xFFC9455A;
 
@@ -21,7 +23,8 @@ public final class CardArt {
             {"..o..", ".ooo.", "ooooo", "ooooo", "..o..", ".ooo."},
             {".o.o.", "ooooo", "ooooo", ".ooo.", "..o..", "....."},
             {"..o..", ".ooo.", "ooooo", ".ooo.", "..o..", "....."},
-            {".ooo.", ".ooo.", "ooooo", "ooooo", "..o..", ".ooo."},
+            // Clubs: three round leaves, the top one set apart from the two at the sides.
+            {".ooo.", ".ooo.", "oo.oo", "ooooo", "..o..", ".ooo."},
     };
 
     private CardArt() {
@@ -50,7 +53,7 @@ public final class CardArt {
 
     private static void face(DrawContext ctx, TextRenderer font, int card) {
         Shapes.rounded(ctx, 1, 1, CARD_W - 1, CARD_H - 1, PAPER);
-        int color = Cards.red(card) ? RED : BLACK;
+        int color = Cards.red(card) ? RED : Cards.suit(card) == Cards.CLUBS ? CLUB_GREEN : BLACK;
         String rank = Cards.rankName(card);
         String[] suit = SUITS[Cards.suit(card)];
         ctx.drawText(font, rank, 3, 3, color, false);
