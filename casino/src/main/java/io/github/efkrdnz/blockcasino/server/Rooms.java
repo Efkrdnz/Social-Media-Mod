@@ -51,7 +51,7 @@ public final class Rooms {
 
     private static String gameArg(JsonObject args) {
         String game = args.has("game") ? args.get("game").getAsString() : "";
-        if (!game.equals("blackjack") && !game.equals("roulette")) {
+        if (!game.equals("blackjack") && !game.equals("roulette") && !game.equals("poker")) {
             throw new CasinoServer.Refused("bad_request");
         }
         return game;
@@ -77,7 +77,11 @@ public final class Rooms {
     public static JsonObject create(MinecraftServer server, UUID player, String name, String game, boolean open) {
         left(server, player);
         int id = nextId++;
-        Room room = game.equals("blackjack") ? new BlackjackRoom(id, open) : new RouletteRoom(id, open);
+        Room room = switch (game) {
+            case "blackjack" -> new BlackjackRoom(id, open);
+            case "poker" -> new PokerRoom(id, open);
+            default -> new RouletteRoom(id, open);
+        };
         room.host = player;
         rooms.put(id, room);
         enter(room, player, name);
@@ -246,6 +250,13 @@ public final class Rooms {
     public static void stackShoe(UUID player, io.github.efkrdnz.blockcasino.game.Shoe shoe) {
         if (roomOf.get(player) instanceof BlackjackRoom room) {
             room.shoe = shoe;
+        }
+    }
+
+    /** Deals the next poker hand at a player's table from a deck a test knows. */
+    public static void stackDeck(UUID player, io.github.efkrdnz.blockcasino.game.Deck deck) {
+        if (roomOf.get(player) instanceof PokerRoom room) {
+            room.nextDeck = deck;
         }
     }
 

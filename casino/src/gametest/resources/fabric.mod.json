@@ -5,7 +5,7 @@
   "name": "BlockCasino game tests",
   "environment": "*",
   "entrypoints": {
-    "fabric-gametest": ["io.github.efkrdnz.blockcasino.test.CasinoGameTest"]
+    "fabric-gametest": ["io.github.efkrdnz.blockcasino.test.CasinoGameTest", "io.github.efkrdnz.blockcasino.test.PokerGameTest"]
   },
   "depends": {
     "blockcasino": "*"
