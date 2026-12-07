@@ -74,11 +74,17 @@ public class SocialFilm implements ClientModInitializer {
             player.getInventory().clear();
             player.getInventory().setStack(0, new ItemStack(PhoneItems.PHONE));
             player.getInventory().selectedSlot = 0;
+            // Villagers wander into the shot; send them away.
+            var world = server.getOverworld();
+            for (var v : world.getEntitiesByClass(net.minecraft.entity.passive.MerchantEntity.class,
+                    new net.minecraft.util.math.Box(player.getBlockPos()).expand(64), e -> true)) {
+                v.discard();
+            }
         });
         Film.waitUntil(() -> Scenes.streetStart != null, 6000);
         Scenes.waitForWorld();
         // A photo of the village for the post, taken without the HUD or the phone in hand.
-        Film.look(() -> Scenes.streetDir.asRotation() + 25F, 4, 10);
+        Film.look(() -> Scenes.streetDir.asRotation() + 8F, 2, 10);
         Film.run(() -> MinecraftClient.getInstance().options.hudHidden = true);
         Film.waitTicks(4);
         Film.run(() -> {
@@ -98,12 +104,12 @@ public class SocialFilm implements ClientModInitializer {
             List<ServerPlayerEntity> players = server.getPlayerManager().getPlayerList();
             ServerPlayerEntity alice = players.get(0);
             ServerPlayerEntity bob = players.get(1);
-            BlockPos at = Scenes.streetBlock.offset(Scenes.streetDir, 5).up();
+            BlockPos at = Scenes.streetBlock.offset(Scenes.streetDir, 6).up();
             Vec3d feet = Vec3d.ofBottomCenter(at);
             bob.getInventory().clear();
             bob.getInventory().setStack(0, new ItemStack(PhoneItems.PHONE));
             bob.getInventory().selectedSlot = 0;
-            bob.networkHandler.requestTeleport(feet.x, feet.y, feet.z, Scenes.streetDir.getOpposite().asRotation() - 15, 8);
+            bob.networkHandler.requestTeleport(feet.x, feet.y, feet.z, Scenes.streetDir.getOpposite().asRotation(), 8);
             alice.getInventory().selectedSlot = 0;
         });
         Film.waitSignal("ready", 3000);
