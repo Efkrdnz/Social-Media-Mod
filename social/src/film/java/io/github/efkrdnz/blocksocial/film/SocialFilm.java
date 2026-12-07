@@ -30,6 +30,8 @@ import org.lwjgl.glfw.GLFW;
  */
 public class SocialFilm implements ClientModInitializer {
     private static final int PORT = 25599;
+    /** FILM_PART=late films only S5 and S6, to try them out quickly. */
+    private static final boolean LATE = "late".equals(System.getenv("FILM_PART"));
 
     @Override
     public void onInitializeClient() {
@@ -115,6 +117,13 @@ public class SocialFilm implements ClientModInitializer {
             alice.getInventory().selectedSlot = 0;
         });
         Film.waitSignal("ready", 3000);
+        if (LATE) {
+            s5Alice();
+            s6Alice();
+            Film.waitTicks(10);
+            Film.quit();
+            return;
+        }
         Film.signal("go");
         Film.record("S1");
         Film.waitTicks(20);
@@ -172,6 +181,13 @@ public class SocialFilm implements ClientModInitializer {
         Film.waitTicks(40);
         Scenes.waitForWorld();
         Film.signal("ready");
+        if (LATE) {
+            bobPrepares();
+            Film.waitSignal("done6", 6000);
+            Film.waitTicks(5);
+            Film.quit();
+            return;
+        }
         Film.waitSignal("go", 3000);
         Film.record("S1b");
         Film.waitSignal("posted", 2400);
@@ -382,6 +398,7 @@ public class SocialFilm implements ClientModInitializer {
         Film.showPointer(false);
         Film.waitSignal("done4", 1200);
         Film.stopRecording();
+        Film.run(io.github.efkrdnz.blocksocial.client.call.Calls::hangUp);
     }
 
     private static void s4Bob() {
@@ -413,6 +430,8 @@ public class SocialFilm implements ClientModInitializer {
                 return new double[] {x + w / 2.0, y + h / 2.0};
             }
         }
+        System.out.println("FILM no tap area " + n + " (scrolled " + scrolled + ") on " + client.currentScreen.getClass().getSimpleName()
+                + ", " + seen + " found");
         return new double[] {client.getWindow().getScaledWidth() / 2.0, client.getWindow().getScaledHeight() / 2.0};
     }
 
@@ -442,7 +461,8 @@ public class SocialFilm implements ClientModInitializer {
         Film.waitTicks(10);
         Film.run(() -> MinecraftClient.getInstance().setScreen(
                 new io.github.efkrdnz.blocksocial.client.web.WebHomeScreen(null)));
-        Film.waitTicks(20);
+        Film.waitUntil(() -> (boolean) Film.fieldOf(MinecraftClient.getInstance().currentScreen, "loaded"), 200);
+        Film.waitTicks(15);
         pointerFrom(0.6, 0.8);
         tapAt(c -> hitAt(c, true, 0), 10);
         Film.waitTicks(8);
@@ -459,6 +479,12 @@ public class SocialFilm implements ClientModInitializer {
         tapAt(c -> hitAt(c, false, 4), 8);
         Film.waitTicks(6);
         tapAt(c -> Film.center(Film.fieldOf(c.currentScreen, "create")), 8);
+        Film.waitTicks(4);
+        Film.run(() -> {
+            Object screen = MinecraftClient.getInstance().currentScreen;
+            System.out.println("FILM after create tap: " + screen.getClass().getSimpleName() + " creating="
+                    + Film.fieldOf(screen, "creating") + " status=" + Film.fieldOf(screen, "status"));
+        });
         Film.waitUntil(() -> MinecraftClient.getInstance().currentScreen
                 instanceof io.github.efkrdnz.blocksocial.client.web.WebPageScreen, 200);
         Film.waitTicks(15);
