@@ -15,10 +15,14 @@ import org.spongepowered.asm.mixin.injection.ModifyConstant;
  * literal, not a "classValue=..." string, because the build remaps class literals to the
  * names a real game uses but leaves strings alone: with a string, a built jar finds no
  * target and the game crashes at startup.
+ *
+ * {@code require = 0}: renderer mods (such as Sodium) may rework this part of the game. If
+ * the check is gone, you just don't show up on feeds; the game must still start.
  */
 @Mixin(WorldRenderer.class)
 public class WorldRendererMixin {
-    @ModifyConstant(method = "render", constant = @Constant(classValue = ClientPlayerEntity.class))
+    @ModifyConstant(method = "render", constant = @Constant(classValue = ClientPlayerEntity.class),
+            require = 0)
     private boolean blocktech$showYourselfOnCamera(Object entity, Class<?> type) {
         return type.isInstance(entity) && !CameraFeed.active();
     }
