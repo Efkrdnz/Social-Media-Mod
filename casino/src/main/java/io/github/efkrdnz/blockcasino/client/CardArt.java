@@ -12,14 +12,11 @@ public final class CardArt {
 
     private static final int OUTLINE = 0xFF26242B;
     private static final int PAPER = 0xFFF6F2E8;
-    private static final int RED = 0xFFC8283A;
-    private static final int BLACK = 0xFF1E1E26;
-    /**
-     * Four colours, after Balatro's high-contrast deck: clubs dark blue so they don't pass for
-     * spades, diamonds orange so they don't pass for hearts.
-     */
-    private static final int CLUB_BLUE = 0xFF1F5AA8;
-    private static final int DIAMOND_ORANGE = 0xFFEA8A12;
+    /** Four colours, so clubs don't pass for spades nor diamonds for hearts. */
+    private static final int SPADE_NAVY = 0xFF232A54;
+    private static final int HEART_RED = 0xFFEF1A51;
+    private static final int CLUB_TEAL = 0xFF074340;
+    private static final int DIAMOND_ORANGE = 0xFFEF5925;
     private static final int BACK = 0xFFA8243A;
     private static final int BACK_LIGHT = 0xFFC9455A;
 
@@ -58,10 +55,10 @@ public final class CardArt {
     private static void face(DrawContext ctx, TextRenderer font, int card) {
         Shapes.rounded(ctx, 1, 1, CARD_W - 1, CARD_H - 1, PAPER);
         int color = switch (Cards.suit(card)) {
-            case Cards.HEARTS -> RED;
+            case Cards.HEARTS -> HEART_RED;
             case Cards.DIAMONDS -> DIAMOND_ORANGE;
-            case Cards.CLUBS -> CLUB_BLUE;
-            default -> BLACK;
+            case Cards.CLUBS -> CLUB_TEAL;
+            default -> SPADE_NAVY;
         };
         String rank = Cards.rankName(card);
         String[] suit = SUITS[Cards.suit(card)];
