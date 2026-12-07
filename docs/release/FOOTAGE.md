@@ -76,7 +76,7 @@ Installed: BlockPhone, BlockTech and Spy Tech. Attacker Alice; target Bob, side 
 
 | ID | Clip | Script | Time |
 |---|---|---|---|
-| X1 | Jailbreak | Home screen with Security. Right-click the GhostNet Chip: glitch sound and message, Security becomes GhostNet. | 5 s |
+| X1 | Jailbreak | Home screen with Security. Right-click the GhostNet Chip: a sound and a message, and Security becomes GhostNet. | 5 s |
 | X2 | Planting a bug | Side by side. Alice presses G: dark edges and markers on Bob's phone and a camera. She looks at Bob and picks Plant bug, and the ring fills. On Bob's side, the red "someone is getting into your phone" warning. Access granted. | 8 s |
 | X3 | Eyes | From GhostNet, open Eyes on Bob: Alice's screen shows Bob's view as he mines. Switch to Track: the marker through the wall. | 7 s |
 | X4 | Camera hop | Hijack a camera, look through it, and spot a second camera across the street. Hack it through the first and jump to it. | 8 s |
