@@ -38,6 +38,11 @@ public abstract class CasinoPage {
         return false;
     }
 
+    /** The mouse button let go, for dragging. */
+    public boolean mouseReleased(double mouseX, double mouseY, int button) {
+        return false;
+    }
+
     public boolean mouseScrolled(double mouseX, double mouseY, double amount) {
         return false;
     }

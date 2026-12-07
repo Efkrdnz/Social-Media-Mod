@@ -319,6 +319,38 @@ public class CasinoGameTest implements FabricGameTest {
     }
 
     @GameTest(templateName = EMPTY_STRUCTURE)
+    public void rouletteInsideBetsPay(TestContext ctx) {
+        FakePlayer player = player(ctx, "Inside", 100);
+        // On 17: the splits 17-20 and 14-17, the street 16-17-18, the corner 13-14-16-17 and the
+        // six line 13 to 18 win; the trio 0-1-2 and the first four lose.
+        JsonObject answer = spin(player, 17, Kind.SPLIT, 1720, 1, Kind.SPLIT, 1417, 1, Kind.STREET, 16, 1,
+                Kind.CORNER, 13, 1, Kind.LINE, 13, 1, Kind.TRIO, 1, 1, Kind.FIRST_FOUR, 0, 1);
+        // 18 + 18 + 12 + 9 + 6 back on 7.
+        ctx.assertEquals(63L, answer.get("returned").getAsLong(), "split 17, street 11, corner 8, six line 5 to 1");
+        ctx.assertEquals(156L, balance(ctx, player), "7 bet, 63 back");
+        // On 0: the zero's own inside bets.
+        answer = spin(player, 0, Kind.TRIO, 1, 1, Kind.FIRST_FOUR, 0, 1, Kind.SPLIT, 2, 1, Kind.STREET, 1, 1);
+        ctx.assertEquals(39L, answer.get("returned").getAsLong(), "trio 11, first four 8, split 0-2 17 to 1; the street loses");
+        // Places that aren't on the board.
+        CasinoServer.forgetCooldowns(player.getUuid());
+        String refused = null;
+        try {
+            spin(player, 5, Kind.SPLIT, 1819, 1);
+        } catch (CasinoServer.Refused e) {
+            refused = e.getMessage();
+        }
+        ctx.assertEquals("bad_bet", refused, "18 and 19 don't touch");
+        refused = null;
+        try {
+            spin(player, 5, Kind.CORNER, 3, 1);
+        } catch (CasinoServer.Refused e) {
+            refused = e.getMessage();
+        }
+        ctx.assertEquals("bad_bet", refused, "no corner starts in the top row");
+        ctx.complete();
+    }
+
+    @GameTest(templateName = EMPTY_STRUCTURE)
     public void roulettePays(TestContext ctx) {
         FakePlayer player = player(ctx, "Spinner", 100);
         // 17 is black and odd, in the second dozen and the second column.

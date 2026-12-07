@@ -17,8 +17,11 @@ import net.minecraft.util.Util;
 import net.minecraft.util.math.MathHelper;
 
 /**
- * European roulette. Put chips on the table (left-click adds the chip you picked, right-click
- * takes it off), then spin. The server picks the number; the wheel and ball play it out and the
+ * European roulette. Put chips on the table, then spin: drag a chip from the tray onto the board,
+ * or pick one and click where it goes (right-click takes it off). On a line between two numbers
+ * it is a split, where four meet a corner, on the bottom edge of a column of three a street, and
+ * where two of those meet a six line; by the zero, the zero's splits, trios and first four.
+ * Where the chip would go, the numbers it covers light up. The server picks the number; the wheel and ball play it out and the
  * winnings show when the ball drops.
  *
  * <p>At a table with friends ({@link #room}) everyone's chips are on the same board, each in
@@ -43,6 +46,8 @@ public class RoulettePage extends CasinoPage {
     private static final long SPIN_MS = 5_200;
     private static final float IDLE_SPEED = 0.012f;
     private static final int HISTORY = 12;
+    /** How near a line between numbers (in canvas pixels) a chip goes on the line. */
+    private static final int EDGE = 4;
 
     /** Numbers that came up, newest first; kept while the game runs. */
     private static final List<Integer> history = new ArrayList<>();
@@ -71,9 +76,15 @@ public class RoulettePage extends CasinoPage {
     private record Cell(int x, int y, int w, int h, Kind kind, int n) {
     }
 
+    /** Where a chip would go: a bet on the board. */
+    private record Target(Kind kind, int n) {
+    }
+
     private final Map<String, Spot> bets = new LinkedHashMap<>();
     private final List<Cell> cells = new ArrayList<>();
     private boolean busy;
+    /** The chip being dragged from the tray, or 0. */
+    private long dragging;
     // The spin being played out.
     private long spinAt = -1;
     private int result = -1;
@@ -261,6 +272,135 @@ public class RoulettePage extends CasinoPage {
         }
     }
 
+    // ---- where chips go ----
+
+    /** The middle of a number's square on the board (1 to 36). */
+    private static float numberX(int number) {
+        return NUMBERS_X + (number - 1) / 3 * CELL_W + CELL_W / 2f;
+    }
+
+    private static float numberY(int number) {
+        return BOARD_Y + (2 - (number - 1) % 3) * CELL_H + CELL_H / 2f;
+    }
+
+    /** The number in a column (0 to 11, left to right) and row (0 to 2, top to bottom). */
+    private static int number(int col, int row) {
+        return 3 * col + (3 - row);
+    }
+
+    /** The bet under the mouse while chips can be put down, or null. */
+    private Target hoverTarget(int mouseX, int mouseY) {
+        if (spinning() || busy || (inRoom && !roomBetting())) {
+            return null;
+        }
+        return target(mouseX + 0.5, mouseY + 0.5);
+    }
+
+    /** The bet a chip put down at (x, y) makes, or null off the board. */
+    private Target target(double x, double y) {
+        double gx = x - NUMBERS_X;
+        double gy = y - BOARD_Y;
+        if (gx >= -EDGE && gx < 12 * CELL_W - EDGE && gy >= 0 && gy < 3 * CELL_H + EDGE) {
+            int col = Math.max(0, (int) Math.floor(gx / CELL_W));
+            int row = Math.min(2, (int) Math.floor(gy / CELL_H));
+            double fx = gx - col * CELL_W;
+            double fy = gy - row * CELL_H;
+            // Lines between columns: 0 is the zero's edge. Between rows: 3 is the bottom edge.
+            int lineCol = gx < EDGE ? 0 : fx < EDGE ? col : fx > CELL_W - EDGE ? col + 1 : -1;
+            int lineRow = gy >= 3 * CELL_H - EDGE ? 3
+                    : fy < EDGE && row > 0 ? row
+                    : fy > CELL_H - EDGE && row < 2 ? row + 1 : -1;
+            if (lineCol == 0) {
+                if (lineRow == 3) {
+                    return new Target(Kind.FIRST_FOUR, 0);
+                }
+                if (lineRow > 0) {
+                    // Between 3 and 2 is 0-2-3, between 2 and 1 is 0-1-2.
+                    return new Target(Kind.TRIO, lineRow == 1 ? 2 : 1);
+                }
+                return new Target(Kind.SPLIT, number(0, row));
+            }
+            if (lineRow == 3) {
+                return lineCol > 0
+                        ? new Target(Kind.LINE, 3 * (lineCol - 1) + 1)
+                        : new Target(Kind.STREET, 3 * col + 1);
+            }
+            if (lineCol > 0 && lineRow > 0) {
+                return new Target(Kind.CORNER, number(lineCol - 1, lineRow));
+            }
+            if (lineCol > 0) {
+                int a = number(lineCol - 1, row);
+                return new Target(Kind.SPLIT, a * 100 + a + 3);
+            }
+            if (lineRow > 0) {
+                int a = number(col, lineRow);
+                return new Target(Kind.SPLIT, a * 100 + a + 1);
+            }
+            return new Target(Kind.STRAIGHT, number(col, row));
+        }
+        for (Cell cell : cells) {
+            if (x >= cell.x && x < cell.x + cell.w && y >= cell.y && y < cell.y + cell.h) {
+                return new Target(cell.kind, cell.n);
+            }
+        }
+        return null;
+    }
+
+    /** Where the chips of a bet sit: on its square, or on the line or corner it is on. */
+    private float[] spotCenter(Kind kind, int n) {
+        float bottom = BOARD_Y + 3 * CELL_H;
+        switch (kind) {
+            case STREET -> {
+                return new float[] {numberX(n), bottom};
+            }
+            case LINE -> {
+                return new float[] {numberX(n) + CELL_W / 2f, bottom};
+            }
+            case FIRST_FOUR -> {
+                return new float[] {NUMBERS_X, bottom};
+            }
+            case TRIO -> {
+                return new float[] {NUMBERS_X, BOARD_Y + (n == 1 ? 2 : 1) * CELL_H};
+            }
+            case SPLIT, CORNER -> {
+                int[] numbers = Roulette.numbers(kind, n);
+                if (numbers.length > 0 && numbers[0] == 0) {
+                    return new float[] {NUMBERS_X, numberY(numbers[1])};
+                }
+                float x = 0;
+                float y = 0;
+                for (int number : numbers) {
+                    x += numberX(number);
+                    y += numberY(number);
+                }
+                return new float[] {x / numbers.length, y / numbers.length};
+            }
+            default -> {
+                for (Cell cell : cells) {
+                    if (cell.kind == kind && cell.n == n) {
+                        return new float[] {cell.x + cell.w / 2f, cell.y + cell.h / 2f};
+                    }
+                }
+                return new float[] {-100, -100};
+            }
+        }
+    }
+
+    /** "Corner 17-18-20-21 · pays 8 to 1", for the bet under the mouse. */
+    private Text describe(Target target) {
+        String name = Text.translatable("casino.blockcasino.roulette.kind."
+                + target.kind.name().toLowerCase(java.util.Locale.ROOT)).getString();
+        StringBuilder numbers = new StringBuilder();
+        if (Roulette.inside(target.kind)) {
+            for (int number : Roulette.numbers(target.kind, target.n)) {
+                numbers.append(numbers.isEmpty() ? " " : "-").append(number);
+            }
+        } else if (target.kind == Kind.DOZEN || target.kind == Kind.COLUMN) {
+            numbers.append(" ").append(target.n);
+        }
+        return Text.translatable("casino.blockcasino.roulette.pays", name + numbers, target.kind.pays);
+    }
+
     private long total() {
         long sum = 0;
         for (Spot spot : bets.values()) {
@@ -280,7 +420,7 @@ public class RoulettePage extends CasinoPage {
 
     // ---- betting ----
 
-    private void place(Cell cell) {
+    private void place(Target cell) {
         if (spinning() || busy) {
             return;
         }
@@ -315,7 +455,7 @@ public class RoulettePage extends CasinoPage {
         screen.play(SoundEvents.BLOCK_STONE_BUTTON_CLICK_ON, 1.5f + (float) Math.random() * 0.2f, 0.6f);
     }
 
-    private void takeOff(Cell cell) {
+    private void takeOff(Target cell) {
         if (spinning() || busy) {
             return;
         }
@@ -496,9 +636,18 @@ public class RoulettePage extends CasinoPage {
         drawHistory(ctx);
         drawBoard(ctx, mouseX, mouseY);
         drawControls(ctx, mouseX, mouseY);
-        drawStatus(ctx);
+        drawStatus(ctx, mouseX, mouseY);
         if (inRoom) {
             drawTable(ctx, mouseX, mouseY);
+        }
+        if (dragging > 0) {
+            // The chip in hand, over everything.
+            var m = ctx.getMatrices();
+            m.push();
+            m.translate(0, 0, 200);
+            Shapes.disc(ctx, mouseX + 1, mouseY + 3, 9, 0x50000000);
+            CardArt.chip(ctx, font, mouseX, mouseY, 8, dragging, true);
+            m.pop();
         }
     }
 
@@ -562,10 +711,14 @@ public class RoulettePage extends CasinoPage {
     private void drawBoard(DrawContext ctx, int mouseX, int mouseY) {
         int right = NUMBERS_X + 12 * CELL_W + CELL_W + 4;
         Shapes.rounded(ctx, BOARD_X - 3, BOARD_Y - 3, right + 3, OUTSIDE_Y + 19, 0xFF0F3E22);
+        // What a chip let go here would bet on.
+        Target hover = hoverTarget(mouseX, mouseY);
         Cell over = null;
-        for (Cell cell : cells) {
-            if (hovered(cell.x, cell.y, cell.w, cell.h, mouseX, mouseY)) {
-                over = cell;
+        if (hover != null && !Roulette.inside(hover.kind)) {
+            for (Cell cell : cells) {
+                if (cell.kind == hover.kind && cell.n == hover.n) {
+                    over = cell;
+                }
             }
         }
         for (Cell cell : cells) {
@@ -575,52 +728,53 @@ public class RoulettePage extends CasinoPage {
             };
             ctx.fill(cell.x, cell.y, cell.x + cell.w, cell.y + cell.h, LINE);
             ctx.fill(cell.x + 1, cell.y + 1, cell.x + cell.w - (cell.x + cell.w >= right ? 1 : 0), cell.y + cell.h - 1, fill);
-            if (over != null && cell.kind == Kind.STRAIGHT && Roulette.covers(over.kind, over.n, cell.n)
-                    && !spinning()) {
+            if (hover != null && cell.kind == Kind.STRAIGHT && Roulette.covers(hover.kind, hover.n, cell.n)) {
                 ctx.fill(cell.x + 1, cell.y + 1, cell.x + cell.w, cell.y + cell.h - 1, 0x50FFFFFF);
             }
             if (cell.kind == Kind.STRAIGHT && cell.n == marker && landed) {
                 ctx.fill(cell.x + 1, cell.y + 1, cell.x + cell.w, cell.y + cell.h - 1, 0x70FFF0B0);
             }
             label(ctx, cell);
-            if (!spinning() && !busy) {
-                screen.hit(cell.x, cell.y, cell.w, cell.h, () -> place(cell));
+        }
+        if (hover != null && Roulette.inside(hover.kind)) {
+            // A gold edge round each number the chip would cover.
+            for (int number : Roulette.numbers(hover.kind, hover.n)) {
+                for (Cell cell : cells) {
+                    if (cell.kind == Kind.STRAIGHT && cell.n == number) {
+                        outline(ctx, cell.x, cell.y, cell.w, cell.h, CasinoScreen.GOLD);
+                    }
+                }
             }
         }
-        if (over != null && !spinning()) {
-            int x2 = over.x + over.w;
-            ctx.fill(over.x, over.y, x2, over.y + 1, CasinoScreen.GOLD);
-            ctx.fill(over.x, over.y + over.h - 1, x2, over.y + over.h, CasinoScreen.GOLD);
-            ctx.fill(over.x, over.y, over.x + 1, over.y + over.h, CasinoScreen.GOLD);
-            ctx.fill(x2 - 1, over.y, x2, over.y + over.h, CasinoScreen.GOLD);
+        if (over != null) {
+            outline(ctx, over.x, over.y, over.w, over.h, CasinoScreen.GOLD);
         }
         // The chips: other players' a little to the side, each ringed in their colour.
         for (Theirs other : theirs) {
-            for (Cell cell : cells) {
-                if (cell.kind == other.kind && cell.n == other.n) {
-                    float ox = cell.x + cell.w / 2f + 3 + (other.order % 3) * 2;
-                    float oy = cell.y + cell.h / 2f - 3 - (other.order % 3);
-                    Shapes.disc(ctx, ox, oy, 5.5f, COLOURS[other.colour % COLOURS.length]);
-                    CardArt.chip(ctx, font, ox, oy, 4.5f, other.amount, false);
-                }
-            }
+            float[] c = spotCenter(other.kind, other.n);
+            float ox = c[0] + 3 + (other.order % 3) * 2;
+            float oy = c[1] - 3 - (other.order % 3);
+            Shapes.disc(ctx, ox, oy, 5.5f, COLOURS[other.colour % COLOURS.length]);
+            CardArt.chip(ctx, font, ox, oy, 4.5f, other.amount, false);
         }
         for (Spot spot : bets.values()) {
-            for (Cell cell : cells) {
-                if (cell.kind == spot.kind && cell.n == spot.n) {
-                    if (inRoom) {
-                        Shapes.disc(ctx, cell.x + cell.w / 2f, cell.y + cell.h / 2f, 7.5f, COLOURS[colour % COLOURS.length]);
-                    }
-                    CardArt.chip(ctx, font, cell.x + cell.w / 2f, cell.y + cell.h / 2f, 6.5f, spot.amount, false);
-                    String text = CardArt.shortValue(spot.amount);
-                    var m = ctx.getMatrices();
-                    m.push();
-                    m.translate(cell.x + cell.w / 2f, cell.y + cell.h / 2f, 0);
-                    m.scale(0.5f, 0.5f, 1);
-                    ctx.drawText(font, text, -font.getWidth(text) / 2, -3, 0xFFFFFFFF, true);
-                    m.pop();
-                }
+            float[] c = spotCenter(spot.kind, spot.n);
+            if (inRoom) {
+                Shapes.disc(ctx, c[0], c[1], 7.5f, COLOURS[colour % COLOURS.length]);
             }
+            CardArt.chip(ctx, font, c[0], c[1], 6.5f, spot.amount, false);
+            String text = CardArt.shortValue(spot.amount);
+            var m = ctx.getMatrices();
+            m.push();
+            m.translate(c[0], c[1], 0);
+            m.scale(0.5f, 0.5f, 1);
+            ctx.drawText(font, text, -font.getWidth(text) / 2, -3, 0xFFFFFFFF, true);
+            m.pop();
+        }
+        if (hover != null && dragging == 0) {
+            // Where the chip will sit.
+            float[] c = spotCenter(hover.kind, hover.n);
+            Shapes.ellipseRing(ctx, c[0], c[1], 6.5f, 6.5f, 1.2f, 0, 360, CasinoScreen.GOLD);
         }
         // The marker on the number that came up.
         if (landed && marker >= 0) {
@@ -636,6 +790,13 @@ public class RoulettePage extends CasinoPage {
         }
     }
 
+    private static void outline(DrawContext ctx, int x, int y, int w, int h, int color) {
+        ctx.fill(x, y, x + w, y + 1, color);
+        ctx.fill(x, y + h - 1, x + w, y + h, color);
+        ctx.fill(x, y, x + 1, y + h, color);
+        ctx.fill(x + w - 1, y, x + w, y + h, color);
+    }
+
     private void label(DrawContext ctx, Cell cell) {
         String text = switch (cell.kind) {
             case STRAIGHT -> Integer.toString(cell.n);
@@ -645,7 +806,7 @@ public class RoulettePage extends CasinoPage {
             case HIGH -> "19-36";
             case EVEN -> Text.translatable("casino.blockcasino.roulette.even").getString();
             case ODD -> Text.translatable("casino.blockcasino.roulette.odd").getString();
-            case RED, BLACK -> "";
+            default -> "";
         };
         float cx = cell.x + cell.w / 2f;
         float cy = cell.y + cell.h / 2f;
@@ -678,7 +839,9 @@ public class RoulettePage extends CasinoPage {
             }
             CardArt.chip(ctx, font, x, CHIPS_Y - (selected ? 2 : 0), 9.5f, value, true);
             screen.hit(x - 10, CHIPS_Y - 12, 20, 22, () -> {
+                // Picks it, and picks it up: let go over the board to put it there.
                 chip = value;
+                dragging = value;
                 screen.play(SoundEvents.BLOCK_STONE_BUTTON_CLICK_ON, 1.8f, 0.5f);
             });
         }
@@ -706,10 +869,16 @@ public class RoulettePage extends CasinoPage {
         }
     }
 
-    private void drawStatus(DrawContext ctx) {
+    private void drawStatus(DrawContext ctx, int mouseX, int mouseY) {
         int y = BUTTONS_Y + 22;
         Text line;
         int color = 0xFFCFE6D6;
+        Target hover = hoverTarget(mouseX, mouseY);
+        if (hover != null) {
+            // What the bet under the mouse covers and pays.
+            ctx.drawText(font, describe(hover), NUMBERS_X, y, CasinoScreen.GOLD, true);
+            return;
+        }
         long seconds = inRoom ? (CasinoClient.roomTimeLeft() + 999) / 1000 : 0;
         if (spinning() || (busy && !inRoom)) {
             line = Text.translatable("casino.blockcasino.roulette.spinning");
@@ -743,14 +912,28 @@ public class RoulettePage extends CasinoPage {
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        if (button != 1) {
+        Target target = target(mouseX, mouseY);
+        if (target == null) {
             return false;
         }
-        for (Cell cell : cells) {
-            if (hovered(cell.x, cell.y, cell.w, cell.h, mouseX, mouseY)) {
-                takeOff(cell);
-                return true;
-            }
+        if (button == 1) {
+            takeOff(target);
+        } else if (button == 0) {
+            place(target);
+        }
+        return true;
+    }
+
+    @Override
+    public boolean mouseReleased(double mouseX, double mouseY, int button) {
+        if (button != 0 || dragging == 0) {
+            return false;
+        }
+        dragging = 0;
+        Target target = target(mouseX, mouseY);
+        if (target != null) {
+            place(target);
+            return true;
         }
         return false;
     }

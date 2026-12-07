@@ -246,8 +246,8 @@ public class CasinoScreen extends Screen {
         m.push();
         m.translate(canvasX(), canvasY(), 0);
         m.scale(scale(), scale(), 1);
-        int cx = (int) Math.floor(toCanvasX(mouseX));
-        int cy = (int) Math.floor(toCanvasY(mouseY));
+        int cx = (int) Math.floor(pointer != null ? pointer[0] : toCanvasX(mouseX));
+        int cy = (int) Math.floor(pointer != null ? pointer[1] : toCanvasY(mouseY));
         page.render(ctx, cx, cy, delta);
         m.pop();
         renderBar(ctx, mouseX, mouseY);
@@ -349,6 +349,14 @@ public class CasinoScreen extends Screen {
     }
 
     @Override
+    public boolean mouseReleased(double mouseX, double mouseY, int button) {
+        if (progress() < 1 || closingAt >= 0) {
+            return true;
+        }
+        return page.mouseReleased(toCanvasX(mouseX), toCanvasY(mouseY), button);
+    }
+
+    @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
         if (progress() < 1 || closingAt >= 0) {
             return true;
@@ -356,8 +364,23 @@ public class CasinoScreen extends Screen {
         return page.mouseScrolled(toCanvasX(mouseX), toCanvasY(mouseY), verticalAmount);
     }
 
+    /** Where the scripted demo has the mouse, in place of the real one; null for the real one. */
+    private double[] pointer;
+
+    /** Moves the mouse to a point of the canvas. For the scripted demo. */
+    void pointCanvas(double x, double y) {
+        pointer = new double[] {x, y};
+    }
+
+    /** Lets go of the mouse button at a point of the canvas. For the scripted demo. */
+    void releaseCanvas(double x, double y, int button) {
+        pointer = new double[] {x, y};
+        mouseReleased(canvasX() + x * scale(), canvasY() + y * scale(), button);
+    }
+
     /** Clicks a point of the canvas, as the mouse would. For the scripted demo. */
     void clickCanvas(double x, double y, int button) {
+        pointer = new double[] {x, y};
         mouseClicked(canvasX() + x * scale(), canvasY() + y * scale(), button);
     }
 

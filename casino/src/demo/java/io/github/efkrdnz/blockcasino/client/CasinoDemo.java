@@ -64,6 +64,7 @@ public class CasinoDemo implements ClientModInitializer {
 
     private void click(double x, double y) {
         casino.clickCanvas(x, y, 0);
+        casino.releaseCanvas(x, y, 0);
     }
 
     private void tick(MinecraftClient client) {
@@ -113,9 +114,15 @@ public class CasinoDemo implements ClientModInitializer {
             case 289 -> click(286, 120);
             case 291 -> click(302, 104);
             case 293 -> click(240, 148);
-            case 295 -> click(318, 64);
-            case 297 -> click(270, 84);
-            case 305 -> shot(client, "9_roulette_bets");
+            case 295 -> click(310, 66);
+            case 297 -> click(278, 66);
+            // Drag a 25 onto the corner of 17, 18, 20 and 21.
+            case 298 -> casino.clickCanvas(264, 148, 0);
+            case 300 -> casino.pointCanvas(290, 90);
+            case 301 -> casino.pointCanvas(302, 56);
+            case 303 -> shot(client, "9b_roulette_drag");
+            case 305 -> casino.releaseCanvas(302, 56, 0);
+            case 307 -> shot(client, "9_roulette_bets");
             case 310 -> click(372, 173);
             case 335 -> shot(client, "10_roulette_spinning");
             case 430 -> shot(client, "11_roulette_result");
