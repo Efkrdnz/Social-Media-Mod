@@ -8,6 +8,7 @@ import io.github.efkrdnz.blockbank.server.BankData;
 import io.github.efkrdnz.blockbank.server.BankServer;
 import io.github.efkrdnz.blockcasino.BlockCasino;
 import io.github.efkrdnz.blockcasino.game.Blackjack;
+import io.github.efkrdnz.blockcasino.game.Hands;
 import io.github.efkrdnz.blockcasino.game.Roulette;
 import io.github.efkrdnz.blockcasino.game.Shoe;
 import io.github.efkrdnz.blockcasino.net.CasinoPayloads;
@@ -45,16 +46,18 @@ public final class CasinoServer {
     /** The statement's kind for casino lines; the bank shows the "party" text for it. */
     public static final String KIND = "casino";
 
-    private static final Map<String, Long> COOLDOWNS = Map.of(
-            "bj_deal", 400L,
-            "bj_hit", 100L,
-            "bj_stand", 100L,
-            "bj_double", 100L,
-            "roulette_spin", 1_500L,
-            "room_create", 1_000L,
-            "room_join", 500L,
-            "room_invite", 500L,
-            "room_act", 60L);
+    private static final Map<String, Long> COOLDOWNS = Map.ofEntries(
+            Map.entry("bj_deal", 400L),
+            Map.entry("bj_hit", 100L),
+            Map.entry("bj_stand", 100L),
+            Map.entry("bj_double", 100L),
+            Map.entry("bj_split", 100L),
+            Map.entry("bj_insure", 100L),
+            Map.entry("roulette_spin", 1_500L),
+            Map.entry("room_create", 1_000L),
+            Map.entry("room_join", 500L),
+            Map.entry("room_invite", 500L),
+            Map.entry("room_act", 60L));
     private static final Random RANDOM = new SecureRandom();
 
     /** The wheel. Tests swap it for one that lands where they want. */
@@ -117,9 +120,11 @@ public final class CasinoServer {
         return switch (action) {
             case "hello" -> hello(player);
             case "bj_deal" -> blackjackDeal(player, args);
-            case "bj_hit" -> blackjackMove(player, "hit");
-            case "bj_stand" -> blackjackMove(player, "stand");
-            case "bj_double" -> blackjackMove(player, "double");
+            case "bj_hit" -> blackjackMove(player, "hit", args);
+            case "bj_stand" -> blackjackMove(player, "stand", args);
+            case "bj_double" -> blackjackMove(player, "double", args);
+            case "bj_split" -> blackjackMove(player, "split", args);
+            case "bj_insure" -> blackjackMove(player, "insure", args);
             case "roulette_spin" -> rouletteSpin(player, args);
             case "rooms", "room_create", "room_join", "room_leave", "room_invite", "players", "room_act" ->
                     Rooms.dispatch(player, action, args);
@@ -161,12 +166,26 @@ public final class CasinoServer {
         return afterMove(player, table);
     }
 
-    private static JsonObject blackjackMove(ServerPlayerEntity player, String move) {
+    private static JsonObject blackjackMove(ServerPlayerEntity player, String move, JsonObject args) {
         Table table = tables.get(player.getUuid());
         if (table == null || table.hand == null || table.hand.over()) {
             throw new Refused("no_hand");
         }
         Blackjack hand = table.hand;
+        if (move.equals("insure")) {
+            if (!hand.awaitingInsurance()) {
+                throw new Refused("not_now");
+            }
+            boolean take = args.has("take") && args.get("take").getAsBoolean();
+            if (take && !take(player, hand.hands().insuranceCost(), "Blackjack (insurance)")) {
+                throw new Refused("insufficient");
+            }
+            hand.insure(take);
+            return afterMove(player, table);
+        }
+        if (hand.awaitingInsurance()) {
+            throw new Refused("insurance_first");
+        }
         switch (move) {
             case "hit" -> hand.hit(table.shoe);
             case "stand" -> hand.stand(table.shoe);
@@ -174,10 +193,19 @@ public final class CasinoServer {
                 if (!hand.canDouble()) {
                     throw new Refused("cant_double");
                 }
-                if (!take(player, hand.bet(), "Blackjack (double)")) {
+                if (!take(player, hand.currentBet(), "Blackjack (double)")) {
                     throw new Refused("insufficient");
                 }
                 hand.doubleDown(table.shoe);
+            }
+            case "split" -> {
+                if (!hand.canSplit()) {
+                    throw new Refused("cant_split");
+                }
+                if (!take(player, hand.currentBet(), "Blackjack (split)")) {
+                    throw new Refused("insufficient");
+                }
+                hand.split(table.shoe);
             }
             default -> throw new Refused("bad_request");
         }
@@ -199,7 +227,7 @@ public final class CasinoServer {
     private static void pay(MinecraftServer server, UUID player, Blackjack hand) {
         long payout = hand.payout();
         if (payout > 0) {
-            String what = hand.outcome() == Blackjack.Outcome.PUSH ? "Blackjack (push)" : "Blackjack win";
+            String what = payout == hand.stake() ? "Blackjack (push)" : "Blackjack win";
             BankServer.change(server, player, payout, KIND, what, "");
         }
     }
@@ -221,14 +249,15 @@ public final class CasinoServer {
         if (table == null || table.hand == null || table.hand.over()) {
             return;
         }
-        table.hand.stand(table.shoe);
+        table.hand.standAll(table.shoe);
         pay(server, player, table.hand);
     }
 
     static JsonObject handJson(Blackjack hand) {
         JsonObject json = new JsonObject();
+        Hands hands = hand.hands();
         json.addProperty("bet", hand.bet());
-        json.addProperty("doubled", hand.doubled());
+        json.addProperty("doubled", hands.first().doubled());
         json.add("player", cards(hand.playerCards()));
         List<Integer> dealer = hand.visibleDealerCards();
         json.add("dealer", cards(dealer));
@@ -237,11 +266,45 @@ public final class CasinoServer {
         json.addProperty("dealer_total", Blackjack.total(dealer));
         json.addProperty("over", hand.over());
         json.addProperty("can_double", hand.canDouble());
+        json.addProperty("can_split", hand.canSplit());
+        json.add("hands", handsJson(hands, hand.over()));
+        json.addProperty("active", hands.active());
+        insuranceJson(json, hands);
+        json.addProperty("stake", hand.stake());
         if (hand.over()) {
             json.addProperty("outcome", hand.outcome().name().toLowerCase(java.util.Locale.ROOT));
             json.addProperty("payout", hand.payout());
         }
         return json;
+    }
+
+    /** Each of a player's hands: cards, total, bet, and the outcome once known. */
+    static JsonArray handsJson(Hands hands, boolean settled) {
+        JsonArray list = new JsonArray();
+        for (Hands.Hand h : hands.hands()) {
+            JsonObject o = new JsonObject();
+            o.add("cards", cards(h.cards()));
+            o.addProperty("total", Blackjack.total(h.cards()));
+            o.addProperty("soft", Blackjack.soft(h.cards()));
+            o.addProperty("bet", h.bet());
+            o.addProperty("doubled", h.doubled());
+            o.addProperty("done", h.done());
+            if (settled && h.outcome() != null) {
+                o.addProperty("outcome", h.outcome().name().toLowerCase(java.util.Locale.ROOT));
+                o.addProperty("payout", h.payout());
+            } else if (h.bust()) {
+                o.addProperty("outcome", "bust");
+            }
+            list.add(o);
+        }
+        return list;
+    }
+
+    /** "insurance": none, offered, taken or declined; with its cost, and what it paid at the end. */
+    static void insuranceJson(JsonObject json, Hands hands) {
+        json.addProperty("insurance", hands.insurance().name().toLowerCase(java.util.Locale.ROOT));
+        json.addProperty("insurance_cost", hands.insuranceCost());
+        json.addProperty("insurance_payout", hands.insurancePayout());
     }
 
     private static JsonArray cards(List<Integer> cards) {

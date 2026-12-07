@@ -102,7 +102,7 @@ public class CasinoDemo implements ClientModInitializer {
             case 177 -> shot(client, "5_blackjack_dealing");
             case 200 -> shot(client, "6_blackjack_play");
             // Hit: a 4 makes 21; the dealer turns over a 7 and draws a 10.
-            case 205 -> click(142, 211);
+            case 205 -> click(106, 211);
             case 222 -> shot(client, "7_blackjack_dealer");
             case 270 -> shot(client, "8_blackjack_result");
             // Roulette: 25 on 17, red and the second dozen; 5 on 20 and 14; spin. The wheel says 17.
@@ -125,9 +125,9 @@ public class CasinoDemo implements ClientModInitializer {
             case 445 -> shot(client, "13_lobby_friends");
             case 450 -> click(214, 174);
             case 465 -> shot(client, "14_rooms");
-            case 466 -> click(117, 156);
+            case 466 -> click(114, 176);
             case 468 -> shot(client, "14b_rooms_private");
-            case 469 -> click(50, 156);
+            case 469 -> click(48, 176);
             case 470 -> click(388, 87);
             case 475 -> server.execute(() -> {
                 friend("room_act", sam, "action", "bet", "bet", 50);
@@ -139,73 +139,102 @@ public class CasinoDemo implements ClientModInitializer {
             case 492 -> shot(client, "15_table_bets");
             case 495 -> click(386, 211);
             case 520 -> shot(client, "16_table_dealing");
-            case 562 -> server.execute(() -> friend("room_act", sam, "action", "hit"));
-            case 574 -> shot(client, "17_table_turns");
+            // The dealer shows an ace: Sam says no to insurance, Riley takes it, and so do we not.
+            case 545 -> server.execute(() -> {
+                friend("room_act", sam, "action", "insure", "take", false);
+                friend("room_act", riley, "action", "insure", "take", true);
+            });
+            case 560 -> shot(client, "16b_table_insurance");
+            case 562 -> click(360, 211);
+            case 570 -> server.execute(() -> friend("room_act", sam, "action", "hit"));
+            case 582 -> shot(client, "17_table_turns");
             case 585 -> server.execute(() -> friend("room_act", riley, "action", "stand"));
             case 597 -> shot(client, "18_table_your_turn");
-            case 600 -> click(286, 211);
-            case 645 -> shot(client, "19_table_result");
+            // Our eights: split, double the first into 21, stand on 17.
+            case 600 -> click(322, 211);
+            case 614 -> shot(client, "18b_table_split");
+            case 616 -> click(250, 211);
+            case 640 -> click(178, 211);
+            case 690 -> shot(client, "19_table_result");
             // Up from the table, and over to Alex's wheel.
-            case 650 -> casino.keyPressed(GLFW.GLFW_KEY_ESCAPE, 0, 0);
-            case 665 -> click(388, 63);
-            case 670 -> server.execute(() -> {
+            case 695 -> casino.keyPressed(GLFW.GLFW_KEY_ESCAPE, 0, 0);
+            case 710 -> click(388, 63);
+            case 715 -> server.execute(() -> {
                 friend("room_act", alex, "action", "bet", "kind", "BLACK", "amount", 50);
                 friend("room_act", alex, "action", "bet", "kind", "STRAIGHT", "n", 17, "amount", 10);
                 friend("room_act", jo, "action", "bet", "kind", "ODD", "amount", 20);
                 friend("room_act", jo, "action", "bet", "kind", "STRAIGHT", "n", 20, "amount", 5);
                 friend("room_act", jo, "action", "bet", "kind", "DOZEN", "n", 2, "amount", 25);
             });
-            case 675 -> click(264, 148);
-            case 677 -> click(294, 66);
-            case 680 -> click(286, 120);
-            case 683 -> click(270, 104);
-            case 692 -> shot(client, "20_roulette_room");
-            case 695 -> click(27, 11);
-            case 708 -> shot(client, "21_invite");
-            case 712 -> casino.keyPressed(GLFW.GLFW_KEY_ESCAPE, 0, 0);
-            case 715 -> server.execute(() -> friend("room_act", alex, "action", "spin"));
-            case 740 -> shot(client, "22_roulette_room_spinning");
-            case 830 -> shot(client, "23_roulette_room_result");
+            case 720 -> click(264, 148);
+            case 722 -> click(294, 66);
+            case 725 -> click(286, 120);
+            case 728 -> click(270, 104);
+            case 737 -> shot(client, "20_roulette_room");
+            case 740 -> click(27, 11);
+            case 753 -> shot(client, "21_invite");
+            case 757 -> casino.keyPressed(GLFW.GLFW_KEY_ESCAPE, 0, 0);
+            case 760 -> server.execute(() -> friend("room_act", alex, "action", "spin"));
+            case 785 -> shot(client, "22_roulette_room_spinning");
+            case 875 -> shot(client, "23_roulette_room_result");
             // Poker: Mia's table, with Leo and Kai. We get pocket kings.
-            case 831 -> server.execute(() -> setUpPoker(server));
-            case 833 -> casino.keyPressed(GLFW.GLFW_KEY_ESCAPE, 0, 0);
-            case 850 -> shot(client, "24_rooms_poker");
-            case 855 -> click(388, 87);
-            case 864 -> server.execute(() -> {
+            case 876 -> server.execute(() -> setUpPoker(server));
+            case 878 -> casino.keyPressed(GLFW.GLFW_KEY_ESCAPE, 0, 0);
+            case 895 -> shot(client, "24_rooms_poker");
+            case 900 -> click(388, 87);
+            case 909 -> server.execute(() -> {
                 friend("room_act", mia, "action", "buyin", "amount", 200);
                 friend("room_act", leo, "action", "buyin", "amount", 150);
                 friend("room_act", kai, "action", "buyin", "amount", 120);
             });
-            case 866 -> shot(client, "25_poker_buy_in");
-            case 868 -> click(379, 211);
-            case 985 -> shot(client, "26_poker_your_turn");
-            case 990 -> click(307, 211);
-            case 995 -> server.execute(() -> {
+            case 911 -> shot(client, "25_poker_buy_in");
+            case 913 -> click(379, 211);
+            case 1030 -> shot(client, "26_poker_your_turn");
+            case 1035 -> click(307, 211);
+            case 1040 -> server.execute(() -> {
                 friend("room_act", mia, "action", "call");
                 friend("room_act", leo, "action", "call");
                 friend("room_act", kai, "action", "fold");
             });
-            case 1030 -> server.execute(() -> friend("room_act", leo, "action", "check"));
-            case 1040 -> shot(client, "27_poker_flop");
-            case 1045 -> click(267, 211);
-            case 1050 -> server.execute(() -> {
+            case 1075 -> server.execute(() -> friend("room_act", leo, "action", "check"));
+            case 1085 -> shot(client, "27_poker_flop");
+            case 1090 -> click(267, 211);
+            case 1095 -> server.execute(() -> {
                 friend("room_act", mia, "action", "fold");
                 friend("room_act", leo, "action", "call");
             });
-            case 1070 -> server.execute(() -> friend("room_act", leo, "action", "check"));
-            case 1075 -> click(89, 211);
-            case 1095 -> server.execute(() -> friend("room_act", leo, "action", "raise", "to", 10));
-            case 1105 -> shot(client, "28_poker_river");
-            case 1110 -> click(89, 211);
-            case 1150 -> shot(client, "29_poker_showdown");
-            case 1170 -> shot(client, "30_poker_pot");
-            case 1175 -> {
+            case 1115 -> server.execute(() -> friend("room_act", leo, "action", "check"));
+            case 1120 -> click(89, 211);
+            case 1140 -> server.execute(() -> friend("room_act", leo, "action", "raise", "to", 10));
+            case 1150 -> shot(client, "28_poker_river");
+            case 1155 -> click(89, 211);
+            case 1195 -> shot(client, "29_poker_showdown");
+            case 1215 -> shot(client, "30_poker_pot");
+            // Back at the solo table: eights against an ace. Take insurance, split, double the first.
+            case 1217 -> casino.keyPressed(GLFW.GLFW_KEY_ESCAPE, 0, 0);
+            case 1221 -> casino.keyPressed(GLFW.GLFW_KEY_ESCAPE, 0, 0);
+            case 1223 -> server.execute(() -> CasinoServer.stackShoe(self, Shoe.stacked(Cards.of(8, Cards.SPADES),
+                    Cards.of(1, Cards.HEARTS), Cards.of(8, Cards.DIAMONDS), Cards.of(9, Cards.CLUBS), Cards.of(3, Cards.CLUBS),
+                    Cards.of(10, Cards.DIAMONDS), Cards.of(13, Cards.SPADES))));
+            case 1226 -> click(122, 114);
+            case 1236 -> click(386, 211);
+            case 1276 -> shot(client, "31_blackjack_insurance");
+            case 1278 -> click(282, 211);
+            case 1282 -> shot(client, "32_blackjack_eights");
+            case 1284 -> click(322, 211);
+            case 1298 -> shot(client, "33_blackjack_split");
+            case 1300 -> click(250, 211);
+            case 1322 -> shot(client, "34_blackjack_second_hand");
+            case 1324 -> click(178, 211);
+            case 1350 -> shot(client, "35_blackjack_split_dealer");
+            case 1375 -> shot(client, "36_blackjack_split_result");
+            case 1380 -> {
                 client.setScreen(null);
                 client.player.getInventory().selectedSlot = 0;
                 HandheldPhone.show(new CasinoHandheldView());
             }
-            case 1215 -> shot(client, "12_in_hand");
-            case 1225 -> client.scheduleStop();
+            case 1420 -> shot(client, "12_in_hand");
+            case 1430 -> client.scheduleStop();
             default -> {
             }
         }
@@ -239,11 +268,12 @@ public class CasinoDemo implements ClientModInitializer {
         friend("room_join", jo, "id", roulette);
         int blackjack = friend("room_create", sam, "game", "blackjack", "open", true).get("id").getAsInt();
         friend("room_join", riley, "id", blackjack);
-        // Sam 9 7 and hits a 5; Riley K 8 stands; we get A 6 and double into a 4; the dealer has 10 6 and draws a 2.
+        // Sam 9 7 and hits a 5; Riley K 8 stands; we get 8 8 and split: a 3 then a 10 on the
+        // first (doubled), a 9 on the second. The dealer has A 6 and stands.
         Rooms.stackShoe(sam.getUuid(), Shoe.stacked(Cards.of(9, Cards.SPADES), Cards.of(13, Cards.DIAMONDS),
-                Cards.of(1, Cards.HEARTS), Cards.of(10, Cards.CLUBS), Cards.of(7, Cards.HEARTS), Cards.of(8, Cards.CLUBS),
-                Cards.of(6, Cards.SPADES), Cards.of(6, Cards.DIAMONDS), Cards.of(5, Cards.CLUBS), Cards.of(4, Cards.DIAMONDS),
-                Cards.of(2, Cards.HEARTS)));
+                Cards.of(8, Cards.HEARTS), Cards.of(1, Cards.CLUBS), Cards.of(7, Cards.HEARTS), Cards.of(8, Cards.CLUBS),
+                Cards.of(8, Cards.SPADES), Cards.of(6, Cards.DIAMONDS), Cards.of(5, Cards.CLUBS), Cards.of(3, Cards.DIAMONDS),
+                Cards.of(10, Cards.SPADES), Cards.of(9, Cards.HEARTS)));
     }
 
     private FakePlayer mia;

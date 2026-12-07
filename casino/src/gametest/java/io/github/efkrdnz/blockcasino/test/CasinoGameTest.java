@@ -83,7 +83,8 @@ public class CasinoGameTest implements FabricGameTest {
     @GameTest(templateName = EMPTY_STRUCTURE)
     public void dealerBlackjackEndsTheHand(TestContext ctx) {
         FakePlayer player = player(ctx, "Unlucky", 100);
-        JsonObject answer = deal(player, 10, Cards.of(10, S), Cards.of(1, H), Cards.of(9, C), Cards.of(12, D));
+        // A king showing: the dealer peeks at once and finds the ace.
+        JsonObject answer = deal(player, 10, Cards.of(10, S), Cards.of(13, H), Cards.of(9, C), Cards.of(1, D));
         ctx.assertEquals("dealer_blackjack", outcome(answer), "the dealer peeks and has blackjack");
         ctx.assertEquals(90L, balance(ctx, player), "the bet is lost");
         ctx.complete();
@@ -200,9 +201,98 @@ public class CasinoGameTest implements FabricGameTest {
         ctx.assertTrue(!Blackjack.soft(List.of(Cards.of(1, S), Cards.of(6, H), Cards.of(10, C))), "A 6 10 is hard 17");
         // The dealer stands on soft 17: A 6 draws nothing.
         Blackjack hand = Blackjack.deal(Shoe.stacked(Cards.of(10, S), Cards.of(1, H), Cards.of(8, C), Cards.of(6, D), Cards.of(5, C)), 10);
+        hand.insure(false);
         hand.stand(Shoe.stacked(Cards.of(5, C)));
         ctx.assertEquals(2, hand.dealerCards().size(), "the dealer stands on soft 17");
         ctx.assertEquals(Blackjack.Outcome.WIN, hand.outcome(), "18 beats 17");
+        ctx.complete();
+    }
+
+    private static JsonObject hand(JsonObject answer, int index) {
+        return answer.getAsJsonObject("hand").getAsJsonArray("hands").get(index).getAsJsonObject();
+    }
+
+    @GameTest(templateName = EMPTY_STRUCTURE)
+    public void splitPlaysTwoHands(TestContext ctx) {
+        FakePlayer player = player(ctx, "Splitter", 100);
+        // Player 8, 8 against a 10 showing (7 under). The first hand gets a 3 and doubles into a
+        // 10; the second gets a 10.
+        JsonObject answer = deal(player, 10, Cards.of(8, S), Cards.of(10, H), Cards.of(8, C), Cards.of(7, D),
+                Cards.of(3, C), Cards.of(10, C), Cards.of(10, S));
+        ctx.assertTrue(answer.getAsJsonObject("hand").get("can_split").getAsBoolean(), "two eights can be split");
+        answer = act(player, "bj_split", new JsonObject());
+        ctx.assertEquals(80L, balance(ctx, player), "the second hand takes another bet");
+        ctx.assertEquals(2, answer.getAsJsonObject("hand").getAsJsonArray("hands").size(), "two hands now");
+        ctx.assertEquals(11, hand(answer, 0).get("total").getAsInt(), "the first hand got its second card");
+        ctx.assertEquals(1, hand(answer, 1).getAsJsonArray("cards").size(), "the second waits for its turn");
+        answer = act(player, "bj_double", new JsonObject());
+        ctx.assertEquals(1, answer.getAsJsonObject("hand").get("active").getAsInt(), "then the second hand plays");
+        ctx.assertEquals(18, hand(answer, 1).get("total").getAsInt(), "and gets its second card");
+        answer = act(player, "bj_stand", new JsonObject());
+        ctx.assertEquals("win", hand(answer, 0).get("outcome").getAsString(), "21 beats 17");
+        ctx.assertEquals("win", hand(answer, 1).get("outcome").getAsString(), "18 beats 17");
+        ctx.assertEquals(130L, balance(ctx, player), "20 on the doubled hand and 10 on the other");
+        ctx.complete();
+    }
+
+    @GameTest(templateName = EMPTY_STRUCTURE)
+    public void splitAcesGetOneCardEach(TestContext ctx) {
+        FakePlayer player = player(ctx, "Aces", 100);
+        // Aces against a 10 showing (7 under): one gets a king, the other a 5.
+        deal(player, 10, Cards.of(1, S), Cards.of(10, H), Cards.of(1, C), Cards.of(7, D),
+                Cards.of(13, C), Cards.of(5, S));
+        JsonObject answer = act(player, "bj_split", new JsonObject());
+        ctx.assertTrue(answer.getAsJsonObject("hand").get("over").getAsBoolean(), "split aces get one card each and stand");
+        ctx.assertEquals("win", hand(answer, 0).get("outcome").getAsString(), "a 21 after a split is not blackjack");
+        ctx.assertEquals("lose", hand(answer, 1).get("outcome").getAsString(), "16 loses to 17");
+        ctx.assertEquals(100L, balance(ctx, player), "even money on one, the other lost");
+        ctx.assertEquals("cant_split", refusalAfterDeal(player, Cards.of(10, S), Cards.of(5, H), Cards.of(9, C), Cards.of(7, D)),
+                "a 10 and a 9 can't be split");
+        ctx.complete();
+    }
+
+    private static String refusalAfterDeal(ServerPlayerEntity player, int... cards) {
+        deal(player, 1, cards);
+        String refused = refusal(player, "bj_split", new JsonObject());
+        act(player, "bj_stand", new JsonObject());
+        return refused;
+    }
+
+    @GameTest(templateName = EMPTY_STRUCTURE)
+    public void insurancePaysOnDealerBlackjack(TestContext ctx) {
+        FakePlayer player = player(ctx, "Insured", 100);
+        // Player 10, 9; the dealer shows an ace with a king under.
+        JsonObject answer = deal(player, 10, Cards.of(10, S), Cards.of(1, H), Cards.of(9, C), Cards.of(13, D));
+        ctx.assertEquals("offered", answer.getAsJsonObject("hand").get("insurance").getAsString(), "an ace showing offers insurance");
+        ctx.assertTrue(outcome(answer) == null, "the dealer hasn't peeked yet");
+        ctx.assertEquals("insurance_first", refusal(player, "bj_hit", new JsonObject()), "insurance is answered first");
+        JsonObject take = new JsonObject();
+        take.addProperty("take", true);
+        answer = act(player, "bj_insure", take);
+        ctx.assertEquals("dealer_blackjack", outcome(answer), "then the dealer peeks");
+        ctx.assertEquals(15L, answer.getAsJsonObject("hand").get("insurance_payout").getAsLong(), "5 on insurance pays 10, plus the 5 back");
+        ctx.assertEquals(100L, balance(ctx, player), "insurance covers the lost hand");
+        ctx.complete();
+    }
+
+    @GameTest(templateName = EMPTY_STRUCTURE)
+    public void insuranceIsLostWithoutBlackjack(TestContext ctx) {
+        FakePlayer player = player(ctx, "Cautious", 100);
+        // Player 10, 9; the dealer shows an ace with a 7 under (18).
+        deal(player, 10, Cards.of(10, S), Cards.of(1, H), Cards.of(9, C), Cards.of(7, D));
+        JsonObject take = new JsonObject();
+        take.addProperty("take", true);
+        JsonObject answer = act(player, "bj_insure", take);
+        ctx.assertTrue(outcome(answer) == null, "no blackjack: the hand goes on");
+        ctx.assertEquals(85L, balance(ctx, player), "the bet and the insurance are taken");
+        answer = act(player, "bj_stand", new JsonObject());
+        ctx.assertEquals("win", outcome(answer), "19 beats 18");
+        ctx.assertEquals(105L, balance(ctx, player), "the hand wins 10, the insurance lost 5");
+        // Declined, and the dealer has it: just the bet is lost.
+        deal(player, 10, Cards.of(10, S), Cards.of(1, H), Cards.of(9, C), Cards.of(12, D));
+        answer = act(player, "bj_insure", new JsonObject());
+        ctx.assertEquals("dealer_blackjack", outcome(answer), "the dealer peeks after the answer");
+        ctx.assertEquals(95L, balance(ctx, player), "only the bet is lost");
         ctx.complete();
     }
 
@@ -366,8 +456,8 @@ public class CasinoGameTest implements FabricGameTest {
             ctx.assertEquals(1, Rooms.stateOf(bob.getUuid()).get("turn").getAsInt(), "then it is Bob's turn");
             room(bob, "room_act", "action", "double");
             ctx.assertEquals("result", phase(ann), "the dealer plays once everyone is done");
-            ctx.assertEquals("win", seat(ann, 0).get("outcome").getAsString(), "19 beats 17");
-            ctx.assertEquals("win", seat(ann, 1).get("outcome").getAsString(), "21 beats 17");
+            ctx.assertEquals("win", handOutcome(ann, 0, 0), "19 beats 17");
+            ctx.assertEquals("win", handOutcome(ann, 1, 0), "21 beats 17");
             ctx.assertEquals(110L, balance(ctx, ann), "Ann wins even money");
             ctx.assertEquals(140L, balance(ctx, bob), "Bob wins on his doubled bet");
             ctx.assertEquals(7, Rooms.stateOf(ann.getUuid()).getAsJsonArray("dealer").get(1).getAsInt() % 13 + 1,
@@ -375,7 +465,7 @@ public class CasinoGameTest implements FabricGameTest {
             now[0] += 60_000;
             Rooms.tickNow(ctx.getWorld().getServer());
             ctx.assertEquals("betting", phase(ann), "a new round starts after the result");
-            ctx.assertEquals(0, seat(bob, 1).getAsJsonArray("cards").size(), "the table is cleared");
+            ctx.assertEquals(0, seat(bob, 1).getAsJsonArray("hands").size(), "the table is cleared");
             room(ann, "room_leave");
             room(bob, "room_leave");
         } finally {
@@ -403,7 +493,7 @@ public class CasinoGameTest implements FabricGameTest {
             now[0] += BlackjackRoom.BET_MS + 1;
             Rooms.tickNow(ctx.getWorld().getServer());
             ctx.assertEquals("playing", phase(ann), "the clock deals without Cat");
-            ctx.assertEquals(0, seat(ann, 2).getAsJsonArray("cards").size(), "Cat sits this one out");
+            ctx.assertEquals(0, seat(ann, 2).getAsJsonArray("hands").size(), "Cat sits this one out");
             now[0] += 60_000;
             Rooms.tickNow(ctx.getWorld().getServer());
             ctx.assertEquals(1, Rooms.stateOf(ann.getUuid()).get("turn").getAsInt(), "Ann ran out of time and stands");
@@ -499,6 +589,51 @@ public class CasinoGameTest implements FabricGameTest {
             room(bob, "room_leave");
         } finally {
             CasinoServer.wheel = old;
+            realTime();
+        }
+        ctx.complete();
+    }
+
+    private static String handOutcome(ServerPlayerEntity player, int seat, int hand) {
+        return seat(player, seat).getAsJsonArray("hands").get(hand).getAsJsonObject().get("outcome").getAsString();
+    }
+
+    @GameTest(templateName = EMPTY_STRUCTURE)
+    public void blackjackRoomSplitsAndInsurance(TestContext ctx) {
+        long[] now = fakeTime();
+        try {
+            FakePlayer ann = player(ctx, "Pairs", 100);
+            FakePlayer bob = player(ctx, "Careful", 100);
+            int id = room(ann, "room_create", "game", "blackjack").get("id").getAsInt();
+            room(bob, "room_join", "id", id);
+            // Ann 8, 8; Bob 10, 9; the dealer shows an ace with a 6 under (soft 17).
+            // Then: Ann's first hand a 10, her second a 3 and, doubled, a 9.
+            Rooms.stackShoe(ann.getUuid(), Shoe.stacked(Cards.of(8, S), Cards.of(10, H), Cards.of(1, C),
+                    Cards.of(8, C), Cards.of(9, D), Cards.of(6, D), Cards.of(10, S), Cards.of(3, H), Cards.of(9, C)));
+            room(ann, "room_act", "action", "bet", "bet", 10);
+            room(bob, "room_act", "action", "bet", "bet", 20);
+            ctx.assertEquals("insurance", phase(ann), "an ace showing: insurance first");
+            ctx.assertEquals("not_your_turn", roomRefusal(ann, "room_act", "action", "split"), "no play before the insurance");
+            room(ann, "room_act", "action", "insure", "take", false);
+            ctx.assertEquals("insurance", phase(ann), "Bob hasn't answered");
+            room(bob, "room_act", "action", "insure", "take", true);
+            ctx.assertEquals("playing", phase(ann), "no dealer blackjack, so play starts");
+            ctx.assertEquals(70L, balance(ctx, bob), "Bob's insurance is half his bet");
+            room(ann, "room_act", "action", "split");
+            ctx.assertEquals(80L, balance(ctx, ann), "the split takes another 10");
+            room(ann, "room_act", "action", "stand");
+            ctx.assertEquals(0, Rooms.stateOf(ann.getUuid()).get("turn").getAsInt(), "still Ann: her second hand");
+            room(ann, "room_act", "action", "double");
+            ctx.assertEquals(1, Rooms.stateOf(ann.getUuid()).get("turn").getAsInt(), "then Bob");
+            room(bob, "room_act", "action", "stand");
+            ctx.assertEquals("result", phase(ann), "the dealer stands on soft 17");
+            ctx.assertEquals("win", handOutcome(ann, 0, 0), "18 beats 17");
+            ctx.assertEquals("win", handOutcome(ann, 0, 1), "20 beats 17");
+            ctx.assertEquals(130L, balance(ctx, ann), "Ann wins on both hands, one doubled");
+            ctx.assertEquals(110L, balance(ctx, bob), "Bob wins 20 and loses his 10 insurance");
+            room(ann, "room_leave");
+            room(bob, "room_leave");
+        } finally {
             realTime();
         }
         ctx.complete();

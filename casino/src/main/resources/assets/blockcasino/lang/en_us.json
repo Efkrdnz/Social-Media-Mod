@@ -173,5 +173,16 @@
   "casino.blockcasino.poker.ranks.5": "Fives",
   "casino.blockcasino.poker.ranks.4": "Fours",
   "casino.blockcasino.poker.ranks.3": "Threes",
-  "casino.blockcasino.poker.ranks.2": "Twos"
+  "casino.blockcasino.poker.ranks.2": "Twos",
+  "casino.blockcasino.split": "Split",
+  "casino.blockcasino.felt.insurance": "INSURANCE PAYS 2 TO 1",
+  "casino.blockcasino.insurance.ask": "Insurance?",
+  "casino.blockcasino.insurance.cost": "It costs %s",
+  "casino.blockcasino.insurance.take": "Insure",
+  "casino.blockcasino.insurance.decline": "No thanks",
+  "casino.blockcasino.insurance.paid": "Insurance won %s",
+  "casino.blockcasino.insurance.lost": "Insurance lost",
+  "casino.blockcasino.room.waiting_insurance": "Others are deciding on insurance… %ss",
+  "casino.blockcasino.error.cant_split": "Only two cards of the same value can be split, up to four hands.",
+  "casino.blockcasino.error.insurance_first": "Answer the insurance first."
 }

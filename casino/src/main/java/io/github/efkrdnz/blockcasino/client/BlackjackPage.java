@@ -16,7 +16,8 @@ import net.minecraft.util.math.MathHelper;
 
 /**
  * Blackjack against the house. A villager deals at a C-shaped table: you pick a bet with the
- * chips and deal, then hit, stand or double. The server deals every card; this page only plays
+ * chips and deal, then hit, stand, double or split, and take insurance when the dealer shows
+ * an ace. The server deals every card; this page only plays
  * out what it sends, one card at a time, and holds back the balance until the hand is shown.
  */
 public class BlackjackPage extends CasinoPage {
@@ -28,6 +29,8 @@ public class BlackjackPage extends CasinoPage {
     private static final int PLAYER_Y = 156;
     private static final int CARDS_X = CX - 26;
     private static final int SPREAD = 16;
+    /** Split hands sit side by side around here, clear of the betting circle. */
+    private static final int SPLIT_CENTER = CX + 26;
     private static final int SHOE_X = CX + 128;
     private static final int SHOE_Y = TABLE_TOP + 2;
     private static final int BET_X = CX - 98;
@@ -58,6 +61,9 @@ public class BlackjackPage extends CasinoPage {
         /** Where it left the dealer's hand; set when it does. */
         float fromX = Float.NaN;
         float fromY;
+        /** Where it was last drawn once on the table, so it can slide when the hands move. */
+        float px = Float.NaN;
+        float py;
 
         Shown(int card, long at) {
             this.card = card;
@@ -73,7 +79,8 @@ public class BlackjackPage extends CasinoPage {
     private final Dealer dealer = new Dealer(CX, 138, 122);
     /** Whether the dealer has a card in its hand, on its way from the shoe. */
     private boolean holding;
-    private final List<Shown> playerCards = new ArrayList<>();
+    /** The player's hands, more than one after a split. */
+    private final List<List<Shown>> playerHands = new ArrayList<>();
     private final List<Shown> dealerCards = new ArrayList<>();
     private long bet = lastBet;
     private JsonObject hand;
@@ -82,6 +89,7 @@ public class BlackjackPage extends CasinoPage {
     private long resultAt = -1;
     private boolean reacted;
     private boolean busy;
+    private long lastFrame;
 
     public BlackjackPage(CasinoScreen screen) {
         super(screen);
@@ -105,6 +113,11 @@ public class BlackjackPage extends CasinoPage {
 
     private boolean playing() {
         return hand != null && !hand.get("over").getAsBoolean();
+    }
+
+    /** Whether the player is being asked about insurance. */
+    private boolean insuranceOffered() {
+        return playing() && hand.has("insurance") && hand.get("insurance").getAsString().equals("offered");
     }
 
     private boolean animating() {
@@ -146,11 +159,21 @@ public class BlackjackPage extends CasinoPage {
     }
 
     private void move(String action) {
+        move(action, new JsonObject());
+    }
+
+    private void move(String action, JsonObject args) {
         if (busy || !playing() || animating()) {
             return;
         }
         screen.play(SoundEvents.UI_BUTTON_CLICK.value(), 1.2f, 0.6f);
-        send(action, new JsonObject(), false);
+        send(action, args, false);
+    }
+
+    private void insure(boolean take) {
+        JsonObject args = new JsonObject();
+        args.addProperty("take", take);
+        move("bj_insure", args);
     }
 
     private void send(String action, JsonObject args, boolean fresh) {
@@ -169,30 +192,61 @@ public class BlackjackPage extends CasinoPage {
         }));
     }
 
-    /** Lines up the new cards in this hand to be dealt one after another. */
+    /**
+     * Lines up the new cards to be dealt one after another. Cards already on the table are
+     * matched to the new hands by value, so after a split the second card slides across to
+     * its own hand.
+     */
     private void apply(JsonObject next, boolean fresh, boolean instant) {
         long now = now();
         long t = instant ? now - 10_000 : Math.max(now + 120, nextFree);
-        List<Integer> p = ints(next.getAsJsonArray("player"));
+        List<List<Integer>> p = new ArrayList<>();
+        for (var h : next.getAsJsonArray("hands")) {
+            p.add(ints(h.getAsJsonObject().getAsJsonArray("cards")));
+        }
         List<Integer> d = ints(next.getAsJsonArray("dealer"));
         if (fresh) {
-            playerCards.clear();
+            playerHands.clear();
             dealerCards.clear();
             resultAt = -1;
             reacted = instant;
-            playerCards.add(new Shown(p.get(0), t));
+            List<Integer> first = p.get(0);
+            List<Shown> mine = new ArrayList<>();
+            playerHands.add(mine);
+            mine.add(new Shown(first.get(0), t));
             t += DEAL_MS;
             dealerCards.add(new Shown(d.get(0), t));
             t += DEAL_MS;
-            playerCards.add(new Shown(p.get(1), t));
+            mine.add(new Shown(first.get(1), t));
             t += DEAL_MS;
             dealerCards.add(new Shown(Cards.HIDDEN, t));
             t += DEAL_MS;
         }
-        for (int i = playerCards.size(); i < p.size(); i++) {
-            playerCards.add(new Shown(p.get(i), t));
-            t += DEAL_MS;
+        List<Shown> pool = new ArrayList<>();
+        playerHands.forEach(pool::addAll);
+        List<List<Shown>> rebuilt = new ArrayList<>();
+        for (List<Integer> cards : p) {
+            List<Shown> list = new ArrayList<>();
+            for (int card : cards) {
+                Shown found = null;
+                for (Shown s : pool) {
+                    if (s.card == card) {
+                        found = s;
+                        break;
+                    }
+                }
+                if (found != null) {
+                    pool.remove(found);
+                } else {
+                    found = new Shown(card, t);
+                    t += DEAL_MS;
+                }
+                list.add(found);
+            }
+            rebuilt.add(list);
         }
+        playerHands.clear();
+        playerHands.addAll(rebuilt);
         Shown hole = dealerCards.get(1);
         if (hole.card == Cards.HIDDEN && hole.flipAt < 0 && d.get(1) != Cards.HIDDEN) {
             hole.flipTo = d.get(1);
@@ -204,8 +258,10 @@ public class BlackjackPage extends CasinoPage {
             t += DEALER_DRAW_MS;
         }
         if (instant) {
-            for (Shown s : playerCards) {
-                s.landed = true;
+            for (List<Shown> list : playerHands) {
+                for (Shown s : list) {
+                    s.landed = true;
+                }
             }
             for (Shown s : dealerCards) {
                 s.landed = true;
@@ -218,6 +274,37 @@ public class BlackjackPage extends CasinoPage {
         if (!playing()) {
             resultAt = t + 150;
         }
+    }
+
+    // ---- layout ----
+
+    /** Where the card in this slot of this hand goes. */
+    private float cardX(int index, int slot) {
+        int n = playerHands.size();
+        if (n <= 1) {
+            return CARDS_X + slot * SPREAD;
+        }
+        return handLeft(index) + slot * (n == 2 ? 12 : 10);
+    }
+
+    private float handLeft(int index) {
+        int n = playerHands.size();
+        if (n <= 1) {
+            return CARDS_X;
+        }
+        int spacing = n == 2 ? 74 : n == 3 ? 62 : 52;
+        return SPLIT_CENTER + (index - (n - 1) / 2f) * spacing - 16;
+    }
+
+    /** The middle of a hand's cards as they lie now. */
+    private float handMiddle(int index) {
+        int cards = Math.max(1, playerHands.get(index).size());
+        return (handLeft(index) + cardX(index, cards - 1) + CardArt.CARD_W) / 2;
+    }
+
+    private JsonObject handJson(int index) {
+        JsonArray list = hand.getAsJsonArray("hands");
+        return index < list.size() ? list.get(index).getAsJsonObject() : null;
     }
 
     private static List<Integer> ints(JsonArray array) {
@@ -236,6 +323,8 @@ public class BlackjackPage extends CasinoPage {
     @Override
     public void render(DrawContext ctx, int mouseX, int mouseY, float delta) {
         long now = now();
+        float slide = lastFrame == 0 ? 1 : 1 - (float) Math.exp(-(now - lastFrame) / 70.0);
+        lastFrame = now;
         animateDealer(now);
         dealer.drawBody(ctx, delta);
         var m = ctx.getMatrices();
@@ -256,8 +345,16 @@ public class BlackjackPage extends CasinoPage {
             float[] h = dealer.hand();
             CardArt.card(ctx, font, h[0] - CardArt.CARD_W / 2f, h[1] - CardArt.CARD_H / 2f, Cards.HIDDEN, 1);
         }
-        drawCards(ctx, dealerCards, DEALER_Y, now);
-        drawCards(ctx, playerCards, PLAYER_Y, now);
+        for (int i = 0; i < dealerCards.size(); i++) {
+            drawCard(ctx, dealerCards.get(i), CARDS_X + i * SPREAD, DEALER_Y, i, now, 1);
+        }
+        for (int h = 0; h < playerHands.size(); h++) {
+            List<Shown> list = playerHands.get(h);
+            for (int i = 0; i < list.size(); i++) {
+                drawCard(ctx, list.get(i), cardX(h, i), PLAYER_Y, i, now, slide);
+            }
+        }
+        drawHandMarks(ctx, now);
         if (hand != null && !playing() && now >= resultAt) {
             react();
             drawResult(ctx);
@@ -276,26 +373,29 @@ public class BlackjackPage extends CasinoPage {
         float ty = 0;
         boolean pick = false;
         boolean toPlayer = false;
-        for (int pass = 0; pass < 2; pass++) {
-            List<Shown> list = pass == 0 ? playerCards : dealerCards;
-            int y = pass == 0 ? PLAYER_Y : DEALER_Y;
+        List<List<Shown>> rows = new ArrayList<>(playerHands);
+        rows.add(dealerCards);
+        for (int pass = 0; pass < rows.size(); pass++) {
+            List<Shown> list = rows.get(pass);
+            boolean dealerRow = pass == rows.size() - 1;
+            int y = dealerRow ? DEALER_Y : PLAYER_Y;
             for (int i = 0; i < list.size(); i++) {
                 Shown s = list.get(i);
-                float cx = CARDS_X + i * SPREAD + CardArt.CARD_W / 2f;
+                float cx = (dealerRow ? CARDS_X + i * SPREAD : cardX(pass, i)) + CardArt.CARD_W / 2f;
                 float cy = y + CardArt.CARD_H / 2f;
                 if (!s.landed && now >= s.at - REACH_MS && now < s.at && s.at - REACH_MS > latest) {
                     latest = s.at - REACH_MS;
                     tx = SHOE_X + 13;
                     ty = SHOE_Y + 4;
                     pick = true;
-                    toPlayer = pass == 0;
+                    toPlayer = !dealerRow;
                 }
                 if (now >= s.at && now < s.at + FLICK_MS && s.at > latest) {
                     latest = s.at;
                     tx = cx;
                     ty = cy;
                     pick = false;
-                    toPlayer = pass == 0;
+                    toPlayer = !dealerRow;
                 }
                 if (s.flipAt >= 0 && now >= s.flipAt - 150 && now < s.flipAt + TURN_MS && s.flipAt - 150 > latest) {
                     latest = s.flipAt - 150;
@@ -327,9 +427,10 @@ public class BlackjackPage extends CasinoPage {
         Shapes.ellipseRing(ctx, CX, TABLE_TOP, RX, RY, 9, 0, 180, 0x26000000);
         ctx.fill(CX - RX, TABLE_TOP, CX + RX, TABLE_TOP + 2, 0x30000000);
         // Printing on the felt.
-        Shapes.ellipseRing(ctx, CX, TABLE_TOP, 128, 63, 1, 18, 162, PRINT);
-        printed(ctx, Text.translatable("casino.blockcasino.felt.pays"), TABLE_TOP + 38, 1);
-        printed(ctx, Text.translatable("casino.blockcasino.felt.dealer"), TABLE_TOP + 49, 0.75f);
+        Shapes.ellipseRing(ctx, CX, TABLE_TOP, 140, 68, 1, 18, 162, PRINT);
+        printed(ctx, Text.translatable("casino.blockcasino.felt.pays"), TABLE_TOP + 36, 1);
+        printed(ctx, Text.translatable("casino.blockcasino.felt.dealer"), TABLE_TOP + 46, 0.75f);
+        printed(ctx, Text.translatable("casino.blockcasino.felt.insurance"), TABLE_TOP + 54, 0.75f);
         // The betting circle.
         Shapes.ring(ctx, BET_X, BET_Y, 13, 14, PRINT);
     }
@@ -353,57 +454,121 @@ public class BlackjackPage extends CasinoPage {
 
     private void drawBet(DrawContext ctx, long now) {
         long amount;
+        long insurance = 0;
         if (hand == null) {
             amount = bet;
         } else if (playing() || now < resultAt) {
-            amount = hand.get("bet").getAsLong() * (hand.get("doubled").getAsBoolean() ? 2 : 1);
+            amount = 0;
+            for (var h : hand.getAsJsonArray("hands")) {
+                JsonObject o = h.getAsJsonObject();
+                amount += o.get("bet").getAsLong() * (o.get("doubled").getAsBoolean() ? 2 : 1);
+            }
+            if (hand.get("insurance").getAsString().equals("taken")) {
+                insurance = hand.get("insurance_cost").getAsLong();
+            }
         } else {
-            amount = hand.has("payout") ? hand.get("payout").getAsLong() : 0;
+            insurance = hand.get("insurance_payout").getAsLong();
+            amount = (hand.has("payout") ? hand.get("payout").getAsLong() : 0) - insurance;
         }
         if (amount > 0) {
             CardArt.stack(ctx, font, BET_X, BET_Y + 2, 9, amount);
         }
+        if (insurance > 0) {
+            // Insurance goes beside the bet, a smaller stack.
+            CardArt.stack(ctx, font, BET_X + 24, BET_Y + 6, 7, insurance);
+        }
     }
 
-    private void drawCards(DrawContext ctx, List<Shown> cards, int y, long now) {
-        for (int i = 0; i < cards.size(); i++) {
-            Shown s = cards.get(i);
-            if (now < s.at) {
-                continue;
+    /** One card, flying in from the dealer's hand, then sliding to its place if that moves. */
+    private void drawCard(DrawContext ctx, Shown s, float tx, float y, int i, long now, float slide) {
+        if (now < s.at) {
+            return;
+        }
+        if (Float.isNaN(s.fromX)) {
+            // It leaves from the dealer's hand, wherever that is now.
+            float[] h = dealer.hand();
+            s.fromX = h[0] - CardArt.CARD_W / 2f;
+            s.fromY = h[1] - CardArt.CARD_H / 2f;
+        }
+        float t = ease(Math.min(1, (now - s.at) / (float) FLY_MS));
+        float x;
+        float cy;
+        if (t < 1) {
+            x = MathHelper.lerp(t, s.fromX, tx);
+            cy = MathHelper.lerp(t, s.fromY, y);
+        } else {
+            if (Float.isNaN(s.px)) {
+                s.px = tx;
+                s.py = y;
             }
-            float tx = CARDS_X + i * SPREAD;
-            if (Float.isNaN(s.fromX)) {
-                // It leaves from the dealer's hand, wherever that is now.
-                float[] h = dealer.hand();
-                s.fromX = h[0] - CardArt.CARD_W / 2f;
-                s.fromY = h[1] - CardArt.CARD_H / 2f;
+            s.px = MathHelper.lerp(slide, s.px, tx);
+            s.py = MathHelper.lerp(slide, s.py, y);
+            x = s.px;
+            cy = s.py;
+        }
+        if (!s.landed && t >= 1) {
+            s.landed = true;
+            screen.play(SoundEvents.ITEM_BOOK_PAGE_TURN, 1.3f + (i % 3) * 0.08f, 0.9f);
+        }
+        int card = s.card;
+        float squeeze = 1;
+        if (s.flipAt >= 0 && now >= s.flipAt) {
+            float f = Math.min(1, (now - s.flipAt) / (float) TURN_MS);
+            squeeze = Math.abs(1 - 2 * f);
+            card = f >= 0.5f ? s.flipTo : s.card;
+            if (f >= 0.5f && !s.turned) {
+                s.turned = true;
+                screen.play(SoundEvents.ITEM_BOOK_PAGE_TURN, 1.0f, 0.9f);
             }
-            float t = ease(Math.min(1, (now - s.at) / (float) FLY_MS));
-            float x = MathHelper.lerp(t, s.fromX, tx);
-            float cy = MathHelper.lerp(t, s.fromY, y);
-            if (!s.landed && t >= 1) {
-                s.landed = true;
-                screen.play(SoundEvents.ITEM_BOOK_PAGE_TURN, 1.3f + (i % 3) * 0.08f, 0.9f);
-            }
-            int card = s.card;
-            float squeeze = 1;
-            if (s.flipAt >= 0 && now >= s.flipAt) {
-                float f = Math.min(1, (now - s.flipAt) / (float) TURN_MS);
-                squeeze = Math.abs(1 - 2 * f);
-                card = f >= 0.5f ? s.flipTo : s.card;
-                if (f >= 0.5f && !s.turned) {
-                    s.turned = true;
-                    screen.play(SoundEvents.ITEM_BOOK_PAGE_TURN, 1.0f, 0.9f);
+        }
+        CardArt.card(ctx, font, x, cy, card, squeeze);
+    }
+
+    /**
+     * Under split hands, once the round is shown: what each one came to.
+     */
+    private void drawHandMarks(DrawContext ctx, long now) {
+        if (hand == null || playerHands.size() < 2) {
+            return;
+        }
+        int y = PLAYER_Y + CardArt.CARD_H + 2;
+        if (!playing() && now >= resultAt) {
+            for (int h = 0; h < playerHands.size(); h++) {
+                JsonObject o = handJson(h);
+                if (o == null || !o.has("outcome")) {
+                    continue;
                 }
+                long net = o.get("payout").getAsLong() - o.get("bet").getAsLong() * (o.get("doubled").getAsBoolean() ? 2 : 1);
+                String text = Text.translatable("casino.blockcasino.result." + o.get("outcome").getAsString()).getString();
+                int w = font.getWidth(text) + 8;
+                int x = Math.round(handMiddle(h)) - w / 2;
+                int color = net > 0 ? CasinoScreen.GOLD : net < 0 ? 0xFFF08A7E : 0xFFE0D6C8;
+                Shapes.rounded(ctx, x, y - 1, x + w, y + 10, 0xD8101014);
+                ctx.drawText(font, text, x + 4, y + 1, color, false);
             }
-            CardArt.card(ctx, font, x, cy, card, squeeze);
         }
     }
 
     private void drawTotals(DrawContext ctx, long now) {
-        List<Integer> mine = landed(playerCards, now);
-        if (!mine.isEmpty()) {
-            pill(ctx, font, CARDS_X - 8, PLAYER_Y + 10, total(mine));
+        for (int h = 0; h < playerHands.size(); h++) {
+            List<Integer> mine = landed(playerHands.get(h), now);
+            if (mine.isEmpty()) {
+                continue;
+            }
+            if (playerHands.size() == 1) {
+                pill(ctx, font, CARDS_X - 8, PLAYER_Y + 10, total(mine));
+            } else if (playing() || now < resultAt) {
+                // Under each hand when there are several; the one being played edged in gold.
+                String text = total(mine);
+                int w = font.getWidth(text) + 8;
+                int right = Math.round(handMiddle(h)) + w / 2;
+                int y = PLAYER_Y + CardArt.CARD_H + 2;
+                boolean active = playing() && !insuranceOffered() && hand.get("active").getAsInt() == h;
+                if (active) {
+                    Shapes.rounded(ctx, right - w - 1, y - 1, right + 1, y + 12, CasinoScreen.GOLD);
+                }
+                pill(ctx, font, right, y, text);
+            }
         }
         List<Integer> theirs = landed(dealerCards, now);
         if (!theirs.isEmpty()) {
@@ -445,7 +610,7 @@ public class BlackjackPage extends CasinoPage {
             return;
         }
         reacted = true;
-        String outcome = hand.get("outcome").getAsString();
+        String outcome = resultKey();
         switch (outcome) {
             case "blackjack", "win", "dealer_bust" -> {
                 dealer.shakeHead();
@@ -457,26 +622,47 @@ public class BlackjackPage extends CasinoPage {
         }
     }
 
+    /** The round's result: the hand's own when there was one, otherwise by what was won. */
+    private String resultKey() {
+        if (hand.getAsJsonArray("hands").size() == 1) {
+            return hand.get("outcome").getAsString();
+        }
+        long net = hand.get("payout").getAsLong() - hand.get("stake").getAsLong();
+        return net > 0 ? "win" : net < 0 ? "lose" : "push";
+    }
+
     private void drawResult(DrawContext ctx) {
-        String outcome = hand.get("outcome").getAsString();
-        long stake = hand.get("bet").getAsLong() * (hand.get("doubled").getAsBoolean() ? 2 : 1);
-        long net = hand.get("payout").getAsLong() - stake;
-        Text title = Text.translatable("casino.blockcasino.result." + outcome);
+        long net = hand.get("payout").getAsLong() - hand.get("stake").getAsLong();
+        Text title = Text.translatable("casino.blockcasino.result." + resultKey());
         String amount = net > 0 ? "+" + Money.number(net) : net < 0 ? "-" + Money.number(-net) : "±0";
         int color = net > 0 ? 0xFF7CE0A0 : net < 0 ? 0xFFF08A7E : 0xFFE0D6C8;
+        Text insurance = null;
+        if (hand.get("insurance").getAsString().equals("taken")) {
+            long paid = hand.get("insurance_payout").getAsLong();
+            insurance = paid > 0
+                    ? Text.translatable("casino.blockcasino.insurance.paid", Money.number(paid - hand.get("insurance_cost").getAsLong()))
+                    : Text.translatable("casino.blockcasino.insurance.lost");
+        }
         int w = Math.max(font.getWidth(title) * 2, font.getWidth(amount)) + 24;
-        int y = TABLE_TOP + 34;
+        if (insurance != null) {
+            w = Math.max(w, font.getWidth(insurance) + 16);
+        }
+        int h = insurance != null ? 43 : 32;
+        int y = TABLE_TOP + (insurance != null ? 29 : 34);
         var m = ctx.getMatrices();
         m.push();
         m.translate(0, 0, 60);
-        Shapes.rounded(ctx, CX - w / 2 - 1, y - 1, CX + w / 2 + 1, y + 33, net > 0 ? CasinoScreen.GOLD : 0xFF6A5A4A);
-        Shapes.rounded(ctx, CX - w / 2, y, CX + w / 2, y + 32, 0xE8140A0C);
+        Shapes.rounded(ctx, CX - w / 2 - 1, y - 1, CX + w / 2 + 1, y + h + 1, net > 0 ? CasinoScreen.GOLD : 0xFF6A5A4A);
+        Shapes.rounded(ctx, CX - w / 2, y, CX + w / 2, y + h, 0xE8140A0C);
         m.push();
         m.translate(CX, y + 4, 0);
         m.scale(2, 2, 1);
         ctx.drawText(font, title, -font.getWidth(title) / 2, 0, net > 0 ? CasinoScreen.GOLD : 0xFFFFFFFF, true);
         m.pop();
         ctx.drawText(font, amount, CX - font.getWidth(amount) / 2, y + 22, color, true);
+        if (insurance != null) {
+            ctx.drawText(font, insurance, CX - font.getWidth(insurance) / 2, y + 32, 0xFFB8AC98, false);
+        }
         m.pop();
     }
 
@@ -501,20 +687,42 @@ public class BlackjackPage extends CasinoPage {
                 screen.play(SoundEvents.UI_BUTTON_CLICK.value(), 1);
             });
             button(ctx, 352, y, 68, Text.translatable("casino.blockcasino.deal"), 0xFF1F8A4C, !busy && bet > 0, mouseX, mouseY, this::deal);
+        } else if (insuranceOffered()) {
+            boolean ready = !busy && !animating();
+            long cost = hand.get("insurance_cost").getAsLong();
+            drawInsurancePrompt(ctx, font, y, cost);
+            button(ctx, CX + 32, y, 72, Text.translatable("casino.blockcasino.insurance.take"), 0xFF8A6A1F,
+                    ready && cost <= screen.balance(), mouseX, mouseY, () -> insure(true));
+            button(ctx, CX + 110, y, 72, Text.translatable("casino.blockcasino.insurance.decline"), 0xFF5A4A42,
+                    ready, mouseX, mouseY, () -> insure(false));
         } else {
             boolean ready = playing() && !busy && !animating();
-            boolean canDouble = ready && hand.get("can_double").getAsBoolean() && hand.get("bet").getAsLong() <= screen.balance();
-            button(ctx, CX - 104, y, 64, Text.translatable("casino.blockcasino.hit"), 0xFF1F8A4C, ready, mouseX, mouseY, () -> move("bj_hit"));
-            button(ctx, CX - 32, y, 64, Text.translatable("casino.blockcasino.stand"), 0xFFB03A3A, ready, mouseX, mouseY, () -> move("bj_stand"));
-            button(ctx, CX + 40, y, 64, Text.translatable("casino.blockcasino.double"), 0xFF8A6A1F, canDouble, mouseX, mouseY, () -> move("bj_double"));
+            JsonObject current = handJson(hand.get("active").getAsInt());
+            long more = current == null ? Long.MAX_VALUE : current.get("bet").getAsLong();
+            boolean afford = more <= screen.balance();
+            boolean canDouble = ready && hand.get("can_double").getAsBoolean() && afford;
+            boolean canSplit = ready && hand.get("can_split").getAsBoolean() && afford;
+            button(ctx, CX - 140, y, 64, Text.translatable("casino.blockcasino.hit"), 0xFF1F8A4C, ready, mouseX, mouseY, () -> move("bj_hit"));
+            button(ctx, CX - 68, y, 64, Text.translatable("casino.blockcasino.stand"), 0xFFB03A3A, ready, mouseX, mouseY, () -> move("bj_stand"));
+            button(ctx, CX + 4, y, 64, Text.translatable("casino.blockcasino.double"), 0xFF8A6A1F, canDouble, mouseX, mouseY, () -> move("bj_double"));
+            button(ctx, CX + 76, y, 64, Text.translatable("casino.blockcasino.split"), 0xFF2F5A8A, canSplit, mouseX, mouseY, () -> move("bj_split"));
         }
+    }
+
+    /** "Insurance? It costs 5." to the left of the two answers. */
+    static void drawInsurancePrompt(DrawContext ctx, TextRenderer font, int y, long cost) {
+        Text ask = Text.translatable("casino.blockcasino.insurance.ask");
+        Text costs = Text.translatable("casino.blockcasino.insurance.cost", Money.number(cost));
+        int right = CX + 22;
+        ctx.drawText(font, ask, right - font.getWidth(ask), y - 1, CasinoScreen.GOLD, true);
+        ctx.drawText(font, costs, right - font.getWidth(costs), y + 9, 0xFFB8AC98, false);
     }
 
     private void addChip(long value) {
         if (hand != null && !playing()) {
             // Changing the bet after a hand clears the last bet's chips from the table.
             hand = null;
-            playerCards.clear();
+            playerHands.clear();
             dealerCards.clear();
         }
         long next = bet + value;

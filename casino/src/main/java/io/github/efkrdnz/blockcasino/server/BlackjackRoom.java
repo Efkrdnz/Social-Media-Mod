@@ -4,6 +4,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import io.github.efkrdnz.blockcasino.game.Blackjack;
 import io.github.efkrdnz.blockcasino.game.Cards;
+import io.github.efkrdnz.blockcasino.game.Hands;
 import io.github.efkrdnz.blockcasino.game.Shoe;
 import java.util.ArrayList;
 import java.util.List;
@@ -15,7 +16,9 @@ import net.minecraft.server.MinecraftServer;
  * Blackjack for up to five friends against one dealer, with the same rules as the solo table.
  * A round goes: betting (it starts once everyone has bet, or when the clock runs out after the
  * first bet), each player's turn from the dealer's left, the dealer's hand, then the result.
- * A player who doesn't act in time stands. Bets are taken when placed and paid when the round
+ * When the dealer shows an ace, everyone in gets a few seconds to take insurance before the
+ * dealer peeks. Splits and doubles are taken from the player's account when they make them.
+ * A player who doesn't act in time stands (or, on insurance, declines). Bets are taken when placed and paid when the round
  * ends, to the player's account even if they have left the table.
  */
 public final class BlackjackRoom extends Room {
@@ -23,21 +26,20 @@ public final class BlackjackRoom extends Room {
     public static final long BET_MS = 15_000;
     public static final long TURN_MS = 25_000;
     public static final long RESULT_MS = 5_000;
+    public static final long INSURANCE_MS = 10_000;
     /** Time the app takes to deal one card, and to draw one for the dealer, so timers wait for it. */
     static final long DEAL_MS = 380;
     static final long DEALER_DRAW_MS = 650;
 
-    enum Phase { BETTING, PLAYING, RESULT }
+    enum Phase { BETTING, INSURANCE, PLAYING, RESULT }
 
-    /** A player's place at the table and their hand this round. */
+    /** A player's place at the table and their hands this round. */
     static final class Seat {
         final UUID player;
         final String name;
         long bet;
-        boolean doubled;
-        final List<Integer> cards = new ArrayList<>();
-        boolean done;
-        Blackjack.Outcome outcome;
+        /** Null until dealt in. */
+        Hands hands;
         long payout;
 
         Seat(UUID player, String name) {
@@ -46,11 +48,11 @@ public final class BlackjackRoom extends Room {
         }
 
         boolean inHand() {
-            return !cards.isEmpty();
+            return hands != null;
         }
 
-        long stake() {
-            return doubled ? 2 * bet : bet;
+        boolean done() {
+            return hands.finished();
         }
     }
 
@@ -104,11 +106,21 @@ public final class BlackjackRoom extends Room {
             CasinoServer.give(server, player, seat.bet, "Blackjack (bet returned)");
             return;
         }
-        if (phase == Phase.PLAYING && seat.inHand()) {
-            seat.done = true;
+        if ((phase == Phase.PLAYING || phase == Phase.INSURANCE) && seat.inHand()) {
+            if (seat.hands.insurance() == Hands.Insurance.OFFERED) {
+                seat.hands.insure(false);
+            }
+            if (phase == Phase.PLAYING) {
+                seat.hands.standAll(shoe);
+            }
             departed.add(seat);
-            if (turn == index) {
-                nextTurn(server, Rooms.clock.getAsLong());
+            long now = Rooms.clock.getAsLong();
+            if (phase == Phase.INSURANCE) {
+                if (everyoneInsured()) {
+                    peek(server, now);
+                }
+            } else if (turn == index) {
+                nextTurn(server, now);
             }
         }
     }
@@ -141,7 +153,21 @@ public final class BlackjackRoom extends Room {
                     deal(server, now);
                 }
             }
-            case "hit", "stand", "double" -> {
+            case "insure" -> {
+                if (phase != Phase.INSURANCE || !seat.inHand()
+                        || seat.hands.insurance() != Hands.Insurance.OFFERED) {
+                    throw new CasinoServer.Refused("not_now");
+                }
+                boolean take = args.has("take") && args.get("take").getAsBoolean();
+                if (take && !CasinoServer.take(server, player, seat.hands.insuranceCost(), "Blackjack (insurance)")) {
+                    throw new CasinoServer.Refused("insufficient");
+                }
+                seat.hands.insure(take);
+                if (everyoneInsured()) {
+                    peek(server, now);
+                }
+            }
+            case "hit", "stand", "double", "split" -> {
                 if (phase != Phase.PLAYING || turn != index) {
                     throw new CasinoServer.Refused("not_your_turn");
                 }
@@ -160,39 +186,46 @@ public final class BlackjackRoom extends Room {
         return true;
     }
 
-    private void move(MinecraftServer server, Seat seat, String action, long now) {
-        switch (action) {
-            case "hit" -> {
-                seat.cards.add(shoe.draw());
-                int total = Blackjack.total(seat.cards);
-                if (total > 21) {
-                    seat.outcome = Blackjack.Outcome.BUST;
-                    seat.done = true;
-                } else if (total == 21) {
-                    seat.done = true;
-                }
+    private boolean everyoneInsured() {
+        for (Seat seat : hands()) {
+            if (seat.hands.insurance() == Hands.Insurance.OFFERED) {
+                return false;
             }
-            case "stand" -> seat.done = true;
+        }
+        return true;
+    }
+
+    private void move(MinecraftServer server, Seat seat, String action, long now) {
+        Hands hands = seat.hands;
+        int before = hands.hands().size();
+        switch (action) {
+            case "hit" -> hands.hit(shoe);
+            case "stand" -> hands.stand(shoe);
             case "double" -> {
-                if (seat.cards.size() != 2 || seat.doubled) {
+                if (!hands.canDouble()) {
                     throw new CasinoServer.Refused("cant_double");
                 }
-                if (!CasinoServer.take(server, seat.player, seat.bet, "Blackjack (double)")) {
+                if (!CasinoServer.take(server, seat.player, hands.currentBet(), "Blackjack (double)")) {
                     throw new CasinoServer.Refused("insufficient");
                 }
-                seat.doubled = true;
-                seat.cards.add(shoe.draw());
-                if (Blackjack.total(seat.cards) > 21) {
-                    seat.outcome = Blackjack.Outcome.BUST;
+                hands.doubleDown(shoe);
+            }
+            case "split" -> {
+                if (!hands.canSplit()) {
+                    throw new CasinoServer.Refused("cant_split");
                 }
-                seat.done = true;
+                if (!CasinoServer.take(server, seat.player, hands.currentBet(), "Blackjack (split)")) {
+                    throw new CasinoServer.Refused("insufficient");
+                }
+                hands.split(shoe);
             }
             default -> throw new CasinoServer.Refused("bad_request");
         }
-        if (seat.done) {
+        if (seat.done()) {
             nextTurn(server, now);
         } else {
-            deadline = now + TURN_MS + DEAL_MS;
+            // A split deals two cards (one to each hand as it comes up), the rest one.
+            deadline = now + TURN_MS + (hands.hands().size() > before ? 2 : 1) * DEAL_MS;
         }
     }
 
@@ -204,38 +237,48 @@ public final class BlackjackRoom extends Room {
         for (int pass = 0; pass < 2; pass++) {
             for (Seat seat : seats) {
                 if (seat != null && seat.bet > 0) {
-                    seat.cards.add(shoe.draw());
+                    if (seat.hands == null) {
+                        seat.hands = new Hands(seat.bet);
+                    }
+                    seat.hands.deal(shoe.draw());
                     dealt++;
                 }
             }
             dealer.add(shoe.draw());
             dealt++;
         }
-        phase = Phase.PLAYING;
-        boolean dealerNatural = Blackjack.isBlackjack(dealer);
-        for (Seat seat : seats) {
-            if (seat == null || !seat.inHand()) {
-                continue;
-            }
-            boolean natural = Blackjack.isBlackjack(seat.cards);
-            if (dealerNatural) {
-                seat.outcome = natural ? Blackjack.Outcome.PUSH : Blackjack.Outcome.DEALER_BLACKJACK;
-                seat.done = true;
-            } else if (natural) {
-                seat.outcome = Blackjack.Outcome.BLACKJACK;
-                seat.done = true;
+        long landed = now + dealt * DEAL_MS;
+        boolean offer = false;
+        for (Seat seat : hands()) {
+            if (Blackjack.offersInsurance(dealer.get(0), seat.hands)) {
+                seat.hands.offerInsurance();
+                offer = true;
             }
         }
+        if (offer) {
+            phase = Phase.INSURANCE;
+            deadline = landed + INSURANCE_MS;
+            return;
+        }
+        peek(server, landed);
+    }
+
+    /** The dealer checks the hole card: with blackjack the round is over, otherwise play starts. */
+    private void peek(MinecraftServer server, long now) {
+        phase = Phase.PLAYING;
         turn = -1;
-        // The first turn's clock starts once the cards have landed.
-        nextTurn(server, now + dealt * DEAL_MS);
+        if (Blackjack.isBlackjack(dealer)) {
+            finishRound(server, now);
+            return;
+        }
+        nextTurn(server, now);
     }
 
     /** Passes the turn to the next player still in; when there is none, the dealer plays. */
     private void nextTurn(MinecraftServer server, long now) {
         for (int i = turn + 1; i < SEATS; i++) {
             Seat seat = seats[i];
-            if (seat != null && seat.inHand() && !seat.done) {
+            if (seat != null && seat.inHand() && !seat.done() && !seat.hands.natural()) {
                 turn = i;
                 deadline = now + TURN_MS;
                 return;
@@ -258,39 +301,22 @@ public final class BlackjackRoom extends Room {
     /** The dealer plays (if anyone is still standing against it) and everyone is paid. */
     private void finishRound(MinecraftServer server, long now) {
         List<Seat> hands = hands();
+        boolean dealerNatural = Blackjack.isBlackjack(dealer);
         boolean anyoneStanding = false;
         for (Seat seat : hands) {
-            if (seat.outcome == null) {
-                anyoneStanding = true;
-            }
+            anyoneStanding |= !seat.hands.allBust() && !seat.hands.natural();
         }
         int before = dealer.size();
-        if (anyoneStanding) {
+        if (anyoneStanding && !dealerNatural) {
             while (Blackjack.total(dealer) < 17) {
                 dealer.add(shoe.draw());
             }
         }
-        int theirs = Blackjack.total(dealer);
         for (Seat seat : hands) {
-            if (seat.outcome == null) {
-                int mine = Blackjack.total(seat.cards);
-                if (theirs > 21) {
-                    seat.outcome = Blackjack.Outcome.DEALER_BUST;
-                } else if (mine > theirs) {
-                    seat.outcome = Blackjack.Outcome.WIN;
-                } else if (mine == theirs) {
-                    seat.outcome = Blackjack.Outcome.PUSH;
-                } else {
-                    seat.outcome = Blackjack.Outcome.LOSE;
-                }
-            }
-            seat.payout = switch (seat.outcome) {
-                case BLACKJACK -> seat.bet + seat.bet * 3 / 2;
-                case WIN, DEALER_BUST -> 2 * seat.stake();
-                case PUSH -> seat.stake();
-                case LOSE, BUST, DEALER_BLACKJACK -> 0;
-            };
-            String what = seat.outcome == Blackjack.Outcome.PUSH ? "Blackjack (push)" : "Blackjack win";
+            seat.hands.standAll(shoe);
+            seat.hands.settle(dealer);
+            seat.payout = seat.hands.payout();
+            String what = seat.payout == seat.hands.stake() ? "Blackjack (push)" : "Blackjack win";
             CasinoServer.give(server, seat.player, seat.payout, what);
         }
         departed.clear();
@@ -307,10 +333,7 @@ public final class BlackjackRoom extends Room {
         for (Seat seat : seats) {
             if (seat != null) {
                 seat.bet = 0;
-                seat.doubled = false;
-                seat.cards.clear();
-                seat.done = false;
-                seat.outcome = null;
+                seat.hands = null;
                 seat.payout = 0;
             }
         }
@@ -333,10 +356,19 @@ public final class BlackjackRoom extends Room {
                     deadline = 0;
                 }
             }
+            case INSURANCE -> {
+                // Out of time: no insurance.
+                for (Seat seat : hands()) {
+                    if (seat.hands.insurance() == Hands.Insurance.OFFERED) {
+                        seat.hands.insure(false);
+                    }
+                }
+                peek(server, now);
+            }
             case PLAYING -> {
-                // Out of time: the player stands.
+                // Out of time: the player stands on every hand left.
                 if (turn >= 0 && seats[turn] != null) {
-                    seats[turn].done = true;
+                    seats[turn].hands.standAll(shoe);
                 }
                 nextTurn(server, now);
             }
@@ -354,10 +386,7 @@ public final class BlackjackRoom extends Room {
                     seat.bet = 0;
                 }
             }
-        } else if (phase == Phase.PLAYING) {
-            for (Seat seat : hands()) {
-                seat.done = true;
-            }
+        } else if (phase == Phase.PLAYING || phase == Phase.INSURANCE) {
             finishRound(server, Rooms.clock.getAsLong());
         }
     }
@@ -390,20 +419,22 @@ public final class BlackjackRoom extends Room {
             s.addProperty("name", seat.name);
             s.addProperty("you", seat.player.equals(viewer));
             s.addProperty("bet", seat.bet);
-            s.addProperty("doubled", seat.doubled);
-            JsonArray cards = new JsonArray();
-            seat.cards.forEach(cards::add);
-            s.add("cards", cards);
-            s.addProperty("total", Blackjack.total(seat.cards));
-            s.addProperty("soft", Blackjack.soft(seat.cards));
-            s.addProperty("done", seat.done);
-            if (seat.outcome != null && reveal) {
-                s.addProperty("outcome", seat.outcome.name().toLowerCase(Locale.ROOT));
-                s.addProperty("payout", seat.payout);
-            } else if (seat.outcome == Blackjack.Outcome.BUST) {
-                s.addProperty("outcome", "bust");
+            boolean myTurn = phase == Phase.PLAYING && turn == i;
+            if (seat.inHand()) {
+                Hands hands = seat.hands;
+                s.add("hands", CasinoServer.handsJson(hands, reveal));
+                s.addProperty("active", hands.active());
+                s.addProperty("done", hands.finished() || hands.natural());
+                CasinoServer.insuranceJson(s, hands);
+                s.addProperty("stake", hands.stake());
+                if (reveal) {
+                    s.addProperty("payout", seat.payout);
+                }
+                s.addProperty("can_double", myTurn && hands.canDouble());
+                s.addProperty("can_split", myTurn && hands.canSplit());
+            } else {
+                s.add("hands", new JsonArray());
             }
-            s.addProperty("can_double", phase == Phase.PLAYING && turn == i && seat.cards.size() == 2 && !seat.doubled);
             list.add(s);
         }
         json.add("seats", list);
