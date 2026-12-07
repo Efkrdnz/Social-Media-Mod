@@ -45,7 +45,10 @@ import org.lwjgl.opengl.GL30;
  */
 public final class VideoRecorder {
     public static final int FPS = 30;
+    /** The longest video the phone's Camera app takes. Other callers may choose their own limit. */
     public static final long MAX_MS = 3 * 60_000L;
+    /** Pass as {@code maxMs} for a recording that runs until it is stopped. */
+    public static final long NO_LIMIT = 0;
     private static final int PIXEL_BUFFERS = 3;
     private static final int SPARE_FRAMES = 6;
 
@@ -87,6 +90,7 @@ public final class VideoRecorder {
     @Nullable
     private final GameAudioRecorder game;
     private final long startedAt;
+    private final long maxMs;
 
     // Render thread.
     private final SimpleFramebuffer scaled;
@@ -105,8 +109,9 @@ public final class VideoRecorder {
     private volatile boolean failed;
     private static final Frame END = new Frame(ByteBuffer.allocate(0), 0);
 
-    private VideoRecorder(Shape shape, PhotoFilter filter, int sourceW, int sourceH, JsonObject metadata) throws IOException {
+    private VideoRecorder(Shape shape, PhotoFilter filter, int sourceW, int sourceH, JsonObject metadata, long maxMs) throws IOException {
         this.shape = shape;
+        this.maxMs = maxMs;
         this.filter = filter;
         this.metadata = metadata;
         // As big as the window gives, up to 720p, in the chosen shape, with even sides.
@@ -165,8 +170,17 @@ public final class VideoRecorder {
 
     /** Starts filming the given framebuffer's size. Render thread; FFmpeg must be ready. */
     public static VideoRecorder start(Shape shape, PhotoFilter filter, Framebuffer source, JsonObject metadata) throws IOException {
+        return start(shape, filter, source, metadata, MAX_MS);
+    }
+
+    /**
+     * Starts filming with a chosen length limit in milliseconds, after which {@link #full()}
+     * turns true; {@link #NO_LIMIT} films until stopped.
+     */
+    public static VideoRecorder start(Shape shape, PhotoFilter filter, Framebuffer source, JsonObject metadata,
+                                      long maxMs) throws IOException {
         RenderSystem.assertOnRenderThread();
-        return new VideoRecorder(shape, filter, source.textureWidth, source.textureHeight, metadata);
+        return new VideoRecorder(shape, filter, source.textureWidth, source.textureHeight, metadata, maxMs);
     }
 
     public Shape shape() {
@@ -238,7 +252,7 @@ public final class VideoRecorder {
         if (game != null) {
             game.snapshot();
         }
-        if (elapsedMs() >= MAX_MS) {
+        if (maxMs > 0 && elapsedMs() >= maxMs) {
             stopping = true;
         }
     }
@@ -459,7 +473,8 @@ public final class VideoRecorder {
         try (InputStream in = process.getInputStream()) {
             output = new String(in.readAllBytes());
         }
-        if (!process.waitFor(2, TimeUnit.MINUTES)) {
+        // Generous: putting sound under a long recording takes a while.
+        if (!process.waitFor(15, TimeUnit.MINUTES)) {
             process.destroyForcibly();
             throw new IOException("FFmpeg took too long");
         }
