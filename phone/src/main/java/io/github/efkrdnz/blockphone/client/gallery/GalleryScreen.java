@@ -93,6 +93,12 @@ public class GalleryScreen extends AppScreen {
      */
     public static GalleryScreen mediaPicker(Screen parent, Text title, boolean photos, boolean videos,
                                             Consumer<Path> onPick, Runnable onCancel) {
+        return mediaPicker(parent, title, photos, videos, videos ? Tab.VIDEOS : Tab.PHOTOS, onPick, onCancel);
+    }
+
+    /** {@link #mediaPicker(Screen, Text, boolean, boolean, Consumer, Runnable)}, opening on {@code start}. */
+    public static GalleryScreen mediaPicker(Screen parent, Text title, boolean photos, boolean videos, Tab start,
+                                            Consumer<Path> onPick, Runnable onCancel) {
         List<Tab> tabs = new ArrayList<>();
         if (photos) {
             tabs.add(Tab.PHOTOS);
@@ -106,7 +112,7 @@ public class GalleryScreen extends AppScreen {
         if (tabs.isEmpty()) {
             tabs.addAll(List.of(Tab.values()));
         }
-        GalleryScreen screen = new GalleryScreen(parent, title, onPick, List.copyOf(tabs), videos ? Tab.VIDEOS : Tab.PHOTOS);
+        GalleryScreen screen = new GalleryScreen(parent, title, onPick, List.copyOf(tabs), start);
         screen.onCancel = onCancel;
         return screen;
     }

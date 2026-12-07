@@ -235,7 +235,11 @@ public class BrowserScreen extends Screen {
             }
             return;
         }
-        client.setScreen(GalleryScreen.mediaPicker(screen, Text.translatable("browser.blockphone.pick_file"), photos, videos,
+        // Every tab is always offered: a site's list of file types is only a hint (plenty
+        // list pictures alone and take videos fine), and a site that can't take a file says
+        // so itself. The picker opens on what the site asked for.
+        client.setScreen(GalleryScreen.mediaPicker(screen, Text.translatable("browser.blockphone.pick_file"), true, true,
+                videos && !photos ? GalleryScreen.Tab.VIDEOS : GalleryScreen.Tab.PHOTOS,
                 file -> {
                     callback.Continue(new Vector<>(List.of(file.toAbsolutePath().toString())));
                     client.setScreen(screen);
