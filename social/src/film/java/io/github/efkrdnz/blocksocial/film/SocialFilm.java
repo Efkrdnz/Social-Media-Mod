@@ -479,12 +479,6 @@ public class SocialFilm implements ClientModInitializer {
         tapAt(c -> hitAt(c, false, 4), 8);
         Film.waitTicks(6);
         tapAt(c -> Film.center(Film.fieldOf(c.currentScreen, "create")), 8);
-        Film.waitTicks(4);
-        Film.run(() -> {
-            Object screen = MinecraftClient.getInstance().currentScreen;
-            System.out.println("FILM after create tap: " + screen.getClass().getSimpleName() + " creating="
-                    + Film.fieldOf(screen, "creating") + " status=" + Film.fieldOf(screen, "status"));
-        });
         Film.waitUntil(() -> MinecraftClient.getInstance().currentScreen
                 instanceof io.github.efkrdnz.blocksocial.client.web.WebPageScreen, 200);
         Film.waitTicks(15);
