@@ -23,7 +23,7 @@ public class RoomsPage extends CasinoPage {
     private static final int ROWS = 7;
     private static final int REFRESH_TICKS = 60;
     private static final int PANEL_W = LIST_X - 28;
-    private static final int PANEL_H = 142;
+    private static final int PANEL_H = 162;
     private static final int FELT = 0xFF1C6A3B;
     private static final int PRINT = 0xC8E9DCA6;
 
@@ -50,9 +50,11 @@ public class RoomsPage extends CasinoPage {
     /** Opens the page for the room the player is at. */
     static void openTable(CasinoScreen screen, JsonObject state) {
         CasinoClient.setRoom(state);
-        screen.show(state.get("game").getAsString().equals("blackjack")
-                ? new MultiBlackjackPage(screen)
-                : RoulettePage.room(screen));
+        screen.show(switch (state.get("game").getAsString()) {
+            case "blackjack" -> new MultiBlackjackPage(screen);
+            case "poker" -> new PokerPage(screen);
+            default -> RoulettePage.room(screen);
+        });
     }
 
     private void refresh() {
@@ -144,15 +146,15 @@ public class RoomsPage extends CasinoPage {
 
         boolean idle = !busy && CasinoClient.available();
         int boxW = (w - 18) / 2;
-        int boxY = y + 24;
-        gameBox(ctx, x + 6, boxY, boxW, "blackjack", 5, idle, mouseX, mouseY);
-        gameBox(ctx, x + 12 + boxW, boxY, boxW, "roulette", 8, idle, mouseX, mouseY);
+        gameBox(ctx, x + 6, y + 22, w - 12, 34, "poker", Text.translatable("casino.blockcasino.rooms.poker_sub", 6), idle, mouseX, mouseY);
+        gameBox(ctx, x + 6, y + 62, boxW, 58, "blackjack", Text.translatable("casino.blockcasino.rooms.seats_n", 5), idle, mouseX, mouseY);
+        gameBox(ctx, x + 12 + boxW, y + 62, boxW, 58, "roulette", Text.translatable("casino.blockcasino.rooms.seats_n", 8), idle, mouseX, mouseY);
 
-        drawSwitch(ctx, x + 6, y + 108, w - 12, mouseX, mouseY);
+        drawSwitch(ctx, x + 6, y + 128, w - 12, mouseX, mouseY);
         Text note = Text.translatable(open ? "casino.blockcasino.rooms.open_hint" : "casino.blockcasino.rooms.private_hint");
         var m = ctx.getMatrices();
         m.push();
-        m.translate(x + w / 2f, y + 131, 0);
+        m.translate(x + w / 2f, y + 151, 0);
         m.scale(0.75f, 0.75f, 1);
         ctx.drawText(font, note, -font.getWidth(note) / 2, 0, PRINT, false);
         m.pop();
@@ -162,45 +164,71 @@ public class RoomsPage extends CasinoPage {
         Shapes.quad(ctx, cx, cy - 2.5f, cx - 2.5f, cy, cx, cy + 2.5f, cx + 2.5f, cy, PRINT);
     }
 
-    /** A game's box on the felt: a picture of it, its name and its seats. Click to start that table. */
-    private void gameBox(DrawContext ctx, int x, int y, int w, String game, int seats, boolean idle, int mouseX, int mouseY) {
-        int h = 74;
+    /**
+     * A game's box on the felt: a picture of it, its name and a line under it. Click to start
+     * that table. A wide box puts the picture on the left; a tall one puts it on top.
+     */
+    private void gameBox(DrawContext ctx, int x, int y, int w, int h, String game, Text sub, boolean idle, int mouseX, int mouseY) {
         boolean over = idle && hovered(x, y, w, h, mouseX, mouseY);
-        int lift = over ? 1 : 0;
-        y -= lift;
+        if (over) {
+            y -= 1;
+        }
         ctx.fill(x, y, x + w, y + h, over ? 0x30FFFFFF : 0x22000000);
         int edge = over ? CasinoScreen.GOLD : PRINT;
         ctx.fill(x, y, x + w, y + 1, edge);
         ctx.fill(x, y + h - 1, x + w, y + h, edge);
         ctx.fill(x, y, x + 1, y + h, edge);
         ctx.fill(x + w - 1, y, x + w, y + h, edge);
-        float cx = x + w / 2f;
-        float cy = y + 27;
+        boolean wide = w > 2 * h;
+        float cx = wide ? x + 22 : x + w / 2f;
+        float cy = wide ? y + h / 2f : y + 20;
         var m = ctx.getMatrices();
-        if (game.equals("blackjack")) {
-            int[] cards = {Cards.of(1, Cards.SPADES), Cards.of(13, Cards.HEARTS)};
-            float[] angles = {-10, 8};
-            for (int i = 0; i < 2; i++) {
-                m.push();
-                m.translate(cx - 6 + i * 10, cy, 0);
-                m.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(angles[i]));
-                CardArt.card(ctx, font, -CardArt.CARD_W / 2f, -CardArt.CARD_H / 2f, cards[i], 1);
-                m.pop();
+        switch (game) {
+            case "roulette" -> {
+                float spin = over ? (Util.getMeasuringTimeMs() % 36_000L) / 40f : 12;
+                RouletteWheel.draw(ctx, font, cx, cy, 15, spin, -spin * 1.6f, 0.86f, -1);
             }
-        } else {
-            float spin = over ? (Util.getMeasuringTimeMs() % 36_000L) / 40f : 12;
-            RouletteWheel.draw(ctx, font, cx, cy, 19, spin, -spin * 1.6f, 0.86f, -1);
+            case "poker" -> {
+                // Pocket aces and a stack of chips.
+                fan(ctx, cx - 6, cy, Cards.of(1, Cards.HEARTS), Cards.of(1, Cards.CLUBS), 0.75f);
+                CardArt.stack(ctx, font, cx + 12, cy + 7, 5.5f, 125);
+            }
+            default -> fan(ctx, cx, cy, Cards.of(1, Cards.SPADES), Cards.of(13, Cards.HEARTS), 0.8f);
         }
         Text name = Text.translatable("casino.blockcasino." + game);
-        ctx.drawText(font, name, (int) cx - font.getWidth(name) / 2, y + 50, over ? CasinoScreen.GOLD : 0xFFFFFFFF, true);
-        Text sub = Text.translatable("casino.blockcasino.rooms.seats_n", seats);
-        m.push();
-        m.translate(cx, y + 62, 0);
-        m.scale(0.75f, 0.75f, 1);
-        ctx.drawText(font, sub, -font.getWidth(sub) / 2, 0, PRINT, false);
-        m.pop();
+        int nameColor = over ? CasinoScreen.GOLD : 0xFFFFFFFF;
+        if (wide) {
+            ctx.drawText(font, name, x + 46, y + h / 2 - 9, nameColor, true);
+            m.push();
+            m.translate(x + 46, y + h / 2f + 3, 0);
+            m.scale(0.75f, 0.75f, 1);
+            ctx.drawText(font, sub, 0, 0, PRINT, false);
+            m.pop();
+        } else {
+            ctx.drawText(font, name, (int) cx - font.getWidth(name) / 2, y + h - 24, nameColor, true);
+            m.push();
+            m.translate(cx, y + h - 12, 0);
+            m.scale(0.75f, 0.75f, 1);
+            ctx.drawText(font, sub, -font.getWidth(sub) / 2, 0, PRINT, false);
+            m.pop();
+        }
         if (idle) {
             screen.hit(x, y, w, h, () -> create(game));
+        }
+    }
+
+    /** Two cards fanned out a little. */
+    private void fan(DrawContext ctx, float cx, float cy, int left, int right, float scale) {
+        var m = ctx.getMatrices();
+        int[] cards = {left, right};
+        float[] angles = {-10, 8};
+        for (int i = 0; i < 2; i++) {
+            m.push();
+            m.translate(cx - 5 * scale + i * 9 * scale, cy, 0);
+            m.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(angles[i]));
+            m.scale(scale, scale, 1);
+            CardArt.card(ctx, font, -CardArt.CARD_W / 2f, -CardArt.CARD_H / 2f, cards[i], 1);
+            m.pop();
         }
     }
 
@@ -296,7 +324,11 @@ public class RoomsPage extends CasinoPage {
         Shapes.rounded(ctx, x - 1, y - 1, x + LIST_W + 1, y + ROW_H + 1, invited ? CasinoScreen.GOLD : 0xFF5A3A1A);
         Shapes.rounded(ctx, x, y, x + LIST_W, y + ROW_H, 0xE0140A0C);
         // A chip in the game's colour.
-        CardArt.chip(ctx, font, x + 11, y + ROW_H / 2f, 7, game.equals("blackjack") ? 25 : 100, false);
+        CardArt.chip(ctx, font, x + 11, y + ROW_H / 2f, 7, switch (game) {
+            case "blackjack" -> 25;
+            case "poker" -> 500;
+            default -> 100;
+        }, false);
         ctx.drawText(font, tableName(room.get("host").getAsString(), game), x + 22, y + 3, 0xFFFFFFFF, true);
         int players = room.get("players").getAsInt();
         int max = room.get("max").getAsInt();

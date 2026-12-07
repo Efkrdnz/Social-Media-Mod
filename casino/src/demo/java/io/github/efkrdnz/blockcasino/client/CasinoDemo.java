@@ -5,6 +5,7 @@ import com.mojang.authlib.GameProfile;
 import io.github.efkrdnz.blockbank.server.BankData;
 import io.github.efkrdnz.blockbank.server.BankServer;
 import io.github.efkrdnz.blockcasino.game.Cards;
+import io.github.efkrdnz.blockcasino.game.Deck;
 import io.github.efkrdnz.blockcasino.game.Shoe;
 import io.github.efkrdnz.blockcasino.server.CasinoServer;
 import io.github.efkrdnz.blockcasino.server.Rooms;
@@ -165,13 +166,46 @@ public class CasinoDemo implements ClientModInitializer {
             case 715 -> server.execute(() -> friend("room_act", alex, "action", "spin"));
             case 740 -> shot(client, "22_roulette_room_spinning");
             case 830 -> shot(client, "23_roulette_room_result");
-            case 840 -> {
+            // Poker: Mia's table, with Leo and Kai. We get pocket kings.
+            case 831 -> server.execute(() -> setUpPoker(server));
+            case 833 -> casino.keyPressed(GLFW.GLFW_KEY_ESCAPE, 0, 0);
+            case 850 -> shot(client, "24_rooms_poker");
+            case 855 -> click(388, 87);
+            case 864 -> server.execute(() -> {
+                friend("room_act", mia, "action", "buyin", "amount", 200);
+                friend("room_act", leo, "action", "buyin", "amount", 150);
+                friend("room_act", kai, "action", "buyin", "amount", 120);
+            });
+            case 866 -> shot(client, "25_poker_buy_in");
+            case 868 -> click(379, 211);
+            case 985 -> shot(client, "26_poker_your_turn");
+            case 990 -> click(307, 211);
+            case 995 -> server.execute(() -> {
+                friend("room_act", mia, "action", "call");
+                friend("room_act", leo, "action", "call");
+                friend("room_act", kai, "action", "fold");
+            });
+            case 1030 -> server.execute(() -> friend("room_act", leo, "action", "check"));
+            case 1040 -> shot(client, "27_poker_flop");
+            case 1045 -> click(267, 211);
+            case 1050 -> server.execute(() -> {
+                friend("room_act", mia, "action", "fold");
+                friend("room_act", leo, "action", "call");
+            });
+            case 1070 -> server.execute(() -> friend("room_act", leo, "action", "check"));
+            case 1075 -> click(89, 211);
+            case 1095 -> server.execute(() -> friend("room_act", leo, "action", "raise", "to", 10));
+            case 1105 -> shot(client, "28_poker_river");
+            case 1110 -> click(89, 211);
+            case 1150 -> shot(client, "29_poker_showdown");
+            case 1170 -> shot(client, "30_poker_pot");
+            case 1175 -> {
                 client.setScreen(null);
                 client.player.getInventory().selectedSlot = 0;
                 HandheldPhone.show(new CasinoHandheldView());
             }
-            case 880 -> shot(client, "12_in_hand");
-            case 890 -> client.scheduleStop();
+            case 1215 -> shot(client, "12_in_hand");
+            case 1225 -> client.scheduleStop();
             default -> {
             }
         }
@@ -210,6 +244,25 @@ public class CasinoDemo implements ClientModInitializer {
                 Cards.of(1, Cards.HEARTS), Cards.of(10, Cards.CLUBS), Cards.of(7, Cards.HEARTS), Cards.of(8, Cards.CLUBS),
                 Cards.of(6, Cards.SPADES), Cards.of(6, Cards.DIAMONDS), Cards.of(5, Cards.CLUBS), Cards.of(4, Cards.DIAMONDS),
                 Cards.of(2, Cards.HEARTS)));
+    }
+
+    private FakePlayer mia;
+    private FakePlayer leo;
+    private FakePlayer kai;
+
+    private void setUpPoker(MinecraftServer server) {
+        mia = fake(server, "Mia");
+        leo = fake(server, "Leo");
+        kai = fake(server, "Kai");
+        int id = friend("room_create", mia, "game", "poker", "open", true).get("id").getAsInt();
+        friend("room_join", leo, "id", id);
+        friend("room_join", kai, "id", id);
+        // Dealt from Leo in the small blind: Leo 9 8 of clubs, Kai A 7, us K K, Mia Q J of diamonds.
+        // The board K 9 4, 2, 9 gives us kings full and Leo three nines.
+        Rooms.stackDeck(mia.getUuid(), Deck.stacked(Cards.of(9, Cards.CLUBS), Cards.of(1, Cards.DIAMONDS),
+                Cards.of(13, Cards.HEARTS), Cards.of(12, Cards.DIAMONDS), Cards.of(8, Cards.CLUBS), Cards.of(7, Cards.SPADES),
+                Cards.of(13, Cards.SPADES), Cards.of(11, Cards.DIAMONDS), Cards.of(13, Cards.DIAMONDS), Cards.of(9, Cards.DIAMONDS),
+                Cards.of(4, Cards.CLUBS), Cards.of(2, Cards.HEARTS), Cards.of(9, Cards.SPADES)));
     }
 
     private static FakePlayer fake(MinecraftServer server, String name) {
