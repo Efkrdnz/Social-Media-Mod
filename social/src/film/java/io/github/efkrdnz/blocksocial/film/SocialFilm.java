@@ -350,15 +350,25 @@ public class SocialFilm implements ClientModInitializer {
         Film.waitTicks(60);
         Film.signal("done3");
         Film.stopRecording();
-        // Put the phone away and turn down the street for the call.
+        // Put the phone away for the call.
         Film.run(() -> MinecraftClient.getInstance().setScreen(null));
-        Film.look(() -> Scenes.streetDir.asRotation(), 6, 10);
     }
 
     // ---- S4: Alice calls; Bob, walking with the phone away, answers with Y and keeps walking ----
 
     private static void s4Alice() {
         Film.waitTicks(25);
+        // Bob walks down the street from where Alice stood; she steps aside.
+        Film.server(server -> {
+            var players = server.getPlayerManager();
+            ServerPlayerEntity alice = players.getPlayer("Alice");
+            ServerPlayerEntity bob = players.getPlayer("Bob");
+            Vec3d start = Scenes.streetStart;
+            Vec3d aside = Vec3d.ofBottomCenter(Scenes.streetBlock.offset(Scenes.streetDir.rotateYClockwise(), 3).up());
+            alice.networkHandler.requestTeleport(aside.x, aside.y, aside.z, alice.getYaw(), alice.getPitch());
+            bob.networkHandler.requestTeleport(start.x, start.y, start.z, Scenes.streetDir.asRotation(), 8);
+        });
+        Film.waitTicks(40);
         startClip("S4", false, "go4");
         Film.waitTicks(15);
         pointerFrom(0.6, 0.5);
