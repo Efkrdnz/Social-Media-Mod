@@ -3,6 +3,8 @@
 A pixel-art phone for Minecraft (Fabric 1.21.1), and a social media add-on for it.
 
 - **BlockPhone** (`phone/`): camera, gallery, notes, maps with a coordinate saver, a real browser and an in-game web. Other mods can add apps.
+- **BlockTech** (`tech/`): hardware for the phone. Security cameras you watch live and turn from your phone, with motion alerts; printers that print your photos as maps and posters; and the MinePro action camera, for filming yourself or strapping to your pets.
+- **Spy Tech** (`spy/`): hacker tools on top of BlockTech. The **GhostNet** app and a GhostNet Chip let you bug other players' phones, see through their eyes, ring and track them, hijack and jam security cameras, tap pet MinePros and make printers print junk, or make any of them self-destruct. A Firewall Chip and a phone scan protect you. A Satellite Uplink calls in satellite strikes that blow craters in the map.
 - **BlockSocial** (`social/`): Blockgram (share photos, like, comment), Messages (chat with players of your world) and BlockWeb (make little websites). Everything is saved in the world, no outside service.
 
 Status: early development. Working: the phone item, home screen, app API, **Camera** (photos and videos with sound, zoom, filters, selfie), **Gallery** (photos, videos and screenshots, viewer, video player, photo details), the **phone in hand** with a live screen and a minimap, **Maps** with saved places, **Notes**, **Settings** (wallpapers, notifications), the **App Store**, **Browser** (the real web, with the MCEF mod), **Blockgram**, **Messages** and **BlockWeb**. Want to make your own apps? See [docs/ADDONS.md](docs/ADDONS.md). See [docs/DESIGN.md](docs/DESIGN.md) for the plan.
@@ -126,6 +128,108 @@ Plain text
 
 Type an address in the bar at the top of BlockWeb to go straight to a site, or browse every site in the world by newest or most visited. Sites are saved in the world; the owner and operators can edit them.
 
+## BlockTech: cameras and printers
+
+BlockTech is a separate mod (`tech/`) that needs BlockPhone. It adds two blocks and two phone apps.
+
+**Security Camera** (iron ingots around a glass pane and redstone). Put it on a wall, a floor or a ceiling. It shows up in the **Cameras** app, where you can watch it live with the phone held sideways. Drag the mouse or use WASD/the arrow keys to turn it, scroll to zoom, and press Q/E to switch between cameras. How far a camera turns depends on where it was placed:
+
+- **Wall:** pans 75° to either side of straight out, and tilts from a bit up to steeply down. It never looks into the wall.
+- **Ceiling:** turns all the way round and looks down.
+- **Floor:** turns all the way round and looks ahead or up.
+
+The camera's new aim is saved on the block, so the head visibly turns in the world for everyone. A camera's settings (the gear icon) let you rename it and turn **motion alerts** on or off. With alerts on, your phone gets a notification when a monster or another player walks into its view, at most once every 30 seconds per camera. You show up on your own cameras like anyone else. Feeds work while you're within render distance of the camera; further away they show "No signal".
+
+**Printer** (paper over iron, redstone and iron). Use paper on it to load paper, and ink sacs or black dye to add ink (8 ink per item). In the **Print** app, pick a printer, a photo from the Gallery, and a size: 1×1, 2×1 or 2×2 maps. Then press Print. The phone converts the photo to map colours (with dithering) and shows a preview. The printer pushes out locked maps that you can hold or put in item frames; each piece is labelled, for example "Photo (top left)". Each map uses one paper and one ink, and creative players print for free.
+
+Only the person who placed a camera or printer sees it on their phone and can control it.
+
+![Cameras app](docs/images/blocktech/cameras_app.png)
+![Live feed from a wall camera](docs/images/blocktech/feed.png)
+![Live feed from a ceiling camera](docs/images/blocktech/feed_ceiling.png)
+![Print app](docs/images/blocktech/print_app.png)
+![A printed 2×2 poster in item frames](docs/images/blocktech/poster.png)
+
+### MinePro action camera
+
+**MinePro** (iron ingots around a glass pane, over iron, redstone and iron). It has two uses:
+
+- **Wear it** (use it, or put it in the helmet slot). Press **F7**, or Record in the **MinePro** app, to film yourself. It works like a screen recorder (OBS): the video contains exactly what is on your screen, including the world, the hotbar, chat, and the phone whenever you use it. A small REC light and timer appear in the top-right corner while filming, but they're drawn after each frame is taken, so they don't appear in the video. Filming stops if you take the MinePro off.
+- **Strap it to a pet.** Use it on a tamed pet you own (a dog, cat, parrot, horse, and so on). Everyone sees the camera on the pet's head. In the MinePro app, tap the pet to watch live from its head as it moves and looks around. Scroll to zoom, press **R** to film, and press Q/E to switch between pets. To take it off, sneak and use an empty hand on the pet. If the pet dies, the MinePro drops.
+
+You can also press **R** (or the red button) in a security camera feed to film it. Feed videos contain only the camera's picture, not the phone frame around it. All videos go to the phone's **Gallery** with the game's sound (and the microphone, if it's turned on in the Camera app). There's no length limit; a recording runs until you stop it.
+
+![MinePro app](docs/images/blocktech/minepro_app.png)
+![A dog wearing a MinePro](docs/images/blocktech/minepro_on_dog.png)
+![Watching from the dog's MinePro](docs/images/blocktech/minepro_dog_feed.png)
+![A frame of MinePro footage: the phone, as you saw it](docs/images/blocktech/minepro_footage_phone.png)
+
+Tests and a scripted screenshot tour:
+
+```bash
+./gradlew :tech:runGametest
+```
+
+```bash
+xvfb-run -a -s "-screen 0 1280x720x24" ./gradlew :tech:runDemo
+```
+
+## Spy Tech: GhostNet
+
+Spy Tech needs BlockTech. It adds two chips and a Satellite Uplink (Tools tab) and the **GhostNet** app. Each works as long as it's anywhere in your inventory:
+
+- **GhostNet Chip** (gold nuggets in the corners, redstone, an ender pearl in the middle) lets you hack.
+- **Firewall Chip** (gold nuggets in the corners, copper ingots, a redstone torch in the middle) protects your phone. Hacks against you take 2.5 times longer, and the warning shows who is hacking you.
+- **Satellite Uplink** (a daylight detector on top, diamonds either side of a GhostNet Chip, iron ingots and a block of redstone below) calls in satellite strikes.
+
+**Hack mode.** Carry a GhostNet Chip and press **G**. The edges of the screen darken and GhostNet puts a small round marker over everything within 32 blocks that it can hack: other players' phones, security cameras, printers, and MinePros on pets. Look at one to pick it. A card next to it lists what you can do, and **1** to **4** choose an action. In hack mode the number keys don't change your hotbar slot. A hack takes a few seconds and fills a ring around the marker while it connects. It only works while you keep the target in sight and in range: walk away, or let a wall get in between, and the connection is lost.
+
+| Target | Hack | Then |
+| --- | --- | --- |
+| A player's phone | **Plant bug** (4 s) | **Eyes**: watch live through their eyes, and **R** films it. **Ring**: their phone rings out loud for everyone nearby to hear. **Track**: a marker shows where they are, through walls, and points the way when they're off screen. **Self-destruct** (5 s): the phone overheats. Its owner gets a 4-second warning to throw it away (**Q**). If it's still in their pocket, it blows up on them; if they dropped it, it blows up where it landed; if they stashed it in a chest, it dies quietly. A blown-up phone loses every bug in it. **Remove bug** is in the app. |
+| Security camera | **Hijack** (3 s): watch and turn it for 3 minutes. **Jam** (2 s): for 2 minutes its owner sees only static and gets no motion alerts. **Self-destruct** (5 s): it sparks and beeps for 3 seconds, then explodes and takes a chunk of the wall with it. | Inside a hijacked feed GhostNet keeps scanning from the camera's lens, so you can hack what the camera sees with 1 to 4. That includes the next camera, and you hop straight to it, or a player walking past. |
+| MinePro on a pet | **Tap feed** (3 s). **Self-destruct** (5 s): the MinePro pops off the pet with a small bang that hurts it but doesn't break blocks. | Watch from the pet's head for 3 minutes. |
+| Printer | **Print junk** (2 s): one page. **Paper storm** (2 s): it prints junk every half second until it runs out of paper or ink. **Self-destruct** (5 s): it sparks, then explodes. | Pages of static with HACKED across them, using the owner's paper and ink. |
+
+Owners get a notification and a log entry when one of their devices is blown up or flooded with junk.
+
+**Being hacked.** The moment someone starts hacking your phone, a card at the top of your screen says someone is getting into your phone and shows how far along they are, while the screen edges glow red. Get out of range or behind a wall to cut them off. Without a Firewall Chip the source is "unknown"; with one, you see the hacker's name. Bugs are silent once planted. In GhostNet, **Scan for bugs** finds and removes every bug in your phone, and the hacker is told their bug was found. With a Firewall Chip the result also says who planted them. Owners get a notification when one of their cameras is hijacked or jammed, their printer is hacked or their pet's MinePro is tapped. **Your phone** keeps a log of all of it.
+
+**Satellite strikes.** Carry a Satellite Uplink, open GhostNet and tap **Open the map**. You get a top-down map of the land around you, drawn like a Minecraft map, with the phones you bugged on it. Drag to move it and scroll to zoom. Click to aim, set the blast size with **−** and **+** (3 to 12 blocks), and press **Fire**. A red ring appears on the ground and a beam comes down from the sky, with a beep that speeds up. Everyone within 32 blocks of the blast gets a warning with a countdown, and if they're inside it, how far they have to run. Six seconds later the strike lands. It vaporises everything in the circle, leaves a scorched crater with magma and fires around the edge, and does heavy damage to anyone still inside. Bedrock, obsidian and other blast-proof blocks survive. A strike reaches 160 blocks, needs an open sky (no signal in the Nether or the End), can't hit spawn protection, and the uplink then recharges for 10 minutes.
+
+**GhostNet app.** Shows your bugged phones (Eyes, Ring, Track and Remove for each), the cameras and MinePros you control and how long you have left, a bug scan, and the log.
+
+Server settings are in `config/spytech.json`: range, how long each hack takes, how long hijacks and jams last, the firewall slowdown, the scan cooldown, and `hackPlayers` (set to false to protect players' phones while still allowing device hacks). For strikes: `satelliteStrikes` (turn them off), `strikeBreaksBlocks` (false keeps the damage but leaves the world alone), `strikeRange`, `strikeMinRadius`, `strikeMaxRadius`, `strikeWarningSeconds`, `strikeCooldownMinutes` and `strikeDamage`. For self-destruct: `selfDestruct` and `overloadPhones` (turn them off), `overloadSeconds`, `fuseSeconds`, `phoneFuseSeconds`, `overloadPower`, `phoneBlastPower`, `mineProPower`, `overloadBreaksBlocks` and `stormPages`.
+
+![Hack mode](docs/images/spytech/hack_mode.png)
+![Planting a bug](docs/images/spytech/breaching.png)
+![Access granted](docs/images/spytech/access_granted.png)
+![A hijacked camera: hack what it sees](docs/images/spytech/hijacked_camera.png)
+![Eyes: through a bugged player's eyes](docs/images/spytech/eyes.png)
+![Tracking a bugged phone](docs/images/spytech/tracking.png)
+![Someone is hacking you](docs/images/spytech/intrusion.png)
+![GhostNet app](docs/images/spytech/ghostnet_app.png)
+![GhostNet: your phone's security](docs/images/spytech/ghostnet_security.png)
+![A printer's hacks](docs/images/spytech/printer_options.png)
+![A camera set to self-destruct](docs/images/spytech/camera_fuse.png)
+![It blew up](docs/images/spytech/camera_blown.png)
+![Your phone is overheating](docs/images/spytech/phone_overheating.png)
+![Aiming a satellite strike](docs/images/spytech/satellite_map.png)
+![The strike is marked](docs/images/spytech/strike_marked.png)
+![Impact](docs/images/spytech/strike_impact.png)
+![The crater](docs/images/spytech/crater.png)
+![A strike is coming for you](docs/images/spytech/strike_warning.png)
+
+Tests and a scripted screenshot tour:
+
+```bash
+./gradlew :spy:runGametest
+```
+
+```bash
+xvfb-run -a -s "-screen 0 1280x720x24" ./gradlew :spy:runDemo
+```
+
 ## Build
 
 Requires Java 21.
@@ -134,7 +238,7 @@ Requires Java 21.
 ./gradlew build
 ```
 
-Jars end up in `phone/build/libs/`, `social/build/libs/` and `example-app/build/libs/` (the example addon, not needed to play).
+Jars end up in `phone/build/libs/`, `social/build/libs/`, `tech/build/libs/`, `spy/build/libs/` and `example-app/build/libs/` (the example addon, not needed to play).
 
 ## Run in development
 
