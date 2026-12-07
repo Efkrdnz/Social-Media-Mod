@@ -22,6 +22,7 @@ PhoneApps.builder(MyMod.id("notes2"), Text.translatable("app.mymod.notes2"), MyM
         .handheld(NotesHandheldView::new)     // the phone in hand (arrow keys); optional
         .badge(() -> unreadCount)             // red number on the icon; optional
         .notifications()                      // you post notifications: Settings gets a switch
+        .available(() -> unlocked)            // hide the app until it's unlocked in game; optional
         .settings(NotesSettingsScreen::new)   // your page in Settings > Apps; optional
         .register();
 ```

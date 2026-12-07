@@ -30,6 +30,7 @@ public final class PhoneAppBuilder {
     @Nullable
     private Supplier<HandheldView> handheld;
     private IntSupplier badge = () -> 0;
+    private java.util.function.BooleanSupplier available = () -> true;
     @Nullable
     private Text description;
     private boolean notifications;
@@ -61,6 +62,12 @@ public final class PhoneAppBuilder {
     }
 
     /** App Store description; by default the language key {@code app.<namespace>.<path>.description}. */
+    /** Hides the app while this is false; see {@link PhoneApp#available()}. */
+    public PhoneAppBuilder available(java.util.function.BooleanSupplier available) {
+        this.available = available;
+        return this;
+    }
+
     public PhoneAppBuilder description(Text description) {
         this.description = description;
         return this;
@@ -104,6 +111,11 @@ public final class PhoneAppBuilder {
             @Override
             public HandheldView createHandheldView() {
                 return handheld == null ? null : handheld.get();
+            }
+
+            @Override
+            public boolean available() {
+                return available.getAsBoolean();
             }
 
             @Override

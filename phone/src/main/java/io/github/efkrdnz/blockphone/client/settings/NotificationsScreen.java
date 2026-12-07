@@ -28,7 +28,7 @@ public class NotificationsScreen extends ScrollingAppScreen {
         });
         y += drawWrapped(ctx, Text.translatable("settings.blockphone.dnd.hint"), left + 4, y, width - 8, MUTED) + 6;
 
-        List<PhoneApp> apps = PhoneApps.all().stream().filter(PhoneApp::hasNotifications).toList();
+        List<PhoneApp> apps = PhoneApps.all().stream().filter(PhoneApp::available).filter(PhoneApp::hasNotifications).toList();
         y += drawHeading(ctx, Text.translatable("settings.blockphone.apps"), left + 4, y);
         if (apps.isEmpty()) {
             y += drawCentered(ctx, Text.translatable("settings.blockphone.no_notifying_apps"), y + 4) + 8;

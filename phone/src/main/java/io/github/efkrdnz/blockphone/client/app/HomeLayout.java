@@ -21,7 +21,8 @@ public final class HomeLayout {
 
     public static List<PhoneApp> apps() {
         List<String> home = sync();
-        return home.stream().map(id -> PhoneApps.get(Identifier.tryParse(id))).filter(Objects::nonNull).toList();
+        return home.stream().map(id -> PhoneApps.get(Identifier.tryParse(id))).filter(Objects::nonNull)
+                .filter(PhoneApp::available).toList();
     }
 
     public static boolean contains(PhoneApp app) {
@@ -50,8 +51,11 @@ public final class HomeLayout {
         }
         shown.add(Math.max(0, Math.min(index, shown.size())), app);
         List<String> home = sync();
-        // Keep apps of missing mods, after the ones shown.
-        List<String> hidden = home.stream().filter(id -> PhoneApps.get(Identifier.tryParse(id)) == null).toList();
+        // Keep apps of missing mods and locked apps, after the ones shown.
+        List<String> hidden = home.stream().filter(id -> {
+            PhoneApp a = PhoneApps.get(Identifier.tryParse(id));
+            return a == null || !a.available();
+        }).toList();
         home.clear();
         shown.forEach(a -> home.add(a.id().toString()));
         home.addAll(hidden);
@@ -70,6 +74,10 @@ public final class HomeLayout {
         List<PhoneApp> all = new ArrayList<>(PhoneApps.all());
         all.sort(Comparator.comparing(app -> !app.id().getNamespace().equals(BlockPhone.MOD_ID)));
         for (PhoneApp app : all) {
+            if (!app.available()) {
+                // Not "seen" yet: added to the home screen once it is unlocked.
+                continue;
+            }
             String id = app.id().toString();
             if (!data.known.contains(id)) {
                 data.known.add(id);

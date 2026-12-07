@@ -26,7 +26,7 @@ public class StoreScreen extends ScrollingAppScreen {
 
     @Override
     protected int renderScrolled(DrawContext ctx, int left, int top, int width, int mouseX, int mouseY) {
-        List<PhoneApp> apps = PhoneApps.all();
+        List<PhoneApp> apps = PhoneApps.all().stream().filter(PhoneApp::available).toList();
         int y = top + 4;
         y += drawWrapped(ctx, Text.translatable("store.blockphone.intro"), left + 4, y, width - 8, MUTED) + 4;
         List<PhoneApp> onHome = PhoneApps.home();

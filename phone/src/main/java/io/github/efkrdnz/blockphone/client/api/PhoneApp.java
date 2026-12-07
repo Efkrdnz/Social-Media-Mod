@@ -79,6 +79,15 @@ public interface PhoneApp {
         return false;
     }
 
+    /**
+     * Whether this player may have the app right now. An app that isn't available is hidden
+     * from the home screen, the App Store and Settings, and is added to the home screen the
+     * first time it becomes available. For apps that must be unlocked in game.
+     */
+    default boolean available() {
+        return true;
+    }
+
     /** Whether the player may take the app off the home screen. Settings and the App Store cannot be. */
     default boolean removable() {
         return true;

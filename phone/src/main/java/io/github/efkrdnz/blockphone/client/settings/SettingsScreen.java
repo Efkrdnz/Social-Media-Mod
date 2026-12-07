@@ -50,7 +50,7 @@ public class SettingsScreen extends ScrollingAppScreen {
         // Apps with their own settings page.
         List<PhoneApp> withSettings = new ArrayList<>();
         for (PhoneApp app : PhoneApps.all()) {
-            if (app.createSettingsScreen(this) != null) {
+            if (app.available() && app.createSettingsScreen(this) != null) {
                 withSettings.add(app);
             }
         }
