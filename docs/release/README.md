@@ -4,12 +4,14 @@ Each mod gets its own page on Modrinth and CurseForge. The pages are in [pages/]
 
 | Mod | Page | Needs | Footage |
 |---|---|---|---|
-| BlockPhone | [blockphone.md](pages/blockphone.md) | Fabric API (MCEF optional, for the Browser) | P1 to P7 |
+| BlockPhone | [blockphone.md](pages/blockphone.md) | Fabric API (MCEF optional, for the Browser) | P1 to P8 |
 | BlockSocial | [blocksocial.md](pages/blocksocial.md) | BlockPhone | S1 to S6 |
 | BlockTech | [blocktech.md](pages/blocktech.md) | BlockPhone | T1 to T4 |
 | Spy Tech | [spytech.md](pages/spytech.md) | BlockPhone, BlockTech | X1 to X7 |
 | BlockBank | [blockbank.md](pages/blockbank.md) | BlockPhone | B1 to B3 |
 | BlockCasino | [blockcasino.md](pages/blockcasino.md) | BlockPhone, BlockBank | C1 to C3 |
+
+The GIFs are in [pages/media/](pages/media/), named by clip id, so the pages' image links work as they are. Filmed so far: P1, P5, P7, P8, S1 to S6, T1, T2, X7, B1 and C1. The rest (P2 to P4, P6, T3, T4, X1 to X6, B2, B3, C2, C3) are still to film; until then their images show as broken links. Upload the GIFs with the page (Modrinth's gallery or CurseForge's images) and swap in the hosted URLs.
 
 The example app (`example-app/`) is not released. It is the template for other modders, and the BlockPhone page links to it.
 

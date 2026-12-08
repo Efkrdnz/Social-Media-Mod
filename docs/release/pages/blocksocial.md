@@ -19,6 +19,8 @@ Environment: client and server required
 
 Post a photo from your phone's Gallery with a caption. Coordinates and seed stay private unless you tick them. Like, comment, follow players, and read a feed of just the people you follow. Every player has a profile with a bio.
 
+![Following a friend](media/S6.gif)
+
 ## Messages
 
 ![Texting and sending a photo](media/S2.gif)

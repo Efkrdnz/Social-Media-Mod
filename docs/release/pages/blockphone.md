@@ -45,6 +45,8 @@ A full map of everywhere you have explored. Save where you stand with a name and
 - **Notes**: notes that follow you into every world, and can be turned into a written book.
 - **Games**: Snake, Brick Breaker and Stack, with high scores.
 
+![Writing a note and turning it into a book](media/P8.gif)
+
 ![Games](media/P6.gif)
 
 ## Flashlight
