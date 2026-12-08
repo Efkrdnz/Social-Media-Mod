@@ -36,6 +36,7 @@ public class TechFilm implements ClientModInitializer {
     public void onInitializeClient() {
         Film.start("TechFilm", Scenes.SEED, false, GameMode.CREATIVE, Difficulty.EASY, Scenes::calmRules);
         switch (System.getenv().getOrDefault("FILM_CLIP", "T1")) {
+            case "T2" -> t2();
             default -> t1();
         }
     }
@@ -260,5 +261,140 @@ public class TechFilm implements ClientModInitializer {
                 mob.getLookControl().lookAt(to.getX() + 0.5, to.getY() + 1.5, to.getZ() + 0.5);
             }
         });
+    }
+
+    // ---- T2: print a 2×2 poster from the phone; the maps come out of the printer and go up on the wall ----
+
+    private static volatile BlockPos printer;
+    private static volatile BlockPos wallBase;
+    private static volatile Direction wallFacing;
+
+    private static void t2() {
+        Scenes.setUp(6000L);
+        Film.server(server -> {
+            var player = server.getPlayerManager().getPlayerList().get(0);
+            Scenes.toVillageStreet(server, player);
+            var inv = player.getInventory();
+            inv.clear();
+            inv.setStack(0, new ItemStack(PhoneItems.PHONE));
+            inv.setStack(1, new ItemStack(net.minecraft.item.Items.PAPER, 24));
+            inv.setStack(2, new ItemStack(net.minecraft.item.Items.INK_SAC, 8));
+            inv.selectedSlot = 0;
+        });
+        Film.waitUntil(() -> Scenes.streetStart != null, 6000);
+        Scenes.waitForWorld();
+        // The photo to print: the village street.
+        Film.look(() -> Scenes.streetDir.asRotation(), 2, 5);
+        io.github.efkrdnz.film.PhoneSteps.takePhoto();
+        Film.server(TechFilm::buildPrintCorner);
+        Film.waitUntil(() -> printer != null, 200);
+        Film.waitTicks(30);
+        Film.record("T2");
+        Film.waitTicks(15);
+        Film.run(() -> MinecraftClient.getInstance().setScreen(new io.github.efkrdnz.blocktech.client.PrintScreen(null)));
+        Film.waitUntil(() -> !TechClient.printers().isEmpty(), 200);
+        Film.waitTicks(12);
+        Film.moveTo(c -> new double[] {c.getWindow().getScaledWidth() * 0.6, c.getWindow().getScaledHeight() * 0.8}, 0);
+        Film.showPointer(true);
+        // 2×2, then the photo from the gallery.
+        io.github.efkrdnz.film.PhoneSteps.tapAt(c -> io.github.efkrdnz.film.PhoneSteps.hit(c, true, 3), 10);
+        Film.waitTicks(8);
+        io.github.efkrdnz.film.PhoneSteps.tapAt(c -> io.github.efkrdnz.film.PhoneSteps.hit(c, true, 4), 8);
+        Film.waitTicks(10);
+        io.github.efkrdnz.film.PhoneSteps.tapAt(c -> {
+            Object gallery = c.currentScreen;
+            int x = (int) Film.invoke(gallery, "cellX", new Class<?>[] {int.class}, 0);
+            int y = (int) Film.invoke(gallery, "cellY", new Class<?>[] {int.class}, 0);
+            int size = (int) Film.invoke(gallery, "cellSize", new Class<?>[0]);
+            return new double[] {x + size / 2.0, y + size / 2.0};
+        }, 8);
+        Film.waitUntil(() -> MinecraftClient.getInstance().currentScreen instanceof io.github.efkrdnz.blocktech.client.PrintScreen p
+                && p.ready(), 200);
+        Film.waitTicks(15);
+        // Down to the Print button.
+        Film.scroll(-6);
+        Film.waitTicks(8);
+        io.github.efkrdnz.film.PhoneSteps.tapAt(c -> io.github.efkrdnz.film.PhoneSteps.hit(c, true, 6), 10);
+        Film.waitTicks(20);
+        Film.showPointer(false);
+        Film.run(() -> MinecraftClient.getInstance().setScreen(null));
+        // The maps pop out of the printer.
+        Film.waitTicks(45);
+        // Up on the wall, one at a time.
+        for (int i = 0; i < 4; i++) {
+            int index = i;
+            Film.server(server -> hang(server, index));
+            Film.waitTicks(7);
+        }
+        Film.waitTicks(45);
+        Film.quit();
+    }
+
+    /** A printer with paper and ink at the side of the street, and a plank wall beside it for the poster. */
+    private static void buildPrintCorner(MinecraftServer server) {
+        ServerWorld world = server.getOverworld();
+        var player = server.getPlayerManager().getPlayerList().get(0);
+        Direction dir = Scenes.streetDir;
+        Direction side = dir.rotateYClockwise();
+        BlockPos street = Scenes.streetBlock;
+        int feet = street.getY() + 1;
+        // The wall: 4 wide, 3 high, across the street ahead, facing back towards you.
+        BlockPos wallCenter = street.offset(dir, 7).withY(feet);
+        wallFacing = dir.getOpposite();
+        for (int w = -2; w <= 2; w++) {
+            for (int h = -1; h <= 3; h++) {
+                BlockPos p = wallCenter.offset(side, w).up(h);
+                world.setBlockState(p, (h == -1 ? net.minecraft.block.Blocks.COBBLESTONE : h == 3
+                        ? net.minecraft.block.Blocks.SPRUCE_SLAB : net.minecraft.block.Blocks.SPRUCE_PLANKS).getDefaultState());
+            }
+        }
+        // Clear the way between you and the wall.
+        for (BlockPos p : BlockPos.iterate(street.offset(side, -3).withY(feet), street.offset(dir, 6).offset(side, 3).withY(feet + 2))) {
+            if (!world.getBlockState(p).isAir() && !world.getBlockState(p).isSolidBlock(world, p)) {
+                world.setBlockState(p, net.minecraft.block.Blocks.AIR.getDefaultState());
+            }
+        }
+        wallBase = wallCenter.offset(wallFacing);
+        BlockPos at = wallCenter.offset(wallFacing, 2).offset(side, 2);
+        world.setBlockState(at, TechBlocks.PRINTER.getDefaultState().with(io.github.efkrdnz.blocktech.block.PrinterBlock.FACING, wallFacing));
+        Devices.claim(world, at, player.getUuid(), TechData.Type.PRINTER);
+        TechData data = TechData.get(server);
+        data.rename(data.find(TechData.id(world.getRegistryKey(), at)), "Shop printer");
+        ((DeviceBlockEntity) world.getBlockEntity(at)).setName("Shop printer");
+        var be = (io.github.efkrdnz.blocktech.block.PrinterBlockEntity) world.getBlockEntity(at);
+        be.addPaper(32);
+        be.addInk(4);
+        // Stand back in the street, looking at the wall and the printer.
+        Vec3d feetPos = Vec3d.ofBottomCenter(street.offset(dir, 1).up());
+        Vec3d to = Vec3d.ofCenter(wallCenter.offset(side, 1).up()).subtract(feetPos.add(0, 1.62, 0));
+        float yaw = (float) Math.toDegrees(Math.atan2(-to.x, to.z));
+        float pitch = (float) -Math.toDegrees(Math.atan2(to.y, Math.hypot(to.x, to.z)));
+        player.networkHandler.requestTeleport(feetPos.x, feetPos.y, feetPos.z, yaw, pitch);
+        printer = at;
+    }
+
+    /** Puts the i-th printed map (in print order) in a frame on the wall: 2×2, left to right, top to bottom. */
+    private static void hang(MinecraftServer server, int i) {
+        ServerWorld world = server.getOverworld();
+        var maps = new java.util.ArrayList<>(world.getEntitiesByClass(net.minecraft.entity.ItemEntity.class,
+                new net.minecraft.util.math.Box(printer).expand(5), item -> item.getStack().isOf(net.minecraft.item.Items.FILLED_MAP)));
+        maps.sort(java.util.Comparator.comparingInt(item -> item.getStack()
+                .get(net.minecraft.component.DataComponentTypes.MAP_ID).id()));
+        if (maps.isEmpty()) {
+            System.out.println("FILM no maps to hang");
+            return;
+        }
+        // Seen from the street, "left" is the wall's right-hand side.
+        Direction left = wallFacing.rotateYClockwise();
+        int col = i % 2;
+        int row = i / 2;
+        BlockPos spot = wallBase.offset(left, col == 0 ? 1 : 0).up(row == 0 ? 2 : 1);
+        var frame = new net.minecraft.entity.decoration.ItemFrameEntity(world, spot, wallFacing);
+        frame.setHeldItemStack(maps.get(0).getStack().copyWithCount(1), false);
+        world.spawnEntity(frame);
+        maps.get(0).getStack().decrement(1);
+        if (maps.get(0).getStack().isEmpty()) {
+            maps.get(0).discard();
+        }
     }
 }

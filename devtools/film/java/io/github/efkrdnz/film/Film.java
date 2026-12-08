@@ -388,6 +388,36 @@ public final class Film {
         });
     }
 
+    /**
+     * Presses at the first point, drags through the others (GUI coordinates, worked out when the
+     * step starts) a few ticks apart, and lets go: for drawing.
+     */
+    public static void dragPath(java.util.function.Function<MinecraftClient, double[][]> points, int ticksPerPoint) {
+        double[][][] path = new double[1][][];
+        int[] t = {0};
+        then(c -> {
+            long window = c.getWindow().getHandle();
+            if (path[0] == null) {
+                path[0] = points.apply(c);
+                Pointer.moveTo(path[0][0][0], path[0][0][1], 0);
+                Pointer.syncCursor();
+                mouseButton(c, window, GLFW.GLFW_PRESS);
+                return false;
+            }
+            int index = 1 + t[0] / ticksPerPoint;
+            if (t[0] % ticksPerPoint == 0 && index < path[0].length) {
+                Pointer.moveTo(path[0][index][0], path[0][index][1], ticksPerPoint * 50L);
+            }
+            t[0]++;
+            if (index >= path[0].length) {
+                Pointer.syncCursor();
+                mouseButton(c, window, GLFW.GLFW_RELEASE);
+                return true;
+            }
+            return false;
+        });
+    }
+
     private static Step pendingDrag;
 
     /** Starts a drag from inside a running step (when the amount is only known then). */

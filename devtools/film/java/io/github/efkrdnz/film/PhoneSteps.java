@@ -75,4 +75,57 @@ public final class PhoneSteps {
             return false;
         }
     }
+
+    /**
+     * The middle of the n-th tap area (in drawing order) of a phone app screen that keeps them in
+     * a "hits" list (scrolling app screens, social screens): those that scroll, or those that stay put.
+     */
+    public static double[] hit(MinecraftClient client, boolean scrolled, int n) {
+        int seen = 0;
+        for (Object hit : (List<?>) Film.fieldOf(client.currentScreen, "hits")) {
+            if ((boolean) Film.fieldOf(hit, "scrolled") != scrolled) {
+                continue;
+            }
+            if (seen++ == n) {
+                int x = (int) Film.fieldOf(hit, "x");
+                int y = (int) Film.fieldOf(hit, "y");
+                int w = (int) Film.fieldOf(hit, "w");
+                int h = (int) Film.fieldOf(hit, "h");
+                return new double[] {x + w / 2.0, y + h / 2.0};
+            }
+        }
+        System.out.println("FILM no tap area " + n + " (scrolled " + scrolled + ") on "
+                + client.currentScreen.getClass().getSimpleName() + ", " + seen + " found");
+        return new double[] {client.getWindow().getScaledWidth() / 2.0, client.getWindow().getScaledHeight() / 2.0};
+    }
+
+    /** The n-th title bar button, counted from the right. */
+    public static double[] titleButton(MinecraftClient client, int n) {
+        PhoneFrame frame = frame(client);
+        return new double[] {frame.screenRight() - 12 - 12 * n + 3.5, frame.contentTop() + 3 + 3.5};
+    }
+
+    /** Moves the finger to a point, waits a moment and taps. */
+    public static void tapAt(java.util.function.Function<MinecraftClient, double[]> where, int ticks) {
+        Film.moveTo(where, ticks);
+        Film.waitTicks(3);
+        Film.tap();
+    }
+
+    /** The newest photo saved by {@link #takePhoto()}. */
+    public static volatile java.nio.file.Path lastPhoto;
+
+    /** Saves what the player sees, without the HUD or hand, to the phone's gallery. */
+    public static void takePhoto() {
+        Film.run(() -> MinecraftClient.getInstance().options.hudHidden = true);
+        Film.waitTicks(4);
+        Film.run(() -> {
+            MinecraftClient c = MinecraftClient.getInstance();
+            var filter = io.github.efkrdnz.blockphone.client.photo.PhotoFilter.NONE;
+            lastPhoto = io.github.efkrdnz.blockphone.client.photo.PhotoStorage.save(
+                    net.minecraft.client.util.ScreenshotRecorder.takeScreenshot(c.getFramebuffer()), filter,
+                    io.github.efkrdnz.blockphone.client.photo.PhotoMetadata.capture(c, filter, false, 1F)).join();
+            c.options.hudHidden = false;
+        });
+    }
 }
