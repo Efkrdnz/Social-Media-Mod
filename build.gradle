@@ -41,6 +41,17 @@ subprojects {
         targetCompatibility = JavaVersion.VERSION_21
     }
 
+    // Development runs: the same player name every launch. Without it Fabric picks a random
+    // "PlayerNNN", and as offline UUIDs come from the name, every launch is a new player: bank
+    // balances, jailbreaks, cameras and everything else saved per player seem to reset.
+    loom {
+        runs {
+            client {
+                programArgs '--username', 'Dev'
+            }
+        }
+    }
+
     // Development only: scripted clips for the mod pages (src/film, with the helper in devtools/film).
     // Run under Xvfb: FILM_CLIP=<id> FILM_OUT=<dir> ./gradlew :<mod>:runFilm
     if (file('src/film').exists()) {
