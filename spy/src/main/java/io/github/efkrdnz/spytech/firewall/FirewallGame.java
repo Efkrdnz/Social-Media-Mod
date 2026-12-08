@@ -44,7 +44,7 @@ public final class FirewallGame {
      */
     public static final class Filter {
         public static final int PACKETS = 10;
-        public static final int GAP_MS = 260;
+        public static final int GAP_MS = 400;
         public static final int LIVES = 2;
 
         public static final String SRC = "src";
@@ -133,7 +133,7 @@ public final class FirewallGame {
 
         /** How long packet {@code i} waits at the gate. */
         public static int window(int i) {
-            return 2_500 - i * 110;
+            return 4_500 - i * 180;
         }
 
         public static int limit() {
