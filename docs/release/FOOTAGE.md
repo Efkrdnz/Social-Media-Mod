@@ -41,6 +41,7 @@ Installed: BlockPhone only.
 | P5 | Paint | Open a sunset photo, tap Edit, draw a smiley sun with two colours, fill the sky with a bucket, Save. | 6 s |
 | P6 | Games | Snake for 3 seconds eating two apples, then cut to Brick Breaker breaking a row. | 6 s |
 | P7 | Flashlight | Night, walk into the cave dark. Turn the flashlight on: the cave lights up where you look; sweep across the walls. | 5 s |
+| P8 | Notes | Tap +, type a short to-do list, pin it, tap Book: a written book of the note lands in the hotbar; open it. | 8 s |
 
 **Not filmed here**: the Browser and Spotify. They need a real internet connection, MCEF and your own accounts, and they'd show other companies' sites. Best filmed on your computer: open a neutral site (say, Wikipedia) upright, then turn it sideways. Or leave them as text with no GIF.
 

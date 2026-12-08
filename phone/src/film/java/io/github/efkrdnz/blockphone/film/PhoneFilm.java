@@ -192,6 +192,8 @@ public class PhoneFilm implements ClientModInitializer {
         PhoneSteps.selectInHand("flashlight");
         Film.waitTicks(10);
         Film.key(GLFW.GLFW_KEY_ENTER);
+        Film.waitTicks(15);
+        Film.key(GLFW.GLFW_KEY_ENTER);
         Film.waitTicks(20);
         Film.hold(o -> o.forwardKey, true);
         Film.waitTicks(28);

@@ -341,6 +341,11 @@ public class TechFilm implements ClientModInitializer {
         // The wall: 4 wide, 3 high, across the street ahead, facing back towards you.
         BlockPos wallCenter = street.offset(dir, 7).withY(feet);
         wallFacing = dir.getOpposite();
+        // Villagers walk up to the camera and fill the shot; send them away.
+        for (var v : world.getEntitiesByClass(net.minecraft.entity.passive.MerchantEntity.class,
+                new net.minecraft.util.math.Box(street).expand(48), e -> true)) {
+            v.discard();
+        }
         for (int w = -2; w <= 2; w++) {
             for (int h = -1; h <= 3; h++) {
                 BlockPos p = wallCenter.offset(side, w).up(h);
