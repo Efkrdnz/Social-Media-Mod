@@ -12,11 +12,16 @@ import io.github.efkrdnz.blocktech.block.TechBlocks;
 import io.github.efkrdnz.blocktech.server.TechData;
 import io.github.efkrdnz.blocktech.server.TechServer;
 import io.github.efkrdnz.blockphone.item.PhoneItems;
+import io.github.efkrdnz.spytech.firewall.FirewallGame;
 import io.github.efkrdnz.spytech.item.SpyItems;
+import io.github.efkrdnz.spytech.server.Firewall;
 import io.github.efkrdnz.spytech.server.Hacks;
 import io.github.efkrdnz.spytech.server.SpyConfig;
 import io.github.efkrdnz.spytech.server.SpyData;
 import io.github.efkrdnz.spytech.server.SpyServer;
+import com.google.gson.JsonArray;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 import net.fabricmc.fabric.api.entity.FakePlayer;
 import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
@@ -386,6 +391,171 @@ public class SpyGameTest implements FabricGameTest {
         ctx.runAtTick(ticks + 80, () -> {
             ctx.assertTrue(paper - printer.paper() >= 3, "the storm printed only " + (paper - printer.paper()) + " pages");
             ctx.complete();
+        });
+    }
+
+    // ---- Firewall ------------------------------------------------------------------------------
+
+    /** What a perfect player sends for this game. */
+    private static JsonObject perfect(String game, long seed) {
+        JsonObject answer = new JsonObject();
+        JsonArray list = new JsonArray();
+        switch (game) {
+            case FirewallGame.BRICK -> {
+                FirewallGame.Brick brick = new FirewallGame.Brick(seed);
+                FirewallGame.Brick.Play play = new FirewallGame.Brick.Play();
+                for (int ms = play.swingFrom; ms < FirewallGame.Brick.LIMIT_MS && !play.over(); ms++) {
+                    if (ms >= play.swingFrom && Math.abs(brick.brickAt(play.filled, ms - play.swingFrom) - brick.hole[play.filled]) < 0.005f) {
+                        brick.drop(play, ms);
+                        list.add(ms);
+                    }
+                }
+                answer.add("drops", list);
+            }
+            case FirewallGame.SQUASH -> {
+                for (FirewallGame.Squash.Pop pop : new FirewallGame.Squash(seed).pops) {
+                    if (pop.bug()) {
+                        JsonArray swing = new JsonArray();
+                        swing.add(pop.at() + 60);
+                        swing.add(pop.port());
+                        list.add(swing);
+                    }
+                }
+                answer.add("swings", list);
+            }
+            default -> {
+                int[] turns = new FirewallGame.Honeypot(seed).solve();
+                for (int t : turns) {
+                    list.add(t);
+                }
+                answer.add("turns", list);
+                answer.addProperty("ms", 4_000);
+            }
+        }
+        return answer;
+    }
+
+    @GameTest(templateName = EMPTY_STRUCTURE)
+    public void firewallGamesCanBeWonAndLost(TestContext ctx) {
+        for (long seed = 1; seed <= 300; seed++) {
+            FirewallGame.Brick brick = new FirewallGame.Brick(seed);
+            JsonArray drops = perfect(FirewallGame.BRICK, seed).getAsJsonArray("drops");
+            int[] good = new int[drops.size()];
+            for (int i = 0; i < good.length; i++) {
+                good[i] = drops.get(i).getAsInt();
+            }
+            ctx.assertTrue(brick.wins(good), "a perfect Brick it up lost, seed " + seed);
+            ctx.assertFalse(brick.wins(new int[0]), "Brick it up won without playing");
+            // Holes never overlap, and fit inside the wall.
+            for (int i = 0; i < FirewallGame.Brick.HOLES; i++) {
+                float w = FirewallGame.Brick.WIDTH[i];
+                ctx.assertTrue(brick.hole[i] - w / 2 >= 0 && brick.hole[i] + w / 2 <= 1, "a hole sticks out of the wall");
+            }
+
+            FirewallGame.Squash squash = new FirewallGame.Squash(seed);
+            List<int[]> swings = new ArrayList<>();
+            List<int[]> files = new ArrayList<>();
+            for (FirewallGame.Squash.Pop pop : squash.pops) {
+                (pop.bug() ? swings : files).add(new int[]{pop.at() + 60, pop.port()});
+            }
+            ctx.assertTrue(squash.wins(swings.toArray(new int[0][])), "a perfect Squash lost, seed " + seed);
+            ctx.assertFalse(squash.wins(files.toArray(new int[0][])), "hitting only files won Squash");
+            ctx.assertTrue(squash.limit() < 9_000, "Squash runs too long: " + squash.limit());
+
+            FirewallGame.Honeypot honeypot = new FirewallGame.Honeypot(seed);
+            int[] solution = honeypot.solve();
+            ctx.assertTrue(solution != null, "a Honeypot with no way through, seed " + seed);
+            ctx.assertTrue(honeypot.wins(solution, 3_000), "the Honeypot's own solution lost, seed " + seed);
+            ctx.assertFalse(honeypot.wins(new int[solution.length], 3_000), "a Honeypot was dealt already solved");
+            ctx.assertFalse(honeypot.wins(solution, FirewallGame.Honeypot.LIMIT_MS + 1), "a late Honeypot won");
+        }
+        ctx.complete();
+    }
+
+    @GameTest(templateName = EMPTY_STRUCTURE)
+    public void fightingBackThrowsTheHackerOut(TestContext ctx) {
+        fastConfig();
+        FakePlayer hacker = player(ctx, "Hacker", new BlockPos(1, 1, 1));
+        FakePlayer victim = player(ctx, "Victim", new BlockPos(1, 1, 5));
+        give(hacker, SpyItems.GHOSTNET_CHIP);
+        String refused = refusal(() -> SpyServer.dispatch(victim, "firewall", new JsonObject()));
+        ctx.assertTrue(refused.equals("no_firewall"), "fighting without a firewall was " + refused);
+        give(victim, SpyItems.FIREWALL_CHIP);
+        SpyServer.forgetCooldowns(victim.getUuid());
+        refused = refusal(() -> SpyServer.dispatch(victim, "firewall", new JsonObject()));
+        ctx.assertTrue(refused.equals("nothing_to_fight"), "fighting nothing was " + refused);
+        int ticks = hack(hacker, "player", victim.getUuidAsString(), "bug").get("ticks").getAsInt();
+        SpyServer.forgetCooldowns(victim.getUuid());
+        JsonObject fight = SpyServer.dispatch(victim, "firewall", new JsonObject());
+        ctx.assertTrue(fight.get("who").getAsString().equals("Hacker"), "the fight doesn't name the hacker");
+        SpyData data = SpyData.get(ctx.getWorld().getServer());
+        // While the victim plays, the hack stands still.
+        ctx.runAtTick(ticks + 10, () -> {
+            ctx.assertFalse(data.bugged(hacker.getUuid(), victim.getUuid()), "the hack went through during the fight");
+            ctx.assertTrue(Hacks.job(hacker.getUuid()) != null, "the hack ended during the fight");
+            JsonObject result = SpyServer.dispatch(victim, "firewall_answer",
+                    perfect(fight.get("game").getAsString(), fight.get("seed").getAsLong()));
+            ctx.assertTrue(result.get("won").getAsBoolean(), "a perfect game lost the fight");
+            ctx.assertTrue(Hacks.job(hacker.getUuid()) == null, "the hacker is still connected");
+            String again = refusal(() -> hack(hacker, "player", victim.getUuidAsString(), "bug"));
+            ctx.assertTrue(again.equals("firewall_lockout"), "hacking straight back in was " + again);
+            ctx.assertTrue(data.log(victim.getUuid()).getFirst().kind().equals("blocked"), "the block isn't in the log");
+        });
+        ctx.runAtTick(2 * ticks + 15, () -> {
+            ctx.assertFalse(data.bugged(hacker.getUuid(), victim.getUuid()), "bugged after being thrown out");
+            ctx.complete();
+        });
+    }
+
+    @GameTest(templateName = EMPTY_STRUCTURE)
+    public void losingTheFightLetsThemIn(TestContext ctx) {
+        fastConfig();
+        FakePlayer hacker = player(ctx, "Hacker", new BlockPos(1, 1, 1));
+        FakePlayer victim = player(ctx, "Victim", new BlockPos(1, 1, 5));
+        give(hacker, SpyItems.GHOSTNET_CHIP);
+        give(victim, SpyItems.FIREWALL_CHIP);
+        hack(hacker, "player", victim.getUuidAsString(), "bug");
+        JsonObject fight = SpyServer.dispatch(victim, "firewall", new JsonObject());
+        String game = fight.get("game").getAsString();
+        JsonObject nothing = new JsonObject();
+        nothing.add(game.equals(FirewallGame.BRICK) ? "drops" : game.equals(FirewallGame.SQUASH) ? "swings" : "turns", new JsonArray());
+        nothing.addProperty("ms", 1_000);
+        JsonObject result = SpyServer.dispatch(victim, "firewall_answer", nothing);
+        ctx.assertFalse(result.get("won").getAsBoolean(), "doing nothing won the fight");
+        SpyData data = SpyData.get(ctx.getWorld().getServer());
+        // A lost fight lets the hack straight through, without waiting out its time.
+        ctx.runAtTick(3, () -> {
+            ctx.assertTrue(data.bugged(hacker.getUuid(), victim.getUuid()), "the hack didn't go through after a lost fight");
+            ctx.complete();
+        });
+    }
+
+    @GameTest(templateName = EMPTY_STRUCTURE)
+    public void fightingCoolsAnOverheatingPhone(TestContext ctx) {
+        fastConfig();
+        SpyConfig.get().phoneFuseSeconds = 1;
+        FakePlayer hacker = player(ctx, "Hacker", new BlockPos(1, 1, 1));
+        FakePlayer victim = player(ctx, "Victim", new BlockPos(1, 1, 5));
+        give(hacker, SpyItems.GHOSTNET_CHIP);
+        give(victim, PhoneItems.PHONE);
+        SpyData data = SpyData.get(ctx.getWorld().getServer());
+        data.addBug(hacker.getUuid(), victim.getUuid());
+        int ticks = hack(hacker, "player", victim.getUuidAsString(), "overload").get("ticks").getAsInt();
+        ctx.runAtTick(ticks + 3, () -> {
+            give(victim, SpyItems.FIREWALL_CHIP);
+            JsonObject fight = SpyServer.dispatch(victim, "firewall", new JsonObject());
+            ctx.assertTrue(fight.get("threat").getAsString().equals(Firewall.OVERHEAT), "the fight isn't against the overheat");
+            // Held while they play: well past the fuse, the phone is still there.
+            ctx.runAtTick(ticks + 3 + 40, () -> {
+                ctx.assertTrue(victim.getInventory().contains(new ItemStack(PhoneItems.PHONE)), "the phone blew during the fight");
+                JsonObject result = SpyServer.dispatch(victim, "firewall_answer",
+                        perfect(fight.get("game").getAsString(), fight.get("seed").getAsLong()));
+                ctx.assertTrue(result.get("won").getAsBoolean(), "a perfect game lost");
+            });
+            ctx.runAtTick(ticks + 3 + 80, () -> {
+                ctx.assertTrue(victim.getInventory().contains(new ItemStack(PhoneItems.PHONE)), "the cooled phone blew anyway");
+                ctx.complete();
+            });
         });
     }
 }

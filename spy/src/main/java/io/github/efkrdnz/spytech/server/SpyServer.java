@@ -30,7 +30,8 @@ public final class SpyServer {
             "hack", 400L,
             "ring", 5_000L,
             "locate", 900L,
-            "strike", 1_000L);
+            "strike", 1_000L,
+            "firewall", 500L);
     private static final Map<UUID, Map<String, Long>> lastAction = new HashMap<>();
     private static final Map<UUID, Long> lastPhoneScan = new HashMap<>();
 
@@ -115,6 +116,8 @@ public final class SpyServer {
                 yield out;
             }
             case "log" -> log(player);
+            case "firewall" -> Firewall.start(player);
+            case "firewall_answer" -> Firewall.answer(player, args);
             default -> throw new Refused("unknown_action");
         };
     }

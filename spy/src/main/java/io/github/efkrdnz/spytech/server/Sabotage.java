@@ -106,6 +106,55 @@ public final class Sabotage {
                 SoundEvents.BLOCK_BEACON_DEACTIVATE, SoundCategory.BLOCKS, 1f, 1.8f);
     }
 
+    /** Who set this device or phone to blow, or null when it isn't counting down. */
+    @Nullable
+    public static UUID armedBy(String id) {
+        for (Fuse fuse : fuses) {
+            if (fuse.id.equals(id)) {
+                return fuse.hacker;
+            }
+        }
+        return null;
+    }
+
+    /** The phone's owner won the fight: the phone cools down and nothing happens. */
+    static void defuse(MinecraftServer server, String id) {
+        Fuse fuse = null;
+        for (Fuse f : fuses) {
+            if (f.id.equals(id)) {
+                fuse = f;
+            }
+        }
+        if (fuse == null) {
+            return;
+        }
+        fuses.remove(fuse);
+        ServerPlayerEntity victim = SpyServer.player(server, UUID.fromString(id));
+        JsonObject end = new JsonObject();
+        end.addProperty("exploded", false);
+        end.addProperty("defused", true);
+        Hacks.send(victim, "overheat_end", end);
+        JsonObject boom = new JsonObject();
+        boom.addProperty("kind", fuse.kind);
+        boom.addProperty("name", victim == null ? "" : victim.getGameProfile().getName());
+        boom.addProperty("fizzled", true);
+        boom.addProperty("defused", true);
+        Hacks.send(SpyServer.player(server, fuse.hacker), "boom", boom);
+        if (victim != null) {
+            victim.getServerWorld().playSound(null, victim.getX(), victim.getEyeY(), victim.getZ(),
+                    SoundEvents.BLOCK_FIRE_EXTINGUISH, SoundCategory.PLAYERS, 0.8f, 1.4f);
+        }
+    }
+
+    /** The phone's owner lost the fight: it goes off on the next tick. */
+    static void rush(String id) {
+        for (Fuse fuse : fuses) {
+            if (fuse.id.equals(id)) {
+                fuse.left = 1;
+            }
+        }
+    }
+
     static void storm(Targets.Target target) {
         if (!storming(target.id())) {
             storms.add(new Storm(target.id()));
@@ -121,6 +170,11 @@ public final class Sabotage {
                 if (target == null) {
                     // Broken, unloaded, or its owner left: nothing left to blow up.
                     fuses.remove(fuse);
+                    continue;
+                }
+                if (Firewall.holdsFuse(fuse.id)) {
+                    // Its owner is fighting it: the count stands still, the sparks don't.
+                    fizz(server, fuse, target);
                     continue;
                 }
                 fuse.left--;

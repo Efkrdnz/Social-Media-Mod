@@ -11,6 +11,8 @@ import io.github.efkrdnz.blocktech.server.PetCams;
 import io.github.efkrdnz.blocktech.server.TechData;
 import io.github.efkrdnz.blockphone.item.PhoneItems;
 import io.github.efkrdnz.spytech.client.EyesScreen;
+import io.github.efkrdnz.spytech.client.FirewallScreen;
+import io.github.efkrdnz.spytech.client.SpyClient;
 import io.github.efkrdnz.spytech.client.GhostNetScreen;
 import io.github.efkrdnz.spytech.client.HackMode;
 import io.github.efkrdnz.spytech.client.SatelliteScreen;
@@ -95,6 +97,9 @@ public class SpyDemo implements ClientModInitializer {
         client.getToastManager().clear();
         MinecraftServer server = client.getServer();
         UUID self = client.player.getUuid();
+        if (tick > 1505 && tick < 2175 && client.currentScreen instanceof FirewallScreen game) {
+            autoplay(client, game, tick);
+        }
         switch (tick) {
             case 30 -> client.getTutorialManager().setStep(net.minecraft.client.tutorial.TutorialStep.NONE);
             case 40 -> server.execute(() -> setUpWorld(server, self));
@@ -182,9 +187,48 @@ public class SpyDemo implements ClientModInitializer {
                 server.execute(() -> Sabotage.arm(server, Targets.find(server, Targets.PLAYER, self.toString()), alex.getUuid()));
             }
             case 1500 -> shot(client, "21_phone_overheating");
-            case 1600 -> client.scheduleStop();
+            // Fighting back: against the overheat for real, then each game for practice.
+            case 1504 -> SpyClient.fightBack();
+            case 1514 -> shot(client, "22_fight_intro");
+            case 1550 -> shot(client, "23_fight");
+            case 1640 -> shot(client, "24_fight_result");
+            case 1700 -> client.setScreen(FirewallScreen.practice(null, "brick"));
+            case 1740 -> shot(client, "25_brick");
+            case 1790 -> shot(client, "26_brick_more");
+            case 1860 -> shot(client, "27_brick_won");
+            case 1870 -> client.setScreen(FirewallScreen.practice(null, "squash"));
+            case 1912 -> shot(client, "28_squash");
+            case 1950 -> shot(client, "29_squash_more");
+            case 2030 -> shot(client, "30_squash_won");
+            case 2040 -> client.setScreen(FirewallScreen.practice(null, "honeypot"));
+            case 2075 -> shot(client, "31_honeypot");
+            case 2110 -> shot(client, "32_honeypot_more");
+            case 2170 -> shot(client, "33_honeypot_won");
+            case 2180 -> {
+                // A fight lost: nothing played until the fuse burns out.
+                FirewallScreen lose = FirewallScreen.practice(null, "squash");
+                client.setScreen(lose);
+            }
+            case 2370 -> shot(client, "34_lost");
+            case 2380 -> client.scheduleStop();
             default -> {
             }
+        }
+    }
+
+    /** Plays a firewall game the way a good player would, moving the mouse to where they'd click. */
+    private static void autoplay(MinecraftClient client, FirewallScreen game, int tick) {
+        int[] aim = game.demoAim();
+        if (aim != null) {
+            double scale = client.getWindow().getScaleFactor();
+            org.lwjgl.glfw.GLFW.glfwSetCursorPos(client.getWindow().getHandle(), aim[0] * scale, aim[1] * scale);
+        }
+        if (game.game().equals("honeypot")) {
+            if (tick % 5 == 0) {
+                game.demoTurnNext();
+            }
+        } else {
+            game.demoMove();
         }
     }
 

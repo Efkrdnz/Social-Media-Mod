@@ -48,6 +48,9 @@ public final class HackMode {
     private static long jobStartedAt;
     private static int jobTicks;
     private static boolean jobFirewall;
+    /** The target is fighting back: the hack stands still at {@link #heldAt}. */
+    private static boolean jobHeld;
+    private static float heldAt;
 
     // A small card under the crosshair for a moment: "Bug planted", "Out of range"...
     @Nullable
@@ -106,10 +109,33 @@ public final class HackMode {
         return jobFirewall;
     }
 
+    public static boolean jobHeld() {
+        return jobHeld;
+    }
+
+    /** The target started (or stopped) fighting back. */
+    static void held(boolean held) {
+        if (jobId == null) {
+            return;
+        }
+        if (held && !jobHeld) {
+            heldAt = progress();
+            jobHeld = true;
+            MinecraftClient.getInstance().getSoundManager().play(
+                    PositionedSoundInstance.master(SoundEvents.BLOCK_NOTE_BLOCK_DIDGERIDOO.value(), 1.4f, 0.6f));
+        } else if (!held && jobHeld) {
+            jobHeld = false;
+            jobStartedAt = System.currentTimeMillis() - (long) (heldAt * jobTicks * 50);
+        }
+    }
+
     /** How far along the running hack is, 0 to 1, or -1 when none is running. */
     public static float progress() {
         if (jobId == null) {
             return -1;
+        }
+        if (jobHeld) {
+            return heldAt;
         }
         return Math.min(1, (System.currentTimeMillis() - jobStartedAt) / (jobTicks * 50f));
     }
@@ -165,10 +191,15 @@ public final class HackMode {
 
     private static void tick(MinecraftClient client) {
         while (toggleKey.wasPressed()) {
-            toggle();
+            // Under attack with a firewall, G fights back instead.
+            if (SpyClient.canFightBack()) {
+                SpyClient.fightBack();
+            } else {
+                toggle();
+            }
         }
         Tracking.tick(client);
-        if (jobId != null && progress() >= 1 && System.currentTimeMillis() - jobStartedAt > jobTicks * 50L + 3_000) {
+        if (jobId != null && !jobHeld && progress() >= 1 && System.currentTimeMillis() - jobStartedAt > jobTicks * 50L + 3_000) {
             jobId = null; // no answer came: forget it
         }
         if (!on) {
@@ -317,12 +348,14 @@ public final class HackMode {
         jobTicks = json.get("ticks").getAsInt();
         jobFirewall = json.get("firewall").getAsBoolean();
         jobStartedAt = System.currentTimeMillis();
+        jobHeld = false;
         MinecraftClient.getInstance().getSoundManager().play(
                 PositionedSoundInstance.master(SoundEvents.BLOCK_NOTE_BLOCK_BIT.value(), 0.8f, 0.5f));
     }
 
     static void done(JsonObject json) {
         jobId = null;
+        jobHeld = false;
         String action = json.get("action").getAsString();
         SpyTarget target = SpyTarget.of(json.getAsJsonObject("target"));
         MinecraftClient client = MinecraftClient.getInstance();
@@ -339,6 +372,11 @@ public final class HackMode {
     /** Something you set to self-destruct went off. */
     static void boom(JsonObject json) {
         boolean fizzled = json.has("fizzled") && json.get("fizzled").getAsBoolean();
+        if (json.has("defused") && json.get("defused").getAsBoolean()) {
+            toast("shield", Hud.WARN, Text.translatable("spytech.toast.defused"), Text.literal(json.get("name").getAsString()));
+            scanTicks = 99;
+            return;
+        }
         toast(fizzled ? "cross" : "warn", fizzled ? Hud.MUTED : Hud.DANGER,
                 Text.translatable(fizzled ? "spytech.toast.fizzled" : "spytech.toast.boom"),
                 Text.literal(json.get("name").getAsString()));
@@ -347,9 +385,14 @@ public final class HackMode {
 
     static void failed(JsonObject json) {
         jobId = null;
+        jobHeld = false;
         String reason = json.get("reason").getAsString();
         MinecraftClient.getInstance().getSoundManager().play(
                 PositionedSoundInstance.master(SoundEvents.BLOCK_NOTE_BLOCK_BASS.value(), 0.5f, 0.8f));
+        if (reason.equals("firewall")) {
+            toast("shield", Hud.WARN, Text.translatable("spytech.toast.blocked"), Text.translatable("spytech.error.firewall"));
+            return;
+        }
         toast("cross", Hud.DANGER, Text.translatable("spytech.toast.lost"), Text.translatable("spytech.error." + reason));
     }
 
