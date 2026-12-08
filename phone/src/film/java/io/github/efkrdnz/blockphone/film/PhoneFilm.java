@@ -20,6 +20,9 @@ public class PhoneFilm implements ClientModInitializer {
         Film.start("PhoneFilm", Scenes.SEED, false, GameMode.SURVIVAL, Difficulty.PEACEFUL, Scenes::calmRules);
         switch (System.getenv().getOrDefault("FILM_CLIP", "P1")) {
             case "SCOUT" -> scout();
+            case "P2" -> p2();
+            case "P3" -> p3();
+            case "P9" -> p9();
             case "P5" -> p5();
             case "P7" -> p7();
             case "P8" -> p8();
@@ -76,6 +79,171 @@ public class PhoneFilm implements ClientModInitializer {
         Film.waitTicks(4);
         PhoneSteps.tapHome(14);
         Film.waitTicks(35);
+        Film.quit();
+    }
+
+    // ---- P2, P9, P3: the camera ----
+
+    /** The phone in hand, then Enter on Camera: the viewfinder takes over the view. */
+    private static void openCamera() {
+        PhoneSteps.selectInHand("camera");
+        Film.waitTicks(10);
+        Film.key(GLFW.GLFW_KEY_ENTER);
+        Film.waitUntil(io.github.efkrdnz.blockphone.client.camera.CameraMode::isActive, 100);
+    }
+
+    /** The shutter: a left click, as the player would. */
+    private static void shoot() {
+        Film.run(() -> net.minecraft.client.option.KeyBinding.onKeyPressed(
+                net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper.getBoundKeyOf(
+                        MinecraftClient.getInstance().options.attackKey)));
+    }
+
+    /** Taps the first picture of the gallery open now. */
+    private static void tapFirstInGallery(int ticks) {
+        PhoneSteps.tapAt(c -> {
+            Object gallery = c.currentScreen;
+            int x = (int) Film.invoke(gallery, "cellX", new Class<?>[] {int.class}, 0);
+            int y = (int) Film.invoke(gallery, "cellY", new Class<?>[] {int.class}, 0);
+            int size = (int) Film.invoke(gallery, "cellSize", new Class<?>[0]);
+            return new double[] {x + size / 2.0, y + size / 2.0};
+        }, ticks);
+    }
+
+    /** A villager standing still on the street ahead, looking back at you. */
+    private static void villagerAhead(net.minecraft.server.MinecraftServer server, double ahead, double aside) {
+        var world = server.getOverworld();
+        var dir = Scenes.streetDir;
+        var side = dir.rotateYClockwise();
+        for (var v : world.getEntitiesByClass(net.minecraft.entity.passive.MerchantEntity.class,
+                new net.minecraft.util.math.Box(Scenes.streetBlock).expand(40), e -> true)) {
+            v.discard();
+        }
+        var at = Scenes.streetStart.add(dir.getOffsetX() * ahead + side.getOffsetX() * aside, 0,
+                dir.getOffsetZ() * ahead + side.getOffsetZ() * aside);
+        var villager = net.minecraft.entity.EntityType.VILLAGER.create(world);
+        float yaw = dir.getOpposite().asRotation();
+        villager.refreshPositionAndAngles(at.x, Math.floor(Scenes.streetStart.y), at.z, yaw, 0);
+        villager.setHeadYaw(yaw);
+        villager.setBodyYaw(yaw);
+        villager.setAiDisabled(true);
+        villager.setVillagerData(villager.getVillagerData()
+                .withType(net.minecraft.village.VillagerType.PLAINS)
+                .withProfession(net.minecraft.village.VillagerProfession.FARMER).withLevel(2));
+        world.spawnEntity(villager);
+    }
+
+    private static void streetScene(long time, java.util.function.Consumer<net.minecraft.server.MinecraftServer> extra) {
+        Scenes.setUp(time);
+        Film.server(server -> {
+            var player = server.getPlayerManager().getPlayerList().get(0);
+            giveBasics(player);
+            Scenes.toVillageStreet(server, player);
+        });
+        Film.waitUntil(() -> Scenes.streetStart != null, 6000);
+        Film.server(extra::accept);
+        Scenes.waitForWorld();
+        Film.look(() -> Scenes.streetDir.asRotation(), 4, 1);
+        Film.waitTicks(10);
+    }
+
+    /** P2: raise the camera, zoom in on a villager, try two filters, shoot, then the photo in the Gallery. */
+    private static void p2() {
+        streetScene(12100L, server -> villagerAhead(server, 9, 0));
+        Film.record("P2");
+        Film.waitTicks(12);
+        openCamera();
+        Film.waitTicks(12);
+        for (int i = 0; i < 6; i++) {
+            Film.scroll(1);
+            Film.waitTicks(3);
+        }
+        Film.waitTicks(10);
+        Film.key(GLFW.GLFW_KEY_V);
+        Film.waitTicks(16);
+        Film.key(GLFW.GLFW_KEY_V);
+        Film.waitTicks(16);
+        shoot();
+        Film.waitTicks(22);
+        Film.key(GLFW.GLFW_KEY_G);
+        Film.waitTicks(15);
+        Film.moveTo(c -> new double[] {c.getWindow().getScaledWidth() * 0.6, c.getWindow().getScaledHeight() * 0.75}, 0);
+        Film.showPointer(true);
+        tapFirstInGallery(10);
+        Film.showPointer(false);
+        Film.waitTicks(40);
+        Film.quit();
+    }
+
+    /** P9: selfie mode, the arm held out, turning to frame the village behind you, shoot, see it. */
+    private static void p9() {
+        streetScene(2000L, server -> villagerAhead(server, -5, 1.5));
+        Film.record("P9");
+        Film.waitTicks(12);
+        openCamera();
+        Film.waitTicks(12);
+        Film.key(GLFW.GLFW_KEY_R);
+        Film.waitTicks(15);
+        Film.look(() -> Scenes.streetDir.asRotation() - 35, 0, 25);
+        Film.waitTicks(6);
+        Film.look(() -> Scenes.streetDir.asRotation() + 25, -6, 30);
+        Film.waitTicks(6);
+        Film.look(() -> Scenes.streetDir.asRotation() + 8, 8, 15);
+        Film.waitTicks(10);
+        shoot();
+        Film.waitTicks(22);
+        Film.key(GLFW.GLFW_KEY_G);
+        Film.waitTicks(15);
+        Film.moveTo(c -> new double[] {c.getWindow().getScaledWidth() * 0.6, c.getWindow().getScaledHeight() * 0.75}, 0);
+        Film.showPointer(true);
+        tapFirstInGallery(10);
+        Film.showPointer(false);
+        Film.waitTicks(40);
+        Film.quit();
+    }
+
+    /** P3: B for upright video, film a horse galloping up the street, stop, and play it in the Gallery. */
+    private static void p3() {
+        net.minecraft.entity.passive.HorseEntity[] horse = {null};
+        streetScene(3000L, server -> {
+            var world = server.getOverworld();
+            for (var v : world.getEntitiesByClass(net.minecraft.entity.passive.MerchantEntity.class,
+                    new net.minecraft.util.math.Box(Scenes.streetBlock).expand(40), e -> true)) {
+                v.discard();
+            }
+            var dir = Scenes.streetDir;
+            var at = Scenes.streetStart.add(dir.getOffsetX() * 16, 0, dir.getOffsetZ() * 16);
+            var h = net.minecraft.entity.EntityType.HORSE.create(world);
+            h.refreshPositionAndAngles(at.x, Math.floor(Scenes.streetStart.y), at.z, dir.getOpposite().asRotation(), 0);
+            h.setVariant(net.minecraft.entity.passive.HorseColor.CHESTNUT);
+            world.spawnEntity(h);
+            horse[0] = h;
+        });
+        Film.record("P3");
+        Film.waitTicks(12);
+        openCamera();
+        Film.waitTicks(10);
+        Film.key(GLFW.GLFW_KEY_B);
+        Film.waitTicks(20);
+        shoot();
+        Film.server(server -> {
+            var dir = Scenes.streetDir;
+            var side = dir.rotateYClockwise();
+            var to = Scenes.streetStart.add(dir.getOffsetX() * 3 + side.getOffsetX() * 2.5, 0,
+                    dir.getOffsetZ() * 3 + side.getOffsetZ() * 2.5);
+            horse[0].getNavigation().startMovingTo(to.x, to.y, to.z, 2.6);
+        });
+        Film.look(() -> Scenes.streetDir.asRotation() + 12, 8, 60);
+        Film.waitTicks(10);
+        shoot();
+        Film.waitTicks(20);
+        Film.key(GLFW.GLFW_KEY_G);
+        Film.waitTicks(15);
+        Film.moveTo(c -> new double[] {c.getWindow().getScaledWidth() * 0.6, c.getWindow().getScaledHeight() * 0.75}, 0);
+        Film.showPointer(true);
+        tapFirstInGallery(10);
+        Film.showPointer(false);
+        Film.waitTicks(90);
         Film.quit();
     }
 
