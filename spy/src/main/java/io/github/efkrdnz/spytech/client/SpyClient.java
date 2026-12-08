@@ -120,7 +120,7 @@ public final class SpyClient {
         return blockedAt >= intrusionEndedAt - 2_000 && blockedAt > 0;
     }
 
-    static void markBlocked() {
+    public static void markBlocked() {
         blockedAt = System.currentTimeMillis();
     }
 
@@ -134,7 +134,7 @@ public final class SpyClient {
         MinecraftClient client = MinecraftClient.getInstance();
         return !fighting && client.player != null && (intrusion != null || overheat != null)
                 && io.github.efkrdnz.spytech.item.SpyItems.carries(client.player, io.github.efkrdnz.spytech.item.SpyItems.FIREWALL_CHIP)
-                && !(client.currentScreen instanceof FirewallScreen);
+                && !(client.currentScreen instanceof FirewallFight);
     }
 
     /** Asks the server for a fight, and opens the game it deals. */
@@ -147,7 +147,10 @@ public final class SpyClient {
                 HackMode.toast("cross", Hud.DANGER, SpyException.describe(error), null);
                 return;
             }
-            client.setScreen(FirewallScreen.live(json));
+            String game = json.get("game").getAsString();
+            client.setScreen(io.github.efkrdnz.spytech.firewall.stash.ArcadeGames.GAMES.contains(game)
+                    ? io.github.efkrdnz.spytech.client.stash.ArcadeFirewallScreen.live(json)
+                    : FirewallScreen.live(json));
         }));
     }
 
@@ -197,7 +200,7 @@ public final class SpyClient {
             case "hack_failed" -> HackMode.failed(json);
             case "hack_hold" -> HackMode.held(json.get("held").getAsBoolean());
             case "duel_end" -> {
-                if (client.currentScreen instanceof FirewallScreen screen && screen.live()) {
+                if (client.currentScreen instanceof FirewallFight screen && screen.live()) {
                     screen.serverEnded(json.get("won").getAsBoolean(), json.get("reason").getAsString());
                 }
             }

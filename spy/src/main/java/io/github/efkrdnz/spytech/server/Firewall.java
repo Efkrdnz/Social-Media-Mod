@@ -4,9 +4,11 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import io.github.efkrdnz.spytech.firewall.FirewallGame;
+import io.github.efkrdnz.spytech.firewall.stash.ArcadeGames;
 import io.github.efkrdnz.spytech.item.SpyItems;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
@@ -74,7 +76,11 @@ public final class Firewall {
         } else {
             throw new SpyServer.Refused("nothing_to_fight");
         }
-        String game = FirewallGame.GAMES.get(random.nextInt(FirewallGame.GAMES.size()));
+        List<String> pool = new ArrayList<>(FirewallGame.GAMES);
+        if (config.firewallArcade) {
+            pool.addAll(ArcadeGames.GAMES);
+        }
+        String game = pool.get(random.nextInt(pool.size()));
         long seed = random.nextLong();
         duels.put(player.getUuid(), new Duel(player.getUuid(), threat, hacker, game, seed, server.getTicks()));
         if (threat.equals(INTRUSION)) {
@@ -101,18 +107,27 @@ public final class Firewall {
         MinecraftServer server = player.getServer();
         // The phone's clock starts a little after ours; allow for that and for lag, no more.
         int elapsed = (server.getTicks() - duel.startedTick()) * 50;
-        boolean won = elapsed <= FirewallGame.limit(duel.game(), duel.seed()) + 3_000 && wins(duel, args);
+        boolean won = elapsed <= limit(duel) + 3_000 && wins(duel, args);
         resolve(server, duel, won);
         JsonObject out = new JsonObject();
         out.addProperty("won", won);
         return out;
     }
 
+    private static int limit(Duel duel) {
+        return ArcadeGames.GAMES.contains(duel.game()) ? ArcadeGames.limit(duel.game(), duel.seed())
+                : FirewallGame.limit(duel.game(), duel.seed());
+    }
+
     static boolean wins(Duel duel, JsonObject args) {
         try {
             return switch (duel.game()) {
-                case FirewallGame.BRICK -> new FirewallGame.Brick(duel.seed()).wins(ints(args.getAsJsonArray("drops"), 16));
-                case FirewallGame.SQUASH -> {
+                case FirewallGame.FILTER -> new FirewallGame.Filter(duel.seed()).wins(pairs(args.getAsJsonArray("verdicts"), 40));
+                case FirewallGame.TRACE -> new FirewallGame.Trace(duel.seed()).wins(pairs(args.getAsJsonArray("rules"), 20));
+                case FirewallGame.SWEEP -> new FirewallGame.Sweep(duel.seed()).wins(pairs(args.getAsJsonArray("closes"), 80));
+                // Stashed arcade games, only dealt when firewallArcade is on.
+                case ArcadeGames.BRICK -> new ArcadeGames.Brick(duel.seed()).wins(ints(args.getAsJsonArray("drops"), 16));
+                case ArcadeGames.SQUASH -> {
                     JsonArray list = args.getAsJsonArray("swings");
                     if (list.size() > 80) {
                         yield false;
@@ -121,16 +136,28 @@ public final class Firewall {
                     for (int i = 0; i < list.size(); i++) {
                         swings[i] = ints(list.get(i).getAsJsonArray(), 2);
                     }
-                    yield new FirewallGame.Squash(duel.seed()).wins(swings);
+                    yield new ArcadeGames.Squash(duel.seed()).wins(swings);
                 }
-                case FirewallGame.HONEYPOT -> new FirewallGame.Honeypot(duel.seed())
-                        .wins(ints(args.getAsJsonArray("turns"), FirewallGame.Honeypot.COLS * FirewallGame.Honeypot.ROWS),
+                case ArcadeGames.HONEYPOT -> new ArcadeGames.Honeypot(duel.seed())
+                        .wins(ints(args.getAsJsonArray("turns"), ArcadeGames.Honeypot.COLS * ArcadeGames.Honeypot.ROWS),
                                 args.get("ms").getAsInt());
                 default -> false;
             };
         } catch (RuntimeException e) {
             return false;
         }
+    }
+
+    /** A list of [time, value] pairs, at most {@code max} of them. */
+    private static int[][] pairs(JsonArray array, int max) {
+        if (array.size() > max) {
+            throw new IllegalArgumentException("too many");
+        }
+        int[][] out = new int[array.size()][];
+        for (int i = 0; i < out.length; i++) {
+            out[i] = ints(array.get(i).getAsJsonArray(), 2);
+        }
+        return out;
     }
 
     private static int[] ints(JsonArray array, int max) {
@@ -220,7 +247,7 @@ public final class Firewall {
                 end.addProperty("won", true);
                 end.addProperty("reason", "gone");
                 Hacks.send(SpyServer.player(server, duel.victim()), "duel_end", end);
-            } else if (elapsed > FirewallGame.limit(duel.game(), duel.seed()) + 6_000) {
+            } else if (elapsed > limit(duel) + 6_000) {
                 // The phone never answered.
                 duels.remove(duel.victim());
                 resolve(server, duel, false);

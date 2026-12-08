@@ -192,11 +192,11 @@ Owners get a notification and a log entry when one of their devices is blown up 
 
 **Being hacked.** The moment someone starts hacking your phone, a card at the top of your screen says someone is getting into your phone and shows how far along they are, while the screen edges glow red. Get out of range or behind a wall to cut them off. Without a Firewall Chip the source is "unknown"; with one, you see the hacker's name. Bugs are silent once planted. In GhostNet, **Scan for bugs** finds and removes every bug in your phone, and the hacker is told their bug was found. With a Firewall Chip the result also says who planted them. Owners get a notification when one of their cameras is hijacked or jammed, their printer is hacked or their pet's MinePro is tapped. **Your phone** keeps a log of all of it.
 
-**Fighting back.** With a Firewall Chip you don't have to just watch. When someone is hacking your phone, or your phone starts to overheat, press **G** to fight back. One of three mini-games opens at random, and while you play, the hack (or the countdown) stands still. The hacker sees their progress freeze and "Their firewall is fighting back!" on their card. A fuse burns along the top of the game: that's your time.
+**Fighting back.** With a Firewall Chip you don't have to just watch. When someone is hacking your phone, or your phone starts to overheat, press **G** to fight back. Your phone drops into a green-screen firewall console and deals you one of three drills at random. While you play, the hack (or the countdown) stands still: the hacker sees their progress freeze and "Their firewall is fighting back!" on their card.
 
-- **Brick it up** (about 8 seconds): your firewall is a burning brick wall with three holes in it, and something is peering through the glowing one. A brick swings back and forth on a rail; press Space or click to drop it into the hole. Each hole is narrower and the brick faster. You have four bricks for three holes.
-- **Squash** (about 7 seconds): bugs pop out of nine ports in a steel panel. Whack five of them with your mallet before they duck back in. Some of what pops out is your own files: hitting one costs two points.
-- **Honeypot** (9 seconds): a grid of cable tiles runs between the hacker's plug and a jar of honey. Click tiles to turn them until the hacker's signal runs all the way into the jar, and the lid snaps shut.
+- **Packet filter** (about 25 seconds): two ACL rules are in force, such as `DROP src 77.83.*.*` or `DROP data ~ "rm -rf /"`. Ten packets arrive one after another with their source, port, data and a hex dump; press **A** to allow or **D** to drop each one before its timer runs out. Watch for lookalikes (77.38 is not 77.83) and for traffic that would match a rule that isn't in force. Two wrong calls and you're breached.
+- **Trace cut** (about 14 seconds): a map of relay nodes between the intruder's SRC and YOU, with their planned route drawn in red. You have three block rules; click a node to compile one there. The intruder hops along every few moments and re-routes around your blocks, and a rule that finishes compiling on a node they already hold is wasted. Cut every route before they reach you.
+- **Port scan** (about 11 seconds): a radar sweeps round your phone's ports. Ports pop OPEN; click them to close them before the sweep arm reaches them, or that port gets exploited. Two exploits and you've lost.
 
 Win, and the hacker is thrown out ("Blocked") and nobody can hack your phone for 60 seconds; an overheating phone cools down instead. Lose, or walk away from the game, and the hack goes through at once, or your phone blows. The server replays your moves with the same rules, so a modified client can't fake a win. Practice any time with **Practice firewall** in GhostNet.
 
@@ -204,7 +204,7 @@ Win, and the hacker is thrown out ("Blocked") and nobody can hack your phone for
 
 **GhostNet app.** Shows your bugged phones (Eyes, Ring, Track and Remove for each), the cameras and MinePros you control and how long you have left, a bug scan, and the log.
 
-Server settings are in `config/spytech.json`: range, how long each hack takes, how long hijacks and jams last, the firewall slowdown, the scan cooldown, and `hackPlayers` (set to false to protect players' phones while still allowing device hacks). For strikes: `satelliteStrikes` (turn them off), `strikeBreaksBlocks` (false keeps the damage but leaves the world alone), `strikeRange`, `strikeMinRadius`, `strikeMaxRadius`, `strikeWarningSeconds`, `strikeCooldownMinutes` and `strikeDamage`. For self-destruct: `selfDestruct` and `overloadPhones` (turn them off), `overloadSeconds`, `fuseSeconds`, `phoneFuseSeconds`, `overloadPower`, `phoneBlastPower`, `mineProPower`, `overloadBreaksBlocks` and `stormPages`. For fighting back: `firewallGames` (turn the mini-games off) and `firewallLockoutSeconds`.
+Server settings are in `config/spytech.json`: range, how long each hack takes, how long hijacks and jams last, the firewall slowdown, the scan cooldown, and `hackPlayers` (set to false to protect players' phones while still allowing device hacks). For strikes: `satelliteStrikes` (turn them off), `strikeBreaksBlocks` (false keeps the damage but leaves the world alone), `strikeRange`, `strikeMinRadius`, `strikeMaxRadius`, `strikeWarningSeconds`, `strikeCooldownMinutes` and `strikeDamage`. For self-destruct: `selfDestruct` and `overloadPhones` (turn them off), `overloadSeconds`, `fuseSeconds`, `phoneFuseSeconds`, `overloadPower`, `phoneBlastPower`, `mineProPower`, `overloadBreaksBlocks` and `stormPages`. For fighting back: `firewallGames` (turn the mini-games off), `firewallLockoutSeconds`, and `firewallArcade` (also deal the three older arcade mini-games, Brick it up, Squash and Honeypot, which are kept but off by default).
 
 ![Hack mode](docs/images/spytech/hack_mode.png)
 ![Planting a bug](docs/images/spytech/breaching.png)
@@ -213,10 +213,11 @@ Server settings are in `config/spytech.json`: range, how long each hack takes, h
 ![Eyes: through a bugged player's eyes](docs/images/spytech/eyes.png)
 ![Tracking a bugged phone](docs/images/spytech/tracking.png)
 ![Someone is hacking you: press G to fight back](docs/images/spytech/intrusion.png)
-![Brick it up](docs/images/spytech/firewall_brick.png)
-![Squash](docs/images/spytech/firewall_squash.png)
-![Honeypot](docs/images/spytech/firewall_honeypot.png)
-![Cooled down: an overheating phone saved](docs/images/spytech/firewall_won.png)
+![Packet filter](docs/images/spytech/firewall_filter.png)
+![Trace cut](docs/images/spytech/firewall_trace.png)
+![Port scan](docs/images/spytech/firewall_sweep.png)
+![Malware purged: an overheating phone saved](docs/images/spytech/firewall_won.png)
+![Breached](docs/images/spytech/firewall_lost.png)
 ![GhostNet app](docs/images/spytech/ghostnet_app.png)
 ![GhostNet: your phone's security](docs/images/spytech/ghostnet_security.png)
 ![A printer's hacks](docs/images/spytech/printer_options.png)

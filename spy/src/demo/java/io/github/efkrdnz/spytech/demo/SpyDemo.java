@@ -97,7 +97,10 @@ public class SpyDemo implements ClientModInitializer {
         client.getToastManager().clear();
         MinecraftServer server = client.getServer();
         UUID self = client.player.getUuid();
-        if (tick > 1505 && tick < 2175 && client.currentScreen instanceof FirewallScreen game) {
+        if (tick > 2275 && client.currentScreen instanceof FirewallScreen game) {
+            game.demoBlunder();
+        }
+        if (tick > 1505 && tick < 2265 && client.currentScreen instanceof FirewallScreen game) {
             autoplay(client, game, tick);
         }
         switch (tick) {
@@ -187,28 +190,24 @@ public class SpyDemo implements ClientModInitializer {
                 server.execute(() -> Sabotage.arm(server, Targets.find(server, Targets.PLAYER, self.toString()), alex.getUuid()));
             }
             case 1500 -> shot(client, "21_phone_overheating");
-            // Fighting back: against the overheat for real, then each game for practice.
+            // Fighting back: against the overheat for real, then each drill for practice.
             case 1504 -> SpyClient.fightBack();
-            case 1514 -> shot(client, "22_fight_intro");
-            case 1550 -> shot(client, "23_fight");
-            case 1640 -> shot(client, "24_fight_result");
-            case 1700 -> client.setScreen(FirewallScreen.practice(null, "brick"));
-            case 1740 -> shot(client, "25_brick");
-            case 1790 -> shot(client, "26_brick_more");
-            case 1860 -> shot(client, "27_brick_won");
-            case 1870 -> client.setScreen(FirewallScreen.practice(null, "squash"));
-            case 1912 -> shot(client, "28_squash");
-            case 1950 -> shot(client, "29_squash_more");
-            case 2030 -> shot(client, "30_squash_won");
-            case 2040 -> client.setScreen(FirewallScreen.practice(null, "honeypot"));
-            case 2075 -> shot(client, "31_honeypot");
-            case 2110 -> shot(client, "32_honeypot_more");
-            case 2170 -> shot(client, "33_honeypot_won");
-            case 2180 -> {
-                // A fight lost: nothing played until the fuse burns out.
-                FirewallScreen lose = FirewallScreen.practice(null, "squash");
-                client.setScreen(lose);
-            }
+            case 1530 -> shot(client, "22_fight_boot");
+            case 1570 -> shot(client, "23_fight");
+            case 1660 -> shot(client, "24_fight_result");
+            case 1700 -> client.setScreen(FirewallScreen.practice(null, "filter"));
+            case 1726 -> shot(client, "25_filter_boot");
+            case 1762 -> shot(client, "26_filter");
+            case 1820 -> shot(client, "27_filter_more");
+            case 1890 -> client.setScreen(FirewallScreen.practice(null, "trace"));
+            case 1930 -> shot(client, "28_trace");
+            case 1941 -> shot(client, "29_trace_rules");
+            case 1985 -> shot(client, "30_trace_won");
+            case 1995 -> client.setScreen(FirewallScreen.practice(null, "sweep"));
+            case 2050 -> shot(client, "31_sweep");
+            case 2090 -> shot(client, "32_sweep_more");
+            case 2260 -> shot(client, "33_sweep_won");
+            case 2270 -> client.setScreen(FirewallScreen.practice(null, "filter"));
             case 2370 -> shot(client, "34_lost");
             case 2380 -> client.scheduleStop();
             default -> {
@@ -223,11 +222,8 @@ public class SpyDemo implements ClientModInitializer {
             double scale = client.getWindow().getScaleFactor();
             org.lwjgl.glfw.GLFW.glfwSetCursorPos(client.getWindow().getHandle(), aim[0] * scale, aim[1] * scale);
         }
-        if (game.game().equals("honeypot")) {
-            if (tick % 5 == 0) {
-                game.demoTurnNext();
-            }
-        } else {
+        // Practice traces wait a beat so the route shows before the rules go down.
+        if (!game.game().equals("trace") || tick > 1935 || tick < 1700) {
             game.demoMove();
         }
     }

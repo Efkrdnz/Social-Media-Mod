@@ -44,7 +44,7 @@ public final class HackOverlay {
             Hud.vignette(ctx, Hud.VIGNETTE_DARK, w, h, 0xB0FFFFFF);
         }
         // While fighting back, the game says it all.
-        if (!(client.currentScreen instanceof FirewallScreen)) {
+        if (!(client.currentScreen instanceof FirewallFight)) {
             drawIntrusion(ctx, client, w, h);
             drawOverheat(ctx, client, w, h);
         }

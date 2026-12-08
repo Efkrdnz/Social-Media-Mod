@@ -29,6 +29,8 @@ public final class SpyConfig {
     public boolean firewallGames = true;
     /** Seconds a phone that threw a hacker out can't be hacked by anyone. */
     public double firewallLockoutSeconds = 60;
+    /** Also deal the old arcade-style firewall games (Brick it up, Squash, Honeypot), kept in a stash. */
+    public boolean firewallArcade = false;
     /** Minutes a hijacked camera or tapped MinePro stays yours. */
     public double accessMinutes = 3;
     /** Minutes a jammed camera shows only static and sends no alerts. */
