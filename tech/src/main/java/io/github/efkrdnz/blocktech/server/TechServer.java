@@ -139,7 +139,10 @@ public final class TechServer {
             entry.addProperty("x", device.pos.getX());
             entry.addProperty("y", device.pos.getY());
             entry.addProperty("z", device.pos.getZ());
-            DeviceBlockEntity block = loaded(player, device, DeviceBlockEntity.class);
+            // A printer works from anywhere, so its chunk is loaded if it has to be.
+            DeviceBlockEntity block = device.type == TechData.Type.PRINTER
+                    ? reach(player, device, PrinterBlockEntity.class)
+                    : loaded(player, device, DeviceBlockEntity.class);
             entry.addProperty("online", block != null);
             if (block instanceof SecurityCameraBlockEntity camera) {
                 entry.addProperty("facing", camera.getCachedState().get(SecurityCameraBlock.FACING).asString());
@@ -176,7 +179,7 @@ public final class TechServer {
 
     private static JsonObject print(ServerPlayerEntity player, TechData data, JsonObject args) {
         Device device = owned(player, data, args);
-        PrinterBlockEntity printer = loaded(player, device, PrinterBlockEntity.class);
+        PrinterBlockEntity printer = reach(player, device, PrinterBlockEntity.class);
         if (printer == null) {
             throw new Refused("printer_offline");
         }
@@ -251,6 +254,21 @@ public final class TechServer {
             return null;
         }
         return type.isInstance(world.getBlockEntity(device.pos)) ? type.cast(world.getBlockEntity(device.pos)) : null;
+    }
+
+    /**
+     * The device's block entity, loading its chunk if nobody is near it. Printers are used from
+     * far away; a chunk that isn't loaded is not the same as a printer that is gone.
+     */
+    @Nullable
+    private static <T extends DeviceBlockEntity> T reach(ServerPlayerEntity player, Device device, Class<T> type) {
+        ServerWorld world = player.getServer().getWorld(device.dimension);
+        if (world == null || !world.getWorldBorder().contains(device.pos)) {
+            return null;
+        }
+        world.getChunk(device.pos.getX() >> 4, device.pos.getZ() >> 4);
+        var block = world.getBlockEntity(device.pos);
+        return type.isInstance(block) ? type.cast(block) : null;
     }
 
     private static <T> T require(@Nullable T device) {
