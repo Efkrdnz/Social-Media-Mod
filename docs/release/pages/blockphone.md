@@ -88,7 +88,7 @@ BlockPhone is the base. Add what you want:
 - **[BlockBank](<link: BlockBank>)**: a bank account in emeralds, ATMs, and paying villagers with your phone.
 - **[BlockCasino](<link: BlockCasino>)**: blackjack and roulette with your friends. Needs BlockBank.
 
-**Modders:** any mod can add its own app, with a screen, a view on the phone in hand, badges, notifications and a settings page. See the guide and the example app: `<link: docs/ADDONS.md>`.
+**Modders:** any mod can add its own app, with a screen, a view on the phone in hand, badges, notifications and a settings page. Follow the [step-by-step tutorial](https://github.com/Efkrdnz/Social-Media-Mod/blob/claude/zealous-babbage-ibui1j/docs/TUTORIAL.md), then [share your add-on](https://github.com/Efkrdnz/Social-Media-Mod/blob/claude/zealous-babbage-ibui1j/docs/COMMUNITY_ADDONS.md).
 
 ## FAQ
 
