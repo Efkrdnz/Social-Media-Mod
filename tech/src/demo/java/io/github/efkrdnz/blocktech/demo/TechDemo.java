@@ -128,18 +128,24 @@ public class TechDemo implements ClientModInitializer {
                 print = new PrintScreen(null);
                 client.setScreen(print);
             }
+            case 418 -> shot(client, "9_print_empty");
             case 420 -> print.choose(newestPhoto(), 2);
             case 470 -> shot(client, "9_print");
             case 475 -> print.printNow();
-            case 500 -> shot(client, "10_printed");
-            case 505 -> {
+            case 491 -> shot(client, "10_printing");
+            case 510 -> shot(client, "10_printed");
+            case 511 -> print.mouseScrolled(client.getWindow().getScaledWidth() / 2.0, client.getWindow().getScaledHeight() / 2.0, 0, -8);
+            case 515 -> shot(client, "10_printer_card");
+            case 516 -> print.nextPrinter();
+            case 520 -> shot(client, "10_other_printer");
+            case 521 -> {
                 client.setScreen(null);
                 server.execute(() -> hangPoster(server, self));
             }
-            case 540 -> shot(client, "11_poster");
-            case 545 -> client.setScreen(new io.github.efkrdnz.blocktech.client.CameraSettingsScreen(
+            case 549 -> shot(client, "11_poster");
+            case 551 -> client.setScreen(new io.github.efkrdnz.blocktech.client.CameraSettingsScreen(
                     new CamerasScreen(null), TechClient.cameras().get(0)));
-            case 565 -> shot(client, "12_settings");
+            case 567 -> shot(client, "12_settings");
             case 570 -> {
                 client.setScreen(null);
                 server.execute(() -> mineProScene(server, self));
@@ -218,6 +224,13 @@ public class TechDemo implements ClientModInitializer {
         PrinterBlockEntity printer = (PrinterBlockEntity) world.getBlockEntity(printerPos);
         printer.addPaper(32);
         printer.addInk(4);
+        // A second printer far away, out of loaded chunks, nearly empty.
+        BlockPos cabin = o.add(600, 0, 0);
+        world.setBlockState(cabin, TechBlocks.PRINTER.getDefaultState().with(PrinterBlock.FACING, Direction.NORTH));
+        name(world, cabin, self, TechData.Type.PRINTER, "Cabin printer");
+        PrinterBlockEntity cabinPrinter = (PrinterBlockEntity) world.getBlockEntity(cabin);
+        cabinPrinter.addPaper(2);
+        cabinPrinter.addInk(1);
 
         VillagerEntity villager = EntityType.VILLAGER.create(world);
         villager.refreshPositionAndAngles(o.add(0, 0, 3).toCenterPos().add(0, -0.5, 0), 180, 0);

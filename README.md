@@ -133,7 +133,9 @@ BlockTech is a separate mod (`tech/`) that needs BlockPhone. It adds two blocks 
 
 The camera's new aim is saved on the block, so the head visibly turns in the world for everyone. A camera's settings (the gear icon) let you rename it and turn **motion alerts** on or off. With alerts on, your phone gets a notification when a monster or another player walks into its view, at most once every 30 seconds per camera. You show up on your own cameras like anyone else. Feeds work while you're within render distance of the camera; further away they show "No signal".
 
-**Printer** (paper over iron, redstone and iron). Use paper on it to load paper, and ink sacs or black dye to add ink (8 ink per item). In the **Print** app, pick a printer, a photo from the Gallery, and a size: 1×1, 2×1 or 2×2 maps. Then press Print. The phone converts the photo to map colours (with dithering) and shows a preview. The printer pushes out locked maps that you can hold or put in item frames; each piece is labelled, for example "Photo (top left)". Each map uses one paper and one ink, and creative players print for free.
+**Printer** (paper over iron, redstone and iron). Use paper on it to load paper, and ink sacs or black dye to add ink (8 ink per item). Open the **Print** app and tap the photo frame to choose a photo from the Gallery, then tap a size tile: 1×1, 2×1 or 2×2 maps. The phone converts the photo to map colours (with dithering) and shows the result in the frame. Below it, the printer card shows the printer's status (Ready, Low on paper, Needs ink, and so on) and paper and ink gauges that mark how much this print will use. If you own more than one printer, flip between them with the ‹ › arrows; the app picks a printer that's ready for you. Printers are found wherever they are, even when they're far away in unloaded chunks.
+
+The Print button stays pinned at the bottom of the screen. Press it and the phone plays a short printing animation, then tells you where your maps are waiting. The printer pushes out locked maps that you can hold or put in item frames; each piece is labelled, for example "Photo (top left)". Each map uses one paper and one ink, and creative players print for free.
 
 Only the person who placed a camera or printer sees it on their phone and can control it.
 
@@ -141,6 +143,8 @@ Only the person who placed a camera or printer sees it on their phone and can co
 ![Live feed from a wall camera](docs/images/blocktech/feed.png)
 ![Live feed from a ceiling camera](docs/images/blocktech/feed_ceiling.png)
 ![Print app](docs/images/blocktech/print_app.png)
+![Printing](docs/images/blocktech/print_printing.png)
+![Switching to a printer that is low on paper](docs/images/blocktech/print_printer.png)
 ![A printed 2×2 poster in item frames](docs/images/blocktech/poster.png)
 
 ### MinePro action camera
