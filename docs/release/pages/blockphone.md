@@ -23,6 +23,8 @@ Every player gets a free phone the first time they join a world.
 
 Zoom with the mouse wheel, flip to selfie mode (arm held out, turn your head to move the phone around you), cycle filters and use the flash at night. Every photo remembers when and where it was taken, the biome and more.
 
+![Taking a selfie](media/P9.gif)
+
 Press **B** for video: upright 9:16 for Reels, TikTok and Shorts, or sideways 16:9. Videos are 30 fps, up to 720p, with the game's sound and your microphone, and play back right in the Gallery.
 
 ![Filming a video](media/P3.gif)

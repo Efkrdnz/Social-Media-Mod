@@ -101,6 +101,22 @@ public class PhoneFilm implements ClientModInitializer {
 
     /** Taps the first picture of the gallery open now. */
     private static void tapFirstInGallery(int ticks) {
+        Film.waitUntil(() -> MinecraftClient.getInstance().currentScreen
+                instanceof io.github.efkrdnz.blockphone.client.gallery.GalleryScreen, 100);
+        Film.waitTicks(8);
+        tapFirstCell(ticks);
+        Film.waitTicks(6);
+        // Once more if the first tap landed while the gallery was still loading.
+        Film.then(c -> {
+            if (c.currentScreen instanceof io.github.efkrdnz.blockphone.client.gallery.GalleryScreen) {
+                System.out.println("FILM gallery tap again");
+                tapFirstCell(4);
+            }
+            return true;
+        });
+    }
+
+    private static void tapFirstCell(int ticks) {
         PhoneSteps.tapAt(c -> {
             Object gallery = c.currentScreen;
             int x = (int) Film.invoke(gallery, "cellX", new Class<?>[] {int.class}, 0);
@@ -205,20 +221,24 @@ public class PhoneFilm implements ClientModInitializer {
     /** P3: B for upright video, film a horse galloping up the street, stop, and play it in the Gallery. */
     private static void p3() {
         net.minecraft.entity.passive.HorseEntity[] horse = {null};
-        streetScene(3000L, server -> {
+        streetScene(3000L, server -> { });
+        // Once the world is loaded: a horse spawned earlier can be lost in a chunk reload.
+        Film.server(server -> {
             var world = server.getOverworld();
             for (var v : world.getEntitiesByClass(net.minecraft.entity.passive.MerchantEntity.class,
                     new net.minecraft.util.math.Box(Scenes.streetBlock).expand(40), e -> true)) {
                 v.discard();
             }
-            var dir = Scenes.streetDir;
-            var at = Scenes.streetStart.add(dir.getOffsetX() * 16, 0, dir.getOffsetZ() * 16);
+            var start = horseAt(13, -1.6);
             var h = net.minecraft.entity.EntityType.HORSE.create(world);
-            h.refreshPositionAndAngles(at.x, Math.floor(Scenes.streetStart.y), at.z, dir.getOpposite().asRotation(), 0);
+            h.refreshPositionAndAngles(start.x, start.y, start.z, Scenes.streetDir.getOpposite().asRotation(), 0);
             h.setVariant(net.minecraft.entity.passive.HorseColor.CHESTNUT);
-            world.spawnEntity(h);
+            h.setAiDisabled(true);
+            boolean spawned = world.spawnEntity(h);
             horse[0] = h;
+            System.out.println("FILM horse spawned " + spawned + " at " + h.getPos());
         });
+        Film.waitTicks(20);
         Film.record("P3");
         Film.waitTicks(12);
         openCamera();
@@ -226,25 +246,47 @@ public class PhoneFilm implements ClientModInitializer {
         Film.key(GLFW.GLFW_KEY_B);
         Film.waitTicks(20);
         shoot();
-        Film.server(server -> {
-            var dir = Scenes.streetDir;
-            var side = dir.rotateYClockwise();
-            var to = Scenes.streetStart.add(dir.getOffsetX() * 3 + side.getOffsetX() * 2.5, 0,
-                    dir.getOffsetZ() * 3 + side.getOffsetZ() * 2.5);
-            horse[0].getNavigation().startMovingTo(to.x, to.y, to.z, 2.6);
-        });
-        Film.look(() -> Scenes.streetDir.asRotation() + 12, 8, 60);
-        Film.waitTicks(10);
+        Film.waitTicks(4);
+        // The horse gallops up the street and past on the left; the camera follows it.
+        int steps = 48;
+        Film.look(() -> Scenes.streetDir.asRotation() - 6, 6, 4);
+        Film.look(() -> Scenes.streetDir.asRotation() - 14, 12, steps);
+        for (int i = 1; i <= steps; i++) {
+            double t = i / (double) steps;
+            Film.server(server -> {
+                var at = horseAt(13 - 8.5 * t, -1.6 - 1.2 * t);
+                // Look it up again: the chunk may have reloaded since, making a new horse object.
+                if (!(server.getOverworld().getEntity(horse[0].getUuid()) instanceof net.minecraft.entity.passive.HorseEntity h)) {
+                    System.out.println("FILM horse lost");
+                    return;
+                }
+                float yaw = (float) Math.toDegrees(Math.atan2(-(at.x - h.getX()), at.z - h.getZ()));
+                h.setYaw(yaw);
+                h.setBodyYaw(yaw);
+                h.setHeadYaw(yaw);
+                h.updatePositionAndAngles(at.x, at.y, at.z, yaw, 0);
+            });
+            Film.waitTicks(1);
+        }
+        Film.waitTicks(8);
         shoot();
         Film.waitTicks(20);
         Film.key(GLFW.GLFW_KEY_G);
-        Film.waitTicks(15);
         Film.moveTo(c -> new double[] {c.getWindow().getScaledWidth() * 0.6, c.getWindow().getScaledHeight() * 0.75}, 0);
         Film.showPointer(true);
         tapFirstInGallery(10);
         Film.showPointer(false);
         Film.waitTicks(90);
         Film.quit();
+    }
+
+    /** A point on the street: blocks ahead of the start, and to the right (negative: left). */
+    private static net.minecraft.util.math.Vec3d horseAt(double ahead, double aside) {
+        var dir = Scenes.streetDir;
+        var side = dir.rotateYClockwise();
+        return Scenes.streetStart.add(dir.getOffsetX() * ahead + side.getOffsetX() * aside, 0,
+                dir.getOffsetZ() * ahead + side.getOffsetZ() * aside).withAxis(net.minecraft.util.math.Direction.Axis.Y,
+                Math.floor(Scenes.streetStart.y));
     }
 
     private static void giveBasics(net.minecraft.server.network.ServerPlayerEntity player) {
