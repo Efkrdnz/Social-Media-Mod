@@ -4,7 +4,7 @@ This is the reference. New to it? Start with the step-by-step [tutorial](TUTORIA
 
 Any Fabric mod can add apps to the phone. Players find them in the phone's **App Store**, where they choose which apps are on their home screen. The App Store only lists apps from mods that are installed: it does not download anything.
 
-A complete, working example is in [`example-app/`](../example-app): the **Pinger** app, with a screen, a view for the phone in hand, a badge, notifications, a settings page and a wallpaper. Run it with `./gradlew :example-app:runClient`.
+A complete, working example is in [`example-app/`](https://github.com/Efkrdnz/Social-Media-Mod/tree/claude/zealous-babbage-ibui1j/example-app): the **Pinger** app, with a screen, a view for the phone in hand, a badge, notifications, a settings page and a wallpaper. Run it with `./gradlew :example-app:runClient`.
 
 ## Setup
 

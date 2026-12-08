@@ -47,7 +47,7 @@ Unzip it, open the folder in IntelliJ, and let Gradle finish importing.
 
 The template made a main class (`CoinFlip.java` or similar). Delete what's inside: you will write your own below.
 
-> **Shortcut**: the repository has a complete example add-on in [`example-app/`](../example-app), the **Pinger** app. It already has everything this tutorial adds, plus an app settings page and a wallpaper. You can copy that folder and rename things instead of starting from the template. The example's code is CC0: use it however you like.
+> **Shortcut**: the repository has a complete example add-on in [`example-app/`](https://github.com/Efkrdnz/Social-Media-Mod/tree/claude/zealous-babbage-ibui1j/example-app), the **Pinger** app. It already has everything this tutorial adds, plus an app settings page and a wallpaper. You can copy that folder and rename things instead of starting from the template. The example's code is CC0: use it however you like.
 
 ## 3. Add BlockPhone
 
@@ -360,7 +360,7 @@ The [API reference](ADDONS.md) lists everything, with short notes. These are the
 
 **App Store page.** Add screenshots: PNGs in `assets/<mod id>/textures/gui/app_screenshots/<app name>/`, about 140 pixels wide and upright. They show on your app's page in the order of their file names.
 
-**A settings page.** Call `.settings(parent -> new MySettingsScreen(parent))` on the builder and your app gets its own page in Settings > Apps. [`PingerSettingsScreen`](../example-app/src/main/java/io/github/efkrdnz/blockphone/example/PingerSettingsScreen.java) is a short example.
+**A settings page.** Call `.settings(parent -> new MySettingsScreen(parent))` on the builder and your app gets its own page in Settings > Apps. [`PingerSettingsScreen`](https://github.com/Efkrdnz/Social-Media-Mod/blob/claude/zealous-babbage-ibui1j/example-app/src/main/java/io/github/efkrdnz/blockphone/example/PingerSettingsScreen.java) is a short example.
 
 **Wallpapers.** You don't need any code: put PNGs in `assets/<mod id>/textures/gui/wallpaper/` and name them in your language file with `wallpaper.<mod id>.<file name>`. About 72×120 pixels works well. A resource pack can add wallpapers the same way.
 
@@ -372,8 +372,8 @@ The [API reference](ADDONS.md) lists everything, with short notes. These are the
 
 **Data that belongs to a world.** Coin Flip forgets everything when the game closes, and every player has their own coin. Apps like a shared message board, a shop or a bank need the **server**: it keeps the data in the world's save, and every player sees the same thing. The add-ons in this repository all work this way, and their code is a good place to start:
 
-- [`BankData`](../bank/src/main/java/io/github/efkrdnz/blockbank/server/BankData.java) keeps data in the world save with Minecraft's `PersistentState`.
-- [`BankPayloads`](../bank/src/main/java/io/github/efkrdnz/blockbank/net/BankPayloads.java) and [`BankClient`](../bank/src/main/java/io/github/efkrdnz/blockbank/client/BankClient.java) send requests from the phone to the server and answers back, with Fabric's networking API.
+- [`BankData`](https://github.com/Efkrdnz/Social-Media-Mod/blob/claude/zealous-babbage-ibui1j/bank/src/main/java/io/github/efkrdnz/blockbank/server/BankData.java) keeps data in the world save with Minecraft's `PersistentState`.
+- [`BankPayloads`](https://github.com/Efkrdnz/Social-Media-Mod/blob/claude/zealous-babbage-ibui1j/bank/src/main/java/io/github/efkrdnz/blockbank/net/BankPayloads.java) and [`BankClient`](https://github.com/Efkrdnz/Social-Media-Mod/blob/claude/zealous-babbage-ibui1j/bank/src/main/java/io/github/efkrdnz/blockbank/client/BankClient.java) send requests from the phone to the server and answers back, with Fabric's networking API.
 - Check everything on the server: never trust a number the client sends you.
 
 A mod like this must be installed on the server too: set `"environment": "*"` in `fabric.mod.json`, add a `main` entrypoint for the server side, and say so on your mod's page. Test it on a dedicated server, not only in single player.
