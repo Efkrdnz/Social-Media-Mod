@@ -1,6 +1,6 @@
 # YouTube video: script and footage plan
 
-A showcase of all six mods, about 9 minutes. It opens with four quick fake-outs. Each looks like something real: a phone scrolling Shorts, a TikTok, a CCTV clip, a phone call. Each is then revealed to be happening inside Minecraft. Then the video walks through each mod and ends with a twist that loops back to the start.
+A showcase of all six mods, about 9 minutes. It opens on a Discord call: you're scrolling Shorts while you share your screen, your friend joins, and you show them it's been Minecraft all along. Their real reaction sells it. The call then moves into the game, and ends with a satellite strike. After that the video walks through each mod (two of them open with a reveal of their own) and ends with a twist that loops back to the start.
 
 **The idea in one line**: *"Everything you just saw happened inside Minecraft."*
 
@@ -21,58 +21,74 @@ Don't say "iPhone" or show Apple, Google, TikTok or Instagram logos in the thumb
 
 ---
 
-## Cold open: the four fake-outs (0:00 to 0:50)
+## Cold open: the Discord call (0:00 to 0:40)
 
-The rule for every fake-out: **show it big enough that the viewer believes it, hold one beat too long, then pull back.** No voiceover until the reveal. Use the real sounds (taps, the phone's click, the ringtone) so it feels like a phone.
+One continuous story that keeps escalating: Shorts on a PC → it's Minecraft → a call inside the game → a satellite strike. **Your friend doesn't see the mod before the call.** You get one take of their real reaction, so only your lines are scripted. Theirs aren't.
 
-### 1. Doomscrolling (0:00 to 0:12)
+### The beats
 
-| | |
-|---|---|
-| **We see** | A vertical feed (YouTube Shorts or Instagram Reels) filling the screen, flicking through 3 or 4 videos. It looks like screen-recording a real phone. |
-| **Reveal** | Press **Escape**. The Browser shrinks from full screen back into the phone in the Minecraft hand, still playing. The player is walking down a village street, scrolling with the arrow keys. A villager walks past. |
-| **Sound** | The Short's audio, then Minecraft's ambient sound and footsteps fade in on the reveal. |
-| **On screen** | Nothing, or a tiny caption: *"wait…"* |
-| **How to film** | One continuous take. Open the Browser upright on Shorts/Reels and scroll a few. Press Escape: the phone zooms back into your hand by itself, that's the reveal. Keep walking and press Down to flick one more Reel in hand. In the edit, start the clip on the full-screen part so nothing gives it away. |
+| Time | What the viewer sees | Sound |
+|---|---|---|
+| **0:00** | A Discord call. Your stream fills most of the frame: YouTube Shorts in a desktop browser, upright videos with black bars either side. You scroll. Your friend's avatar lights up as they join. | Discord's join sound, the Short's audio (quiet) |
+| **0:02** | | **Friend**: "Oh, are you doomscrolling?" |
+| **0:04** | One more scroll. | **You**: "Yeah." |
+| **0:07** | You stop on a Short. | **You**: "Wait. Let me show you something." |
+| **0:08** | **The reveal.** You press Escape: the page zooms down into a phone in a Minecraft hand. The Short is still playing on it. You're standing on a village street. You start walking and flick to the next Short with the arrow keys. | Minecraft ambience and footsteps fade in |
+| **0:10** | Cut to your friend's side if they recorded it, or stay on your stream. | **Friend**: "Wait, WHAT?" (whatever they really say; keep it all) |
+| **0:13** | You keep walking and scrolling, a villager walks past. | **You**: "It's a phone. In Minecraft." **Friend**: (reaction) |
+| **0:16** | | **Friend**: "Send me that." **You**: "Join the server." |
+| **0:18** | Jump cut, caption *two minutes later*. You're in the game. Discord's leave sound as you both drop the call. A second of silence. | Discord's leave sound |
+| **0:21** | Your phone rings in your hand: the call screen shows your friend's name. You press Y. | The **Marimba** ringtone |
+| **0:24** | You on the in-game call. | **You**: "Wait, how are you calling me *in the game*?" **Friend** (through the phone): "Look up." |
+| **0:27** | A red ring lights up on the ground around you. A beam comes down from the sky. The warning card counts down; the beeps speed up. You run. | Beeping, faster |
+| **0:33** | Impact. Cut to the crater from high above, smoking, with you standing at the edge. | Explosion, then silence |
+| **0:36** | | **Friend** (through the phone): "Yeah, it does that too." |
+| **0:38** | Hard cut to black. | **VO**: "Everything you just saw happened inside Minecraft." |
 
-### 2. "Filmed on my phone" (0:12 to 0:24)
+### How to set it up
 
-| | |
-|---|---|
-| **We see** | A shaky, upright phone video: a horse galloping up a village street towards the camera, filmed by someone walking. It looks like a real phone video, with the red timer counting up. |
-| **Reveal** | Cut to third person: it's a Minecraft player holding the phone up, filming the horse. They stop, open the video in the Gallery, tap **Post → TikTok**. The Browser opens TikTok with the video ready to upload. |
-| **On screen** | *"filmed in Minecraft."* … *"posted from Minecraft."* |
-| **How to film** | Two passes of the same moment: (a) film the horse with the phone's camera in upright video mode (that MP4 is the first shot, from `.minecraft/blockphone/videos/`); (b) a friend films you doing it, in third person, or you do it again with F5. Then the Gallery and the Post button, recorded with OBS. Post it for real to your account if you like: the posted TikTok can be a callback at the end. |
+**The "PC browser" shot (0:00 to 0:08)**
 
-### 3. CCTV (0:24 to 0:38)
+- In the game, open the Browser, press the **monitor** button (the computer version of sites) and turn the tab **sideways**. It now fills the whole window. Open YouTube Shorts: on the desktop site they play upright with black bars, which is exactly what scrolling Shorts on a PC looks like. Scroll with the mouse wheel.
+- In Discord, **Go Live** and share your **entire screen**, not the Minecraft window. If you share the window, Discord labels the stream "Minecraft" and spoils it.
+- In Discord, turn off **Settings → Activity Privacy → Share your detected activities**, so your friend doesn't see "Playing Minecraft" next to your name. Close any overlay (Discord's, Steam's, your GPU's) that would pop up over the game.
+- Keep Discord's stream tile at its normal size, not full screen. Big enough to see Shorts, small enough that the Browser's top bar (drawn in the phone's own style, not Chrome's) doesn't stand out.
+- **Test it on someone else first**: share your screen with a different friend for ten seconds and ask what they think you're doing.
 
-| | |
-|---|---|
-| **We see** | Grainy security-camera footage at night: someone sneaking into a house and opening a chest. The camera slowly pans to follow them. |
-| **Reveal** | The camera feed is on the phone, held sideways in the Minecraft hand. The owner watches, the phone buzzes with a **motion alert**. Then a third player (the hacker) is seen looking at the camera from outside, presses **G**. Hack mode, self-destruct. The camera beeps... and blows a hole in the wall. |
-| **On screen** | *"he didn't know it was hacked."* |
-| **How to film** | Needs 3 players (owner, thief, hacker), or 2 if the owner is also the thief's camera. Film the feed first in the Cameras app (press **R** in the feed to record it to the Gallery: that recording is the clean "CCTV" shot without the phone around it). Then the reveal from the owner's screen with OBS, then the explosion from the hacker's screen. |
+**The handoff to the game (0:16 to 0:24)**
 
-### 4. The call (0:38 to 0:50)
+- Have the server already running, with the mods, and your friend's game ready to join (installed, on the same pack). The two minutes are cut out anyway.
+- Your friend needs a phone and you in **Messages** (anyone who has joined the world once). Have them join the world once before the call so you're in their contacts. They then call you from your chat with the phone button.
+- Set your ringtone to **Marimba** beforehand (Settings → Ringtone). It's the most phone-like.
 
-| | |
-|---|---|
-| **We see** | Black screen. A phone ringtone (the **Marimba** one). Then a voice: *"…yo. Are you outside right now?"* |
-| **Reveal** | Fade up: it's the in-game call screen; the player answers with **Y**. *"Look up."* A red ring appears on the ground around them, a beam comes down from the sky, the countdown beeps faster. They run. **Satellite strike.** Cut to the crater from above. |
-| **Then** | Hard cut to black, title card. VO: **"Everything you just saw happened inside Minecraft."** |
-| **How to film** | Two players in voice call (real voices through the phone). The friend aims the strike from GhostNet's map. Film the victim's screen with OBS. Get a second angle of the crater from high up (spectator mode or a tower). |
+**The strike (0:24 to 0:36)**
 
----
+- Your friend carries a **Satellite Uplink**, opens GhostNet → **Open the map**, aims at where you're standing and presses **Fire** right after "Look up". The beam takes 6 seconds to land; that's your run.
+- Do it in an open field near the village, never in the village (it leaves a crater). **Back up the world** before you try it, so you can do it again.
+- The uplink then recharges for 10 minutes. For retakes, set `strikeCooldownMinutes` to 0 in `config/spytech.json` on the server.
+- For the crater shot, a third player in spectator mode (or you, after the take) films it from high up.
+
+### Who records what
+
+| Who | Records | Why |
+|---|---|---|
+| **You** | OBS: your **whole screen** (the game, at 1080p 60) plus **Discord's audio on its own track** and **your mic on another**. | The main angle, and clean voices to mix. |
+| **You** | OBS: also a **window capture of Discord** (a second scene or source recorded at the same time, or OBS's *Source Record* plugin). | The "Discord call" framing for 0:00 to 0:08. |
+| **Friend** | OBS: their screen and mic, from before they join the call to the end. | Their face or screen at "Wait, WHAT?", and their side of the strike (they see you run on the map). |
+
+In the edit: start on your Discord capture (0:00 to 0:07). At the reveal, zoom into the stream tile and cross-fade to your clean game capture, so the zoom into the hand plays at full quality. Use your friend's recording for their reaction.
+
+**Before you publish**: ask your friend if it's fine to use their voice. Blur their Discord name and avatar if they'd rather not be shown. Mute the audio of other people's Shorts, or scroll through your own uploads.
 
 ## Main video
 
 Voiceover (VO) is written to be said quickly and casually. *Italics* are on-screen text. Keep each feature to one or two shots: show it, say it, move on.
 
-### Title card (0:50 to 0:55)
+### Title card (0:40 to 0:45)
 
 *BlockPhone*, then the phone icon. One beat of music.
 
-### Part 1: The phone (0:55 to 2:30)
+### Part 1: The phone (0:45 to 2:30)
 
 > **VO**: So, I made a phone for Minecraft. Not a phone *texture*. A phone. Its screen is live in your hand while you walk, so here's a minimap… *(Maps in hand, walking)* …and here's the whole map of everywhere you've been, where I can save my base. *(big phone, Maps, + Home)*
 
@@ -96,6 +112,15 @@ Voiceover (VO) is written to be said quickly and casually. *Italics* are on-scre
 
 ### Part 3: The real internet (3:45 to 5:00)
 
+**Opens with a reveal: "filmed on my phone".**
+
+| | |
+|---|---|
+| **We see** | A shaky, upright phone video: a horse galloping up a village street towards the camera, filmed by someone walking, the red timer counting up. It looks like a real phone video. |
+| **Reveal** | Cut to third person: it's you, holding the phone up in Minecraft. You stop filming, open the video in the Gallery and tap **Post → TikTok**. The Browser opens TikTok with the video ready to upload. |
+| **On screen** | *"filmed in Minecraft."* … *"posted from Minecraft."* |
+| **How to film** | Film the horse with the phone's camera in upright video mode (that MP4, from `.minecraft/blockphone/videos/`, is the first shot). Then do it again with a friend filming you, or with F5, for the third-person angle, and record the Gallery and Post with OBS. Post it for real if you like: it can be the ending. |
+
 > **VO**: And remember the start? That wasn't fake. The Browser is real Chrome, on the phone. *(open Browser, search, the page loads)* Sites get their phone versions… *(scroll a site upright)* …turn it sideways for video… *(rotate, a video fills the screen)* …and it keeps playing in your hand while you play. *(Escape, walk with the video in hand)*
 
 > **VO**: Right-click any picture to save it to your phone's Gallery… *(save a picture; then use it as wallpaper or draw on it)* …and the other way round: post your Minecraft clips straight to TikTok or Instagram without leaving the game. *(Post → TikTok, the upload page with the file)*
@@ -112,11 +137,20 @@ Voiceover (VO) is written to be said quickly and casually. *Italics* are on-scre
 
 ### Part 5: Spy Tech (6:15 to 7:45)
 
+**Opens with a reveal: CCTV.**
+
+| | |
+|---|---|
+| **We see** | Grainy security-camera footage at night: someone sneaks into a house and opens a chest. The camera slowly pans to follow them. |
+| **Reveal** | It's the owner, watching on the phone held sideways in their hand. The phone chimes with a **motion alert**. Then a third player, outside, looks at the camera and presses **G**: hack mode, self-destruct. The camera beeps… and blows a hole in the wall. |
+| **On screen** | *"he didn't know it was hacked."* |
+| **How to film** | Three players (owner, thief, hacker), at night. Record the feed first: press **R** inside the Cameras app's feed to film it to the Gallery, which gives the clean "CCTV" shot without the phone around it. Then the owner's screen with OBS, then the explosion from the hacker's screen. |
+
 > **VO**: Now, every phone comes with a Security app. *(Security app)* But if you find a GhostNet chip… *(use the chip: Security becomes GhostNet)* …you get hack mode. *(press G: markers on everything nearby)*
 
 > **VO**: Plant a bug on your friend's phone, and you can see through their eyes… *(X2 then Eyes)* …track them through walls… *(Track)* …make their phone ring out loud while they're hiding… *(Ring, while they hide behind a wall)* …or make it overheat. *(phone overheating card on the friend's screen; they throw it, it explodes)*
 
-> **VO**: Cameras? Hijack them, jam them, or hop from camera to camera through a whole base. *(X4)* Printers? Paper storm. *(X5)* And if you're really mad at someone… *(GhostNet map, aim, Fire)* …satellite. *(X7: the strike from the side, then the crater)*
+> **VO**: Cameras? Hijack them, jam them, or hop from camera to camera through a whole base. *(X4)* Printers? Paper storm. *(X5)* And if you're really mad at someone… *(GhostNet map, aim, Fire)* …well, you saw the start. *(X7: the strike from the side, then the crater)*
 
 > **VO**: Don't worry: you get a warning, a firewall chip shows who's hacking you, and a scan finds every bug. *(the "someone is hacking you" card; the scan result)*
 
@@ -136,7 +170,7 @@ Voiceover (VO) is written to be said quickly and casually. *Italics* are on-scre
 
 **Final twist (the loop):** the very last shot is this video's own end screen, playing on the phone in the Minecraft hand, in the in-game Browser on YouTube. Pull back to the player on the village street, who puts the phone away and walks off.
 
-*How*: upload the finished video as **unlisted** first. In the game, open it in the Browser at the end and film that with OBS. Add that shot to the edit, then upload the final video, and delete the unlisted one. If that's too much work, end on the TikTok you posted in fake-out 2, playing in the phone.
+*How*: upload the finished video as **unlisted** first. In the game, open it in the Browser at the end and film that with OBS. Add that shot to the edit, then upload the final video, and delete the unlisted one. If that's too much work, end on the TikTok you posted at the start of Part 3, playing in the phone.
 
 ---
 
@@ -146,15 +180,17 @@ Voiceover (VO) is written to be said quickly and casually. *Italics* are on-scre
 
 | # | Part | Shot | Players | Needs | Time of day | Have already |
 |---|---|---|---|---|---|---|
-| O1 | Fake-out 1 | Shorts/Reels feed full screen, Escape, the phone returns to the hand while walking | 1 | MCEF, an account on the site | Day | |
-| O2a | Fake-out 2 | Upright video of a horse galloping, from the phone's own camera | 1 | FFmpeg (downloads itself) | Day | P3 (similar) |
-| O2b | Fake-out 2 | Third person: filming the horse, then Gallery → Post → TikTok | 1 (or 2 for a filmed angle) | MCEF, TikTok account | Day | |
-| O3a | Fake-out 3 | The CCTV feed recorded with R inside the Cameras app (night, thief at the chest) | 2 | BlockTech | Night | |
-| O3b | Fake-out 3 | Owner's screen: the feed in hand, motion alert | 2 | BlockTech | Night | |
-| O3c | Fake-out 3 | Hacker's screen: G, self-destruct, the camera blows a hole in the wall | 3 | Spy Tech | Night | |
-| O4a | Fake-out 4 | The call: ring (Marimba), answer with Y, "Look up" | 2 | BlockSocial, mics | Day | S4 (similar) |
-| O4b | Fake-out 4 | The red ring and beam around the player, running, impact | 2 | Spy Tech, uplink | Day | X7 (similar) |
-| O4c | Fake-out 4 | The crater from high above | 1 | Spectator mode | Day | |
+| D1 | Cold open | Discord window capture: your stream of the sideways Browser on desktop Shorts, scrolling; the friend joins | 2 | MCEF, Discord, Shorts | Day | |
+| D2 | Cold open | Your game capture of the same moment: Escape, the zoom into the hand, walking and scrolling in hand | 2 | MCEF | Day | |
+| D3 | Cold open | Your friend's own recording of the call, for their reaction | 2 | | Day | |
+| D4 | Cold open | In game: Discord leave sound, the phone rings (Marimba), answer with Y, "Look up" | 2 | BlockSocial, mics | Day | S4 (similar) |
+| D5 | Cold open | The red ring and beam around you, running, impact | 2 | Spy Tech, uplink | Day | X7 (similar) |
+| D6 | Cold open | The crater from high above, you at the edge | 2 (or 3 with a spectator) | Spectator mode | Day | |
+| I1 | Part 3 opener | Upright video of a horse galloping, from the phone's own camera | 1 | FFmpeg (downloads itself) | Day | P3 (similar) |
+| I2 | Part 3 opener | Third person: filming the horse, then Gallery → Post → TikTok | 1 (or 2 for a filmed angle) | MCEF, TikTok account | Day | |
+| C1 | Part 5 opener | The CCTV feed recorded with R inside the Cameras app (night, thief at the chest) | 2 | BlockTech | Night | |
+| C2 | Part 5 opener | Owner's screen: the feed in hand, motion alert | 2 | BlockTech | Night | |
+| C3 | Part 5 opener | Hacker's screen: G, self-destruct, the camera blows a hole in the wall | 3 | Spy Tech | Night | |
 | 1 | Phone | Walking with the minimap in hand, then the big phone | 1 | | Day | P1 |
 | 2 | Phone | Maps: drag, + Home, the list | 1 | | Day | |
 | 3 | Phone | Camera: zoom on a villager, filters, shutter, Gallery | 1 | | Sunset | P2 |
@@ -225,7 +261,7 @@ The scripted film harness in this repository (`./gradlew :<mod>:runFilm`) can re
 **Copyright**
 
 - **Spotify**: the music you play is copyrighted, and YouTube's Content ID will claim or mute the video. Film the Spotify shot, then **mute it** in the edit and put royalty-free music under it.
-- Other people's Shorts and Reels in the fake-outs: keep each one under a few seconds, mute their audio, or use your own uploads.
+- Other people's Shorts and Reels in the cold open: keep each one under a few seconds, mute their audio, or use your own uploads.
 - Background music: YouTube Audio Library, or another licensed library.
 
 ---
@@ -236,7 +272,7 @@ The scripted film harness in this repository (`./gradlew :<mod>:runFilm`) can re
 I made a working phone for Minecraft: camera and video, Instagram-style social media, calls with your real voice, a real web browser, security cameras, hacking, satellite strikes, banking and a casino.
 
 0:00 Wait, what?
-0:55 The phone
+0:45 The phone
 2:30 Social: Blockgram, Messages, calls
 3:45 The real internet
 5:00 BlockTech: cameras, printers, MinePro
