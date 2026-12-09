@@ -6,3 +6,4 @@ exclude:
   - DESIGN.md
   - release/README.md
   - release/FOOTAGE.md
+  - release/VIDEO.md
