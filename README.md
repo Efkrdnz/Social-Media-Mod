@@ -288,7 +288,7 @@ Jars end up in `phone/build/libs/`, `social/build/libs/`, `tech/build/libs/`, `s
 ./gradlew :social:runClient
 ```
 
-This starts Minecraft with both mods. Every player gets a free phone the first time they join a world (turn this off with `/gamerule blockphoneStarterPhone false`). To make more, craft one (iron ingots around a glass pane, redstone and a copper ingot), or find it in the Tools tab. Hold it and right-click for the big phone.
+This starts Minecraft with both mods. Every player gets a free phone the first time they join a world (turn this off with `/gamerule blockphoneStarterPhone false`). To make more, craft one (iron ingots around a glass pane, redstone and a copper ingot), or find it in the BlockPhone tab of the creative inventory. Hold it and right-click for the big phone.
 
 For the bank: `./gradlew :bank:runClient`. Its in-game tests run on a headless server with `./gradlew :bank:runGametest`, and `./gradlew :bank:runDemo` plays a scripted tour that saves screenshots in `bank/build/demo/screenshots/` (it needs a display; on a server use `xvfb-run`).
 

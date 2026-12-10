@@ -330,7 +330,7 @@ Run the game from IntelliJ (the **Minecraft Client** run configuration), or from
 ./gradlew runClient
 ```
 
-Make a world. New players get a free phone; otherwise craft one, or take it from the Tools tab in creative mode.
+Make a world. New players get a free phone; otherwise craft one, or take it from the BlockPhone tab in creative mode.
 
 1. **Phone in hand**: hold the phone and press the arrow keys until **Coin Flip** is picked, then press Enter. Press Enter to flip.
 2. **Big phone**: right-click. Tap **Coin Flip** on the home screen and press **Flip!** a few times. Three of a kind in a row shows a notification, and a badge if you weren't looking.
