@@ -3,7 +3,9 @@ package io.github.efkrdnz.blocksocial.client.call;
 import com.google.gson.JsonObject;
 import io.github.efkrdnz.blockphone.client.api.PhoneNotifications;
 import io.github.efkrdnz.blockphone.client.api.PhoneRingtones;
+import io.github.efkrdnz.blockphone.client.handheld.HandheldPhone;
 import io.github.efkrdnz.blockphone.client.screen.PhoneFrame;
+import io.github.efkrdnz.blockphone.client.screen.PhoneHomeScreen;
 import io.github.efkrdnz.blockphone.client.screen.PhoneScreen;
 import io.github.efkrdnz.blockphone.sound.Ringtones;
 import io.github.efkrdnz.blocksocial.BlockSocial;
@@ -66,6 +68,12 @@ public final class Calls {
     private static boolean cancelWhenPlaced;
     private static int ticks;
     private static KeyBinding key;
+    /** The call on the phone in hand, while the big phone is put away (see {@link #showInHand}). */
+    @Nullable
+    private static CallScreen handScreen;
+    /** Whether a phone screen was open last tick: closing the phone during a call leaves it in hand. */
+    private static boolean phoneWasOpen;
+    private static State lastState = State.IDLE;
 
     private Calls() {
     }
@@ -315,6 +323,10 @@ public final class Calls {
         VideoCall.end();
         state = State.IDLE;
         id = 0;
+        if (handScreen != null) {
+            HandheldPhone.stopShowing(handScreen);
+            handScreen = null;
+        }
     }
 
     private static void tick(MinecraftClient client) {
@@ -326,6 +338,7 @@ public final class Calls {
             }
         }
         ticks++;
+        showInHand(client);
         switch (state) {
             case ENDED -> {
                 if (Util.getMeasuringTimeMs() - endedAt > ENDED_SHOWN_MS) {
@@ -350,6 +363,35 @@ public final class Calls {
         }
     }
 
+    /**
+     * The call stays on the phone in hand, live, when the phone is put away during it (and comes
+     * up there when a call starts with the phone in hand and put away), instead of the little
+     * window in the corner. Enter or right-click lifts it to the big phone again.
+     */
+    private static void showInHand(MinecraftClient client) {
+        boolean phoneOpen = client.currentScreen instanceof PhoneScreen;
+        boolean started = (state == State.INCOMING || state == State.CALLING) && lastState != state
+                && (lastState == State.IDLE || lastState == State.ENDED);
+        if (state == State.IDLE) {
+            if (handScreen != null) {
+                HandheldPhone.stopShowing(handScreen);
+                handScreen = null;
+            }
+        } else if (client.currentScreen == null && HandheldPhone.isHolding(client.player) && (phoneWasOpen || started)) {
+            if (handScreen == null) {
+                handScreen = new CallScreen(new PhoneHomeScreen());
+            }
+            HandheldPhone.showScreen(handScreen);
+        }
+        phoneWasOpen = phoneOpen;
+        lastState = state;
+    }
+
+    /** Whether the call shows on the phone in hand now (so the corner window is not needed). */
+    private static boolean inHand(MinecraftClient client) {
+        return handScreen != null && HandheldPhone.isMirroring(handScreen) && HandheldPhone.isHolding(client.player);
+    }
+
     private static void note(net.minecraft.sound.SoundEvent sound, int key, float volume) {
         MinecraftClient.getInstance().getSoundManager().play(
                 PositionedSoundInstance.master(sound, (float) Math.pow(2, (key - 12) / 12.0), volume));
@@ -371,7 +413,7 @@ public final class Calls {
 
     private static void drawHud(DrawContext ctx) {
         MinecraftClient client = MinecraftClient.getInstance();
-        if (state == State.IDLE || client.currentScreen != null || client.options.hudHidden) {
+        if (state == State.IDLE || client.currentScreen != null || client.options.hudHidden || inHand(client)) {
             return;
         }
         if (state == State.ACTIVE && VideoCall.showsVideo()) {

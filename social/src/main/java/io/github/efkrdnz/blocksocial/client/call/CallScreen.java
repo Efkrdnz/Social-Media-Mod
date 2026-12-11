@@ -47,7 +47,9 @@ public class CallScreen extends PhoneScreen {
         shrink = null;
         Calls.State state = Calls.state();
         if (state == Calls.State.IDLE) {
-            close(); // The call is over.
+            if (client != null && client.currentScreen == this) {
+                close(); // The call is over.
+            }
             return;
         }
         if (VideoCall.isVideoCall() || VideoCall.showsVideo()) {
@@ -316,7 +318,7 @@ public class CallScreen extends PhoneScreen {
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         if (button == 0 && shrink != null && mouseX >= shrink[0] && mouseX < shrink[2] && mouseY >= shrink[1] && mouseY < shrink[3]) {
             PhoneSounds.click();
-            client.setScreen(null); // The call shrinks to a little window and goes on.
+            client.setScreen(null); // The call goes on: on the phone in hand, or in a little window without it.
             return true;
         }
         if (button == 0) {

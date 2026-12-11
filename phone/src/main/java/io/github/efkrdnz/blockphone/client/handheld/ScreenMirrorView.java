@@ -31,8 +31,8 @@ import org.lwjgl.opengl.GL11;
  * to use it, and closing that puts it back in the hand, where it was.
  */
 final class ScreenMirrorView extends LiveHandheldView {
-    /** How often the app is drawn again, in milliseconds: ten times a second is plenty to watch. */
-    private static final long REDRAW_MS = 100;
+    /** How often the app is drawn again, in milliseconds: twenty times a second, smooth enough for a call. */
+    private static final long REDRAW_MS = 50;
 
     private static SimpleFramebuffer window;
 

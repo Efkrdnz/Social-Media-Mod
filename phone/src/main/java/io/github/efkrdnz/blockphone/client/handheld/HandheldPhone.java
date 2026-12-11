@@ -308,6 +308,24 @@ public final class HandheldPhone {
         }
     }
 
+    /**
+     * Shows a big-phone screen on the phone in hand, small and live, as an app without a hand view
+     * shows: right-click or Enter lifts the phone to use it, and Escape there puts it back.
+     */
+    public static void showScreen(PhoneScreen screen) {
+        if (!isMirroring(screen)) {
+            closeView();
+            view = new ScreenMirrorView(screen);
+        }
+    }
+
+    /** Takes a screen shown by {@link #showScreen} off the phone in hand, back to the home screen. */
+    public static void stopShowing(Screen screen) {
+        if (isMirroring(screen)) {
+            closeView();
+        }
+    }
+
     /** Whether this screen is the app shown on the phone in hand (opened there, used on the big phone). */
     public static boolean isMirroring(Screen screen) {
         return view instanceof ScreenMirrorView mirror && mirror.screen() == screen;
