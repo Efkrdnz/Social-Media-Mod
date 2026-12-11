@@ -17,6 +17,8 @@ public abstract class PhoneScreen extends Screen {
     protected PhoneFrame frame;
     /** Being drawn small onto the phone in hand, not on the big phone. */
     private boolean mirroring;
+    /** The home button was pressed: closing goes to the home screen. */
+    private boolean goingHome;
 
     protected PhoneScreen(Text title, @Nullable Screen parent) {
         super(title);
@@ -85,22 +87,58 @@ public abstract class PhoneScreen extends Screen {
         return super.mouseClicked(mouseX, mouseY, button);
     }
 
-    /** The home button goes back one screen; on the home screen it closes the phone. */
+    /**
+     * The home button leaves the app for the home screen, on the big phone and the phone in hand
+     * alike; on the home screen it puts the phone away.
+     */
     protected void onHomeButton() {
+        if (this instanceof PhoneHomeScreen) {
+            close();
+            return;
+        }
+        goingHome = true;
         close();
+        if (client != null && client.currentScreen == this) {
+            goingHome = false; // The app asked to stay (unsaved work, say).
+        }
     }
 
+    /**
+     * Escape: back a page within the app; from the app's first page, the phone goes down with the
+     * app still open in hand (when the phone is held). Apps that override this and stay open on
+     * their first press (to ask about unsaved work) call it to really close.
+     */
     @Override
     public void close() {
         if (client == null) {
             return;
         }
-        if (HandheldPhone.isMirroring(this) && HandheldPhone.isHolding(client.player)) {
-            // Opened from the phone in hand: back down into the hand, still showing.
+        boolean holding = HandheldPhone.isHolding(client.player);
+        if (goingHome) {
+            HandheldPhone.leaveApp();
+            client.setScreen(home());
+        } else if (holding && (parent == null || parent instanceof PhoneHomeScreen || HandheldPhone.isMirroring(this))) {
             client.setScreen(null);
         } else {
             client.setScreen(parent);
         }
+    }
+
+    /** The screen this one came from; null for the first screen. */
+    public @Nullable Screen parent() {
+        return parent;
+    }
+
+    /** The home screen this screen came from, or a new one. */
+    private Screen home() {
+        Screen screen = this;
+        for (int i = 0; screen != null && i < 32; i++) {
+            if (screen instanceof PhoneHomeScreen) {
+                return screen;
+            }
+            screen = screen instanceof PhoneScreen phoneScreen ? phoneScreen.parent : null;
+        }
+        return new PhoneHomeScreen();
     }
 
     @Override

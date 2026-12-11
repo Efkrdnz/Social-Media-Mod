@@ -55,7 +55,7 @@ public class AppDetailsScreen extends ScrollingAppScreen {
         boolean onHome = HomeLayout.contains(app);
         int buttonW = (width - 12) / 2;
         y = button(ctx, Text.translatable("store.blockphone.open"), left + 4, y, buttonW, StoreScreen.ACCENT, mouseX, mouseY,
-                () -> client.setScreen(app.open(new PhoneHomeScreen())));
+                () -> client.setScreen(io.github.efkrdnz.blockphone.client.handheld.HandheldPhone.launch(app, new PhoneHomeScreen())));
         if (app.removable() || !onHome) {
             button(ctx, Text.translatable(onHome ? "store.blockphone.remove" : "store.blockphone.get"), left + 8 + buttonW, y - 16,
                     buttonW, onHome ? 0xFF44444F : StoreScreen.ACCENT, mouseX, mouseY,

@@ -184,7 +184,7 @@ public class PhoneHomeScreen extends PhoneScreen {
                 }
             } else if (appAt(mouseX, mouseY) == index && client != null) {
                 PhoneSounds.click();
-                client.setScreen(apps.get(index).open(this));
+                client.setScreen(io.github.efkrdnz.blockphone.client.handheld.HandheldPhone.launch(apps.get(index), this));
             }
             return true;
         }

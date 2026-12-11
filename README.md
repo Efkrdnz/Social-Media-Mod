@@ -24,6 +24,8 @@ Hold the phone and it is up in front of you with a live screen. It stays steady 
 
 **The big phone.** Right-click and the phone in your hand comes up to your face in your own arm, and its screen becomes the big phone: the world stays in view behind it, and the hotbar and crosshair hide until you put it down. Other players see you holding your phone up in front of you (when the server has BlockPhone too). The game doesn't pause while the phone is up, in single player too. In third person, with the HUD hidden (F1), or without a phone in hand (from another mod's button, say), the big phone is drawn flat in the middle of the screen as before.
 
+The big phone and the phone in hand always show the same app. Right-click opens whatever app the hand shows. **Esc** goes back a page within an app, and from an app's first page puts the phone down with that app still open in your hand. The big phone's **home button** (or Backspace in hand) leaves the app for the home screen, in both.
+
 Apps made for the mouse (Games, Paint, Blockgram and others) still open on the phone in hand: they show there small and live, just like on the big phone. Right-click or Enter lifts the phone to use them, and Escape puts the phone back down with the app still open in your hand.
 
 Open **Maps** in hand for a live minimap (↑/↓ to zoom) that stays on screen while you walk. On the big phone, **Maps** is a full map of everywhere you have explored (remembered between sessions): drag to look around, scroll to zoom, the target button follows you again. **+** saves where you stand (name and pin colour) and the list button shows your saved places with distance and direction; tap one to see it on the map.

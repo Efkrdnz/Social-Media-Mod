@@ -14,6 +14,7 @@ import io.github.efkrdnz.blockphone.item.PhoneItems;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+import java.util.WeakHashMap;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
@@ -60,6 +61,15 @@ public final class HandheldPhone {
     private static HandheldView view;
     /** Ticks Enter has been held on the home screen; -1 when not waiting for a release. */
     private static int selectHeld = -1;
+
+    /** The app whose view the phone in hand shows; null on the home screen or for a shown screen. */
+    @Nullable
+    private static PhoneApp viewApp;
+    /** Which app each opened screen belongs to. */
+    private static final Map<Screen, PhoneApp> LAUNCHED = new WeakHashMap<>();
+    /** The screen open last tick, to see the big phone being put away. */
+    @Nullable
+    private static Screen lastScreen;
 
     /** Ticks to lift the phone to the face for the big phone screen. */
     private static final float LIFT_TICKS = 4.0F;
@@ -171,6 +181,10 @@ public final class HandheldPhone {
         turn = MathHelper.clamp(turn + (isLandscape() ? turnStep : -turnStep), 0.0F, 1.0F);
 
         tickLift(client);
+        if (lastScreen instanceof PhoneScreen && client.currentScreen == null && holding) {
+            phoneClosed(lastScreen);
+        }
+        lastScreen = client.currentScreen;
 
         if (holding) {
             if (view != null) {
@@ -274,14 +288,18 @@ public final class HandheldPhone {
         }
         HandheldView handheld = app.createHandheldView();
         if (handheld != null) {
+            closeView();
             view = handheld;
+            viewApp = app;
             return;
         }
         // No hand view: the app's big-phone screen, small and live in the hand. Right-click
         // (or Enter) lifts the phone to use it.
-        Screen screen = app.open(new PhoneHomeScreen());
+        Screen screen = launch(app, new PhoneHomeScreen());
         if (screen instanceof PhoneScreen phoneScreen) {
+            closeView();
             view = new ScreenMirrorView(phoneScreen);
+            viewApp = app;
         } else {
             client.setScreen(screen);
         }
@@ -291,6 +309,64 @@ public final class HandheldPhone {
         if (view != null) {
             view.onClose();
             view = null;
+        }
+        viewApp = null;
+    }
+
+    /**
+     * Opens an app's big-phone screen: from the home screen, or for the phone in hand. Every app
+     * opened goes through here, so the phone knows which app each screen belongs to, and the big
+     * phone and the phone in hand show the same app.
+     */
+    public static Screen launch(PhoneApp app, Screen home) {
+        Screen screen = app.open(home);
+        LAUNCHED.put(screen, app);
+        return screen;
+    }
+
+    /** The app a phone screen belongs to: the one launched at it or at a screen it came from. */
+    private static @Nullable PhoneApp appOf(@Nullable Screen screen) {
+        for (int i = 0; screen != null && i < 32; i++) {
+            PhoneApp app = LAUNCHED.get(screen);
+            if (app != null) {
+                return app;
+            }
+            screen = screen instanceof PhoneScreen phoneScreen ? phoneScreen.parent() : null;
+        }
+        return null;
+    }
+
+    /** Leaves the open app (the home button on the big phone): the phone in hand goes home too. */
+    public static void leaveApp() {
+        closeView();
+    }
+
+    /**
+     * The big phone was put away (to the game, with the phone held): the phone in hand carries on
+     * with what it showed. On the home screen, home; in an app with a hand view, that view; in any
+     * other screen, that very screen, small and live.
+     */
+    private static void phoneClosed(Screen closed) {
+        if (closed instanceof PhoneHomeScreen) {
+            closeView();
+            return;
+        }
+        if (isMirroring(closed)) {
+            return;
+        }
+        PhoneApp app = appOf(closed);
+        if (app != null && app == viewApp && view != null && !(view instanceof ScreenMirrorView)) {
+            return; // The hand already shows this app.
+        }
+        HandheldView handheld = app == null ? null : app.createHandheldView();
+        if (handheld != null) {
+            closeView();
+            view = handheld;
+            viewApp = app;
+        } else if (closed instanceof PhoneScreen phoneScreen) {
+            closeView();
+            view = new ScreenMirrorView(phoneScreen);
+            viewApp = app;
         }
     }
 
@@ -316,6 +392,7 @@ public final class HandheldPhone {
         if (!isMirroring(screen)) {
             closeView();
             view = new ScreenMirrorView(screen);
+            viewApp = appOf(screen);
         }
     }
 
@@ -365,7 +442,15 @@ public final class HandheldPhone {
 
     /** The screen to open when the phone is opened now: the open view's app, if it asks for that. */
     public static @Nullable Screen fullScreenFor(Screen home) {
-        return view == null || !isHolding(MinecraftClient.getInstance().player) ? null : view.openFullScreen(home);
+        if (view == null || !isHolding(MinecraftClient.getInstance().player)) {
+            return null;
+        }
+        Screen screen = view.openFullScreen(home);
+        if (screen == null && viewApp != null) {
+            // A hand view with no screen of its own: its app, as from the home screen.
+            screen = launch(viewApp, home);
+        }
+        return screen;
     }
 
     private static void paint(DrawContext ctx) {

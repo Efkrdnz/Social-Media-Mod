@@ -26,6 +26,7 @@ public class PhoneFilm implements ClientModInitializer {
             case "P10" -> p10();
             case "P11" -> p11();
             case "P13" -> p13();
+            case "SYNC" -> sync();
             case "P5" -> p5();
             case "P7" -> p7();
             case "P8" -> p8();
@@ -278,6 +279,69 @@ public class PhoneFilm implements ClientModInitializer {
         tapFirstInGallery(10);
         Film.showPointer(false);
         Film.waitTicks(90);
+        Film.quit();
+    }
+
+    private static void state(String step) {
+        Film.run(() -> {
+            var screen = MinecraftClient.getInstance().currentScreen;
+            var view = io.github.efkrdnz.blockphone.client.handheld.HandheldPhone.view();
+            System.out.println("FILM SYNC " + step + ": screen=" + (screen == null ? "-" : screen.getClass().getSimpleName())
+                    + " hand=" + (view == null ? "home" : view.getClass().getSimpleName()));
+        });
+    }
+
+    private static void openBig() {
+        Film.run(io.github.efkrdnz.blockphone.client.BlockPhoneClient::openPhone);
+        Film.waitUntil(() -> MinecraftClient.getInstance().currentScreen != null, 60);
+        Film.waitTicks(15);
+    }
+
+    /** Checks that the big phone and the phone in hand show the same app, through every way between them. */
+    private static void sync() {
+        streetScene(6000L, server -> { });
+        Film.record("SYNC");
+        PhoneSteps.selectInHand("notes");
+        Film.key(GLFW.GLFW_KEY_ENTER);
+        Film.waitTicks(10);
+        state("1 notes in hand");
+        openBig();
+        state("2 right-click: notes big");
+        Film.key(GLFW.GLFW_KEY_ESCAPE);
+        Film.waitTicks(15);
+        state("3 esc: notes in hand");
+        openBig();
+        Film.moveTo(c -> new double[] {c.getWindow().getScaledWidth() * 0.5, c.getWindow().getScaledHeight() * 0.7}, 0);
+        Film.showPointer(true);
+        PhoneSteps.tapHome(8);
+        Film.waitTicks(15);
+        state("4 home button: home big");
+        Film.key(GLFW.GLFW_KEY_ESCAPE);
+        Film.waitTicks(15);
+        state("5 esc: home in hand");
+        openBig();
+        // Games: third row, middle.
+        PhoneSteps.tapAt(c -> {
+            var f = PhoneSteps.frame(c);
+            return new double[] {f.screenLeft() + f.screenWidth() * 0.5, f.contentTop() + 18 + 2 * 48};
+        }, 10);
+        Film.waitTicks(20);
+        state("6 tap games: games big");
+        Film.showPointer(false);
+        Film.key(GLFW.GLFW_KEY_ESCAPE);
+        Film.waitTicks(20);
+        state("7 esc: games in hand");
+        openBig();
+        state("8 right-click: games big");
+        Film.key(GLFW.GLFW_KEY_ESCAPE);
+        Film.waitTicks(15);
+        Film.key(GLFW.GLFW_KEY_BACKSPACE);
+        Film.waitTicks(15);
+        state("9 backspace: home in hand");
+        openBig();
+        state("10 right-click: home big");
+        Film.key(GLFW.GLFW_KEY_ESCAPE);
+        Film.waitTicks(15);
         Film.quit();
     }
 
