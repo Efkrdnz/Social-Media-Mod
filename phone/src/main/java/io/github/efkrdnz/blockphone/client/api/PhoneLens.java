@@ -181,6 +181,9 @@ public final class PhoneLens {
                 listener.run();
             }
         }
+        // Making a frame buffer (the first time, or after a resize) points drawing at it, with
+        // its size: back to the game's, or the hand would be drawn into the wrong part of the window.
+        MinecraftClient.getInstance().getFramebuffer().beginWrite(true);
     }
 
     private static void renderSelfie(MinecraftClient client, RenderTickCounter tickCounter) {
