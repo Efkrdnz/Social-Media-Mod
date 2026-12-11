@@ -294,11 +294,24 @@ Jars end up in `phone/build/libs/`, `social/build/libs/`, `tech/build/libs/`, `s
 
 ## Run in development
 
+On Windows, two files at the top of this folder do it for you:
+
+- **`update.bat`** pulls the latest changes for the phone and every add-on (they all live in this repository). It needs [Git](https://git-scm.com/download/win).
+- **`launch-dev-client.bat`** builds everything and starts Minecraft with the phone, all five add-ons and MCEF (for the Browser). It needs Java 21. The game folder, with your worlds, is `run/` next to it.
+
+On any system, the same client is:
+
+```bash
+./gradlew :devclient:runClient
+```
+
+To start with just the phone and one add-on, use that add-on's project instead:
+
 ```bash
 ./gradlew :social:runClient
 ```
 
-This starts Minecraft with both mods. Every player gets a free phone the first time they join a world (turn this off with `/gamerule blockphoneStarterPhone false`). To make more, craft one (iron ingots around a glass pane, redstone and a copper ingot), or find it in the BlockPhone tab of the creative inventory. Hold it and right-click for the big phone.
+This starts Minecraft with the phone and BlockSocial. Every player gets a free phone the first time they join a world (turn this off with `/gamerule blockphoneStarterPhone false`). To make more, craft one (iron ingots around a glass pane, redstone and a copper ingot), or find it in the BlockPhone tab of the creative inventory. Hold it and right-click for the big phone.
 
 For the bank: `./gradlew :bank:runClient`. Its in-game tests run on a headless server with `./gradlew :bank:runGametest`, and `./gradlew :bank:runDemo` plays a scripted tour that saves screenshots in `bank/build/demo/screenshots/` (it needs a display; on a server use `xvfb-run`).
 

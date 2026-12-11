@@ -22,3 +22,5 @@ include 'spy'
 include 'bank'
 // Casino add-on: blackjack and roulette on the phone, played with BlockBank money. Requires :phone and :bank.
 include 'casino'
+// Development only: one client with the phone and all add-ons (launch-dev-client.bat). Never released.
+include 'devclient'
