@@ -308,7 +308,7 @@ The server needs BlockCasino (and BlockBank) too. Works in single player, LAN an
 
 ## MaidLink: call your maids
 
-MaidLink needs BlockPhone, BlockTech, BlockSocial and [Touhou Little Maid: Orihime](https://www.curseforge.com/minecraft/mc-mods/touhoulittlemaid-orihime) (Fabric 1.21.1, which itself needs Forge Config API Port). Install it on the server and on every player's game. Your maids become contacts in the **Messages** app: you text and call them there, just like players. MaidLink also adds its own **MaidLink** app, with your maids and the AI settings.
+MaidLink needs BlockPhone, BlockSocial and [Touhou Little Maid: Orihime](https://www.curseforge.com/minecraft/mc-mods/touhoulittlemaid-orihime) (Fabric 1.21.1, which itself needs Forge Config API Port). Install it on the server and on every player's game. Your maids become contacts in the **Messages** app: you text and call them there, just like players. MaidLink also adds its own **MaidLink** app, with your maids and the AI settings.
 
 **In Messages.** Maid chats sit in the conversation list with your other chats, marked **Maid**, with a green dot when she's nearby. **+** (new message) lists your maids under the players. A maid's chat looks like a player's and has the same phone and video buttons at the top.
 
@@ -324,7 +324,7 @@ MaidLink needs BlockPhone, BlockTech, BlockSocial and [Touhou Little Maid: Orihi
 
 If her model has a character sheet in Touhou Little Maid, she plays that character. Ask her to sit or to stand up and she does it. Her replies also pop up over her head as Touhou Little Maid speech bubbles, which you can turn off. A maid far away can still text back, from what she last knew, and she says how long ago that was. Chats are saved on your computer.
 
-**Calls.** Tap the phone or video button in her chat. It's the same call screen as a call with a player, and she picks up after a couple of rings. On a video call her picture fills the phone: the world seen from a phone held up in front of her, which follows her as she moves. **Flip** switches to her own eyes, so you see what she sees, and the camera button hides your picture in the corner. She can't hear you, so you type in the line above the buttons, and her answers show as subtitles. Everything said on the call also goes into her chat. As with player calls, the call goes on when you put the phone away: Esc or the shrink button leaves a little window in the corner, and **Y** hangs up. When you hang up, her chat shows how long the call was. The picture needs her within your render distance. Further away the call shows her face instead and you keep talking by typing.
+**Calls.** Tap the phone or video button in her chat. It's the same call as with a player, and she picks up after a couple of rings. On a video call she holds her phone out the way you do, so her picture is her own selfie, and yours is your phone's front camera, in the corner. The camera, flip and hang-up buttons work as in a player call. She can't hear you, so you type in the line above the buttons, and her answers show as subtitles. Everything said on the call also goes into her chat. Press Esc and the phone goes down with the call still on its screen. The little window in the top right only shows when the call isn't on any phone screen: the phone put away, or the shrink button with no phone in hand. **Y** hangs up. When you hang up, her chat shows how long the call was. Her picture needs her within your render distance. Further away the call shows her face instead and you keep talking by typing.
 
 **Choosing an AI.** Open the app's settings (the gear):
 
@@ -345,8 +345,7 @@ On Claude, MaidLink asks for low effort, since chat is light work and that keeps
 ![Calling](docs/images/maidlink/ringing.png)
 ![A video call](docs/images/maidlink/video_call.png)
 ![She knows the field next to her](docs/images/maidlink/call_reply.png)
-![Her camera](docs/images/maidlink/her_view.png)
-![The call goes on with the phone put away](docs/images/maidlink/call_goes_on.png)
+![Esc: the call stays on the phone in your hand](docs/images/maidlink/call_in_hand.png)
 ![Too far for video: you keep talking by typing](docs/images/maidlink/no_video.png)
 ![AI settings](docs/images/maidlink/settings.png)
 

@@ -39,20 +39,11 @@ public final class PhoneCalls {
         void drawFace(DrawContext ctx, String peer, int x, int y, int size);
 
         /**
-         * Called each frame the big phone shows their video. Return true if the world, drawn
-         * behind the phone, is now their picture: the call screen then leaves its video area
-         * clear. False shows their face instead.
+         * Draws their video, filling the rectangle, as a player's comes in on a video call: on
+         * the call screen, the little window and the phone in hand alike. False when there is
+         * none (their face shows instead).
          */
-        default boolean showVideo(String peer, float delta) {
-            return false;
-        }
-
-        /** The call screen stopped showing their video. */
-        default void hideVideo(String peer) {
-        }
-
-        /** Draws your own picture in the call screen's corner; false draws nothing. */
-        default boolean drawSelf(DrawContext ctx, int x, int y, int w, int h) {
+        default boolean drawVideo(String peer, DrawContext ctx, int x, int y, int w, int h) {
             return false;
         }
 

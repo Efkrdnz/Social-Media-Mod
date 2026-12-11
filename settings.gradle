@@ -24,5 +24,5 @@ include 'bank'
 include 'casino'
 // Development only: one client with the phone and all add-ons (launch-dev-client.bat). Never released.
 include 'devclient'
-// Maid add-on: MaidLink, video calls and AI texting with Touhou Little Maid (Orihime) maids. Requires :phone and :tech.
+// Maid add-on: MaidLink, video calls and AI texting with Touhou Little Maid (Orihime) maids. Requires :phone and :social.
 include 'maid'

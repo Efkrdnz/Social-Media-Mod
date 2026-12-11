@@ -8,7 +8,6 @@ import io.github.efkrdnz.maidlink.ai.AiProvider;
 import io.github.efkrdnz.maidlink.ai.AiSettings;
 import io.github.efkrdnz.blocksocial.client.call.CallScreen;
 import io.github.efkrdnz.blocksocial.client.call.Calls;
-import io.github.efkrdnz.blocksocial.client.call.VideoCall;
 import io.github.efkrdnz.maidlink.client.messages.MaidMessageScreen;
 import io.github.efkrdnz.blocksocial.client.messages.MessagesScreen;
 import io.github.efkrdnz.blocksocial.client.messages.PlayerPickerScreen;
@@ -138,23 +137,24 @@ public class MaidDemo implements ClientModInitializer {
             case 595 -> shot(client, "8_video_call");
             case 600 -> ((CallScreen) client.currentScreen).typeAndSay("Can you see the wheat field?");
             case 665 -> shot(client, "9_call_reply");
-            case 670 -> VideoCall.flip();
-            case 705 -> shot(client, "10_her_view");
-            case 708 -> VideoCall.flip();
-            // Put the phone away: the call goes on, in a little window.
-            case 710 -> client.setScreen(null);
-            case 730 -> shot(client, "11_call_goes_on");
-            case 735 -> {
+            // Esc with the phone in hand: the phone goes down, the call stays on its screen.
+            case 670 -> client.player.getInventory().selectedSlot = 0;
+            case 690 -> client.currentScreen.close();
+            case 730 -> shot(client, "10_call_in_hand");
+            // Phone put away: now the call is in the little window, top right.
+            case 732 -> client.player.getInventory().selectedSlot = 1;
+            case 760 -> shot(client, "11_call_window");
+            case 765 -> {
                 Calls.hangUp();
                 client.setScreen(new MaidMessageScreen(new MessagesScreen(null), entries.get("Mia")));
             }
-            case 750 -> shot(client, "12_after_call");
-            case 755 -> {
+            case 780 -> shot(client, "12_after_call");
+            case 785 -> {
                 client.setScreen(new MaidMessageScreen(new MessagesScreen(null), entries.get("Rin")));
                 ((MaidMessageScreen) client.currentScreen).demoCall();
             }
-            case 875 -> shot(client, "13_no_video");
-            case 880 -> {
+            case 905 -> shot(client, "13_no_video");
+            case 910 -> {
                 Calls.hangUp();
                 client.setScreen(null);
                 AiSettings settings = AiSettings.get();
@@ -162,8 +162,8 @@ public class MaidDemo implements ClientModInitializer {
                 settings.setKey(AiProvider.ANTHROPIC, "sk-ant-demo-key-not-real-7f3a");
                 client.setScreen(new MaidSettingsScreen(null));
             }
-            case 905 -> shot(client, "14_settings");
-            case 915 -> {
+            case 935 -> shot(client, "14_settings");
+            case 945 -> {
                 client.setScreen(null);
                 AiSettings settings = AiSettings.get();
                 settings.setKey(AiProvider.ANTHROPIC, "");

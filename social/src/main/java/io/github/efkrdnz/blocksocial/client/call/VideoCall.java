@@ -43,7 +43,7 @@ public final class VideoCall {
     private static boolean camera;
     private static boolean selfie = true;
     private static boolean videoCall;
-    /** The other end is not a player: nothing is sent, and your picture comes from the mod taking the call. */
+    /** The other end is not a player: your picture isn't sent, and theirs comes from the mod taking the call. */
     private static boolean virtual;
     private static long lastSent;
     private static volatile boolean encoding;
@@ -122,7 +122,7 @@ public final class VideoCall {
     }
 
     private static void tick() {
-        if (Calls.busy() && camera && !virtual) {
+        if (Calls.busy() && camera) {
             // Your own picture shows as soon as the call starts; it is sent once it is answered.
             PhoneLens.request(PhoneLens.PRIORITY_CALL, selfie, 1.0F, false);
         }
@@ -239,6 +239,10 @@ public final class VideoCall {
 
     /** Their video filling a rectangle (cut to fit); false when none is coming in. */
     public static boolean drawRemote(DrawContext ctx, int x, int y, int w, int h) {
+        if (virtual) {
+            return Calls.state() == Calls.State.ACTIVE && Calls.callee() != null
+                    && Calls.callee().drawVideo(Calls.peer(), ctx, x, y, w, h);
+        }
         if (!remoteOn() || remote == null || remote.getImage() == null) {
             return false;
         }
@@ -249,9 +253,6 @@ public final class VideoCall {
 
     /** Your own camera filling a rectangle; false when it is off. */
     public static boolean drawSelf(DrawContext ctx, int x, int y, int w, int h) {
-        if (camera && virtual) {
-            return Calls.callee() != null && Calls.callee().drawSelf(ctx, x, y, w, h);
-        }
         if (!camera || PhoneLens.view() == null) {
             return false;
         }

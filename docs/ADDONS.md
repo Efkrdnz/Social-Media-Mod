@@ -108,6 +108,5 @@ Nothing goes through the server for these calls. Optional methods add the rest:
 
 - `typing` and `say`: a line to type in, for contacts that can't hear the microphone.
 - `subtitle` and `thinking`: their answers, shown as subtitles.
-- `showVideo` and `hideVideo`: their picture. Point BlockTech's `CameraFeed` at it every frame and return true, and the call screen leaves its video area clear so the world shows through. Register `CameraFeed.addHost(screen -> screen instanceof CallScreen && ...)` so the feed stays up while the call screen is open.
-- `drawSelf`: your picture in the corner.
+- `drawVideo`: their picture, drawn wherever the call shows video: the call screen, the little window and the phone in hand. BlockPhone's `RemoteLens` gives any entity a front camera like the player's: call `RemoteLens.request(entity, 0)` every tick while talking, and `RemoteLens.draw` here.
 - `noVideo`: what to say when there's no picture.

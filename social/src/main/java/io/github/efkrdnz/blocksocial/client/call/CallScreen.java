@@ -4,7 +4,6 @@ import io.github.efkrdnz.blockphone.client.screen.PhoneScreen;
 import io.github.efkrdnz.blockphone.client.screen.PhoneSounds;
 import io.github.efkrdnz.blocksocial.client.messages.ChatScreen;
 import io.github.efkrdnz.blocksocial.client.api.PhoneCalls;
-import io.github.efkrdnz.blockphone.client.screen.StatusBar;
 import net.minecraft.client.gui.widget.TextFieldWidget;
 import io.github.efkrdnz.blocksocial.client.voice.CallAudio;
 import io.github.efkrdnz.blocksocial.client.voice.VoiceText;
@@ -36,10 +35,8 @@ public class CallScreen extends PhoneScreen {
     /** Calls with contacts that can't hear you: the line you type in. Null for players. */
     @org.jetbrains.annotations.Nullable
     private TextFieldWidget input;
-    /** This frame, the world behind the phone is their video (see {@link PhoneCalls.Callee#showVideo}). */
-    private boolean seeThrough;
-    private boolean showingVideo;
-    private boolean inMirror;
+    /** The home button was pressed: leave for the home screen rather than put the phone down. */
+    private boolean goingHome;
 
     public CallScreen(Screen parent) {
         super(Text.translatable("call.blocksocial.title"), parent);
@@ -65,14 +62,6 @@ public class CallScreen extends PhoneScreen {
 
     @Override
     public void render(DrawContext ctx, int mouseX, int mouseY, float delta) {
-        PhoneCalls.Callee callee = Calls.callee();
-        boolean wanted = callee != null && !inMirror && !isLifted() && Calls.state() == Calls.State.ACTIVE
-                && (VideoCall.isVideoCall() || VideoCall.showsVideo());
-        seeThrough = wanted && callee.showVideo(Calls.peer(), delta);
-        if (!seeThrough && showingVideo && callee != null) {
-            callee.hideVideo(Calls.peer());
-        }
-        showingVideo = seeThrough;
         if (input != null) {
             input.visible = Calls.state() == Calls.State.ACTIVE;
         }
@@ -80,61 +69,27 @@ public class CallScreen extends PhoneScreen {
     }
 
     @Override
-    public void renderMirror(DrawContext ctx, float delta) {
-        inMirror = true;
+    protected void onHomeButton() {
+        goingHome = true;
         try {
-            super.renderMirror(ctx, delta);
+            super.onHomeButton();
         } finally {
-            inMirror = false;
+            goingHome = false;
         }
     }
 
+    /**
+     * Escape puts the phone down with the call still on it, as on a real phone, rather than
+     * going back to the chat it was made from. Without a phone in hand, back to that chat.
+     */
     @Override
-    public void renderBackground(DrawContext ctx, int mouseX, int mouseY, float delta) {
-        if (!seeThrough) {
-            super.renderBackground(ctx, mouseX, mouseY, delta);
+    public void close() {
+        if (!goingHome && client != null && Calls.state() != Calls.State.IDLE
+                && io.github.efkrdnz.blockphone.client.handheld.HandheldPhone.isHolding(client.player)) {
+            client.setScreen(null);
             return;
         }
-        // Their video is the world, drawn behind the phone: it shows through the phone's
-        // screen only. Around the phone it is darkened, and the phone's body is drawn around
-        // its screen rather than over it.
-        int sl = frame.screenLeft();
-        int st = frame.screenTop();
-        int sr = frame.screenRight();
-        int sb = frame.screenBottom();
-        int fx = frame.x();
-        int fy = frame.y();
-        int fr = fx + frame.width();
-        int fb = fy + frame.height();
-        int dim = 0xF0101016;
-        ctx.fill(0, 0, width, st, dim);
-        ctx.fill(0, sb, width, height, dim);
-        ctx.fill(0, st, sl, sb, dim);
-        ctx.fill(sr, st, width, sb, dim);
-        boolean home = frame.isOverHomeButton(mouseX, mouseY);
-        int[][] strips = {{fx, fy, fr, st}, {fx, sb, fr, fb}, {fx, st, sl, sb}, {sr, st, fr, sb}};
-        for (int[] strip : strips) {
-            if (strip[2] > strip[0] && strip[3] > strip[1]) {
-                ctx.enableScissor(strip[0], strip[1], strip[2], strip[3]);
-                frame.drawBody(ctx, home);
-                ctx.disableScissor();
-            }
-        }
-        ctx.enableScissor(sl, st, sr, sb);
-        renderContent(ctx, mouseX, mouseY, delta);
-        StatusBar.draw(ctx, textRenderer, frame);
-        ctx.disableScissor();
-    }
-
-    @Override
-    public void removed() {
-        PhoneCalls.Callee callee = Calls.callee();
-        if (showingVideo && callee != null) {
-            callee.hideVideo(Calls.peer());
-        }
-        showingVideo = false;
-        seeThrough = false;
-        super.removed();
+        super.close();
     }
 
     /** What they last said, over the typing line; and dots while they think of an answer. */
@@ -290,7 +245,7 @@ public class CallScreen extends PhoneScreen {
         int cx = left + width / 2;
         CallAudio audio = Calls.audio();
 
-        boolean theirs = seeThrough || state == Calls.State.ACTIVE && VideoCall.drawRemote(ctx, left, top, width, bottom - top);
+        boolean theirs = state == Calls.State.ACTIVE && VideoCall.drawRemote(ctx, left, top, width, bottom - top);
         boolean yoursBig = false;
         if (!theirs) {
             if (state != Calls.State.ACTIVE && VideoCall.drawSelf(ctx, left, top, width, bottom - top)) {

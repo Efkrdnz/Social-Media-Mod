@@ -2,6 +2,7 @@ package io.github.efkrdnz.blockphone.mixin.client;
 
 import com.llamalad7.mixinextras.injector.v2.WrapWithCondition;
 import io.github.efkrdnz.blockphone.client.api.PhoneLens;
+import io.github.efkrdnz.blockphone.client.api.RemoteLens;
 import io.github.efkrdnz.blockphone.client.camera.SelfieCamera;
 import io.github.efkrdnz.blockphone.client.handheld.HandheldPhone;
 import net.minecraft.client.MinecraftClient;
@@ -19,7 +20,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public abstract class GameRendererMixin {
     @Inject(method = "getFov", at = @At("RETURN"), cancellable = true)
     private void blockphone$selfieLens(Camera camera, float tickDelta, boolean changingFov, CallbackInfoReturnable<Double> cir) {
-        if (changingFov && PhoneLens.isRenderingSelfie()) {
+        if (changingFov && (PhoneLens.isRenderingSelfie() || RemoteLens.isRendering())) {
             // The front camera has its own wide lens, whatever the player's FOV setting.
             cir.setReturnValue(SelfieCamera.FOV);
         }
@@ -28,7 +29,8 @@ public abstract class GameRendererMixin {
     /** Before the world: the phone in hand's live screen, then the front camera's own view of the world. */
     @Inject(method = "renderWorld", at = @At("HEAD"))
     private void blockphone$beforeWorld(RenderTickCounter tickCounter, CallbackInfo ci) {
-        if (!PhoneLens.isRenderingSelfie()) {
+        if (!PhoneLens.isRenderingSelfie() && !RemoteLens.isRendering()) {
+            RemoteLens.beforeWorld(tickCounter);
             HandheldPhone.paintLive();
             PhoneLens.beforeWorld(tickCounter);
         }
@@ -38,7 +40,7 @@ public abstract class GameRendererMixin {
     @Inject(method = "renderWorld", at = @At(value = "INVOKE_STRING",
             target = "Lnet/minecraft/util/profiler/Profiler;swap(Ljava/lang/String;)V", args = "ldc=hand"))
     private void blockphone$afterWorld(RenderTickCounter tickCounter, CallbackInfo ci) {
-        if (!PhoneLens.isRenderingSelfie()) {
+        if (!PhoneLens.isRenderingSelfie() && !RemoteLens.isRendering()) {
             PhoneLens.afterWorld();
         }
     }

@@ -27,7 +27,6 @@
     "java": ">=21",
     "fabric-api": "*",
     "blockphone": "*",
-    "blocktech": "*",
     "blocksocial": "*",
     "touhou_little_maid": "*"
   }

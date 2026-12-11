@@ -174,33 +174,9 @@ public final class CameraFeed {
         eye = null;
     }
 
-    /** Other screens that show a feed without being a {@link FeedHost}, such as a call screen. */
-    private static final java.util.List<java.util.function.Predicate<net.minecraft.client.gui.screen.Screen>> hosts =
-            new java.util.concurrent.CopyOnWriteArrayList<>();
-
-    /** Keeps the feed up while {@code isHost} says the open screen shows it. */
-    public static void addHost(java.util.function.Predicate<net.minecraft.client.gui.screen.Screen> isHost) {
-        hosts.add(isHost);
-    }
-
-    private static boolean hosted(@Nullable net.minecraft.client.gui.screen.Screen screen) {
-        if (screen instanceof FeedHost) {
-            return true;
-        }
-        if (screen == null) {
-            return false;
-        }
-        for (var host : hosts) {
-            if (host.test(screen)) {
-                return true;
-            }
-        }
-        return false;
-    }
-
     /** Puts the view back if the feed screen went away without saying so. */
     static void tick(MinecraftClient client) {
-        if (active() && !hosted(client.currentScreen)) {
+        if (active() && !(client.currentScreen instanceof FeedHost)) {
             stop();
         }
     }

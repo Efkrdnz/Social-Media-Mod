@@ -25,6 +25,7 @@ public class BlockPhoneClient implements ClientModInitializer {
         // Right-click with the phone opens it full screen.
         PhoneItem.clientOpener = BlockPhoneClient::openPhone;
         PhoneLens.init();
+        io.github.efkrdnz.blockphone.client.api.RemoteLens.init();
         CameraMode.init();
         Flashlight.init();
         HandheldPhone.init();

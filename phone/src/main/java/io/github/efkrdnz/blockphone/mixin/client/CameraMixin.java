@@ -1,5 +1,6 @@
 package io.github.efkrdnz.blockphone.mixin.client;
 
+import io.github.efkrdnz.blockphone.client.api.RemoteLens;
 import io.github.efkrdnz.blockphone.client.camera.SelfieCamera;
 import net.minecraft.client.render.Camera;
 import net.minecraft.entity.Entity;
@@ -25,6 +26,11 @@ public abstract class CameraMixin {
                                        float tickDelta, CallbackInfo ci) {
         if (thirdPerson && SelfieCamera.isSelfieTaker(focusedEntity)) {
             SelfieCamera.View view = SelfieCamera.place(area, focusedEntity, tickDelta);
+            setRotation(view.yaw(), view.pitch());
+            setPos(view.pos());
+        } else if (thirdPerson && RemoteLens.isSubject(focusedEntity)) {
+            // Someone else's front camera (a video call with a maid, say).
+            SelfieCamera.View view = RemoteLens.place(focusedEntity, tickDelta);
             setRotation(view.yaw(), view.pitch());
             setPos(view.pos());
         }

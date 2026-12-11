@@ -4,7 +4,7 @@ import io.github.efkrdnz.blocksocial.client.api.PhoneCalls;
 import io.github.efkrdnz.blocksocial.client.call.CallScreen;
 import io.github.efkrdnz.blocksocial.client.call.Calls;
 import io.github.efkrdnz.blocksocial.client.call.VideoCall;
-import io.github.efkrdnz.blocktech.client.CameraFeed;
+import io.github.efkrdnz.blockphone.client.api.RemoteLens;
 import io.github.efkrdnz.maidlink.client.MaidChats;
 import io.github.efkrdnz.maidlink.client.MaidDirectory;
 import io.github.efkrdnz.maidlink.client.MaidEntry;
@@ -14,23 +14,16 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.screen.ingame.InventoryScreen;
 import net.minecraft.entity.Entity;
-import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.passive.TameableEntity;
 import net.minecraft.text.Text;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.hit.HitResult;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.RaycastContext;
 import org.jetbrains.annotations.Nullable;
 
 /**
  * Maids on the phone's calls: calling one from Messages is a call like any other, with the
- * same screen, bar and keys. She picks up after a couple of rings. On a video call her picture
- * is the world seen from a phone held up in front of her (or, flipped, through her eyes). She
- * can't hear you, so you type, and her answers show as subtitles.
+ * same screen, bar and keys. She picks up after a couple of rings. On a video call she holds
+ * her phone out like a player does, and its front camera is her picture. She can't hear you,
+ * so you type, and her answers show as subtitles.
  */
 public final class MaidPhoneCalls implements PhoneCalls.Callee {
     /** Call ids of maids: this, then her UUID. */
@@ -39,8 +32,6 @@ public final class MaidPhoneCalls implements PhoneCalls.Callee {
     private static final long RING_MS = 2400;
     /** How long a subtitle stays up. */
     private static final long SUBTITLE_MS = 9000;
-    /** How far in front of her face the phone is held, in blocks. */
-    private static final double LENS_DISTANCE = 2.6;
 
     private static final MaidPhoneCalls INSTANCE = new MaidPhoneCalls();
 
@@ -51,10 +42,6 @@ public final class MaidPhoneCalls implements PhoneCalls.Callee {
     @Nullable
     private String talking;
     private long talkingSince;
-    private float smoothYaw = Float.NaN;
-    private double smoothDistance = LENS_DISTANCE;
-    private long lastFrame;
-    private boolean lastFront = true;
 
     private MaidPhoneCalls() {
     }
@@ -62,8 +49,6 @@ public final class MaidPhoneCalls implements PhoneCalls.Callee {
     public static void register() {
         PhoneCalls.register(INSTANCE);
         ClientTickEvents.END_CLIENT_TICK.register(client -> INSTANCE.tick());
-        // Her picture is the world, behind the call screen: keep it up while that screen is open.
-        CameraFeed.addHost(screen -> screen instanceof CallScreen && Calls.callee() == INSTANCE);
     }
 
     public static String peer(MaidEntry maid) {
@@ -112,8 +97,6 @@ public final class MaidPhoneCalls implements PhoneCalls.Callee {
         ringing = peer;
         ringingSince = System.currentTimeMillis();
         talking = null;
-        smoothYaw = Float.NaN;
-        lastFront = true;
     }
 
     private void tick() {
@@ -133,6 +116,14 @@ public final class MaidPhoneCalls implements PhoneCalls.Callee {
         if (talking != null && !PhoneCalls.inCallWith(talking)) {
             talking = null; // Ended some other way, such as leaving the world.
         }
+        if (talking != null && PhoneCalls.talkingWith(talking)) {
+            // Her phone's front camera is on while you talk, if she is close enough to be seen.
+            Entity entity = maid(talking).onClient();
+            if (entity != null) {
+                // Sitting maids are drawn lower than their eyes say.
+                RemoteLens.request(entity, entity instanceof TameableEntity tame && tame.isInSittingPose() ? 0.45 : 0);
+            }
+        }
     }
 
     @Override
@@ -144,7 +135,6 @@ public final class MaidPhoneCalls implements PhoneCalls.Callee {
         }
         ringing = null;
         talking = null;
-        CameraFeed.stop();
     }
 
     @Override
@@ -190,83 +180,10 @@ public final class MaidPhoneCalls implements PhoneCalls.Callee {
         return Text.translatable(maid.live() ? "maidlink.call.no_video" : "maidlink.call.no_video_far");
     }
 
+    /** Her front camera, as a player's: a phone held at arm's length, looking back at her. */
     @Override
-    public boolean drawSelf(DrawContext ctx, int x, int y, int w, int h) {
-        MinecraftClient client = MinecraftClient.getInstance();
-        if (client.player == null) {
-            return false;
-        }
-        ctx.fillGradient(x, y, x + w, y + h, 0xFF5A6A8A, 0xFF2A3040);
-        ctx.enableScissor(x, y, x + w, y + h);
-        // Head to feet, standing in the middle of the picture, however big it is.
-        int scale = Math.round(Math.min(w * 0.62f, h * 0.36f));
-        InventoryScreen.drawEntity(ctx, x, y, x + w, y + h, scale, 0.0625f, x + w / 2f, y + h / 2f, client.player);
-        ctx.disableScissor();
-        return true;
-    }
-
-    // ---- Her picture ---------------------------------------------------------------------
-
-    @Override
-    public boolean showVideo(String peer, float delta) {
+    public boolean drawVideo(String peer, DrawContext ctx, int x, int y, int w, int h) {
         Entity entity = maid(peer).onClient();
-        if (entity == null) {
-            CameraFeed.stop();
-            return false;
-        }
-        long now = System.currentTimeMillis();
-        float frameSeconds = lastFrame == 0 ? 0.016f : Math.min(0.2f, (now - lastFrame) / 1000f);
-        lastFrame = now;
-        aim(entity, delta, frameSeconds, VideoCall.selfie());
-        return CameraFeed.active();
-    }
-
-    @Override
-    public void hideVideo(String peer) {
-        CameraFeed.stop();
-        lastFrame = 0;
-    }
-
-    /**
-     * Points the feed at her: a phone held up in front of her face looking back at her (her
-     * front camera), or out of her eyes (flipped).
-     */
-    private void aim(Entity entity, float delta, float frameSeconds, boolean front) {
-        if (front != lastFront) {
-            lastFront = front;
-            smoothYaw = Float.NaN;
-        }
-        float headYaw = entity instanceof LivingEntity living
-                ? MathHelper.lerpAngleDegrees(delta, living.prevHeadYaw, living.headYaw) : entity.getYaw(delta);
-        if (Float.isNaN(smoothYaw)) {
-            smoothYaw = headYaw;
-        }
-        // Follows her head, but gently: a hand-held phone, not a camera bolted to her face.
-        float follow = 1 - (float) Math.exp(-frameSeconds * 4);
-        smoothYaw += MathHelper.wrapDegrees(headYaw - smoothYaw) * follow;
-        double eyeHeight = entity.getStandingEyeHeight();
-        if (entity instanceof TameableEntity tame && tame.isInSittingPose()) {
-            eyeHeight -= 0.45; // Sitting maids are drawn lower than their hitbox says.
-        }
-        Vec3d eye = entity.getLerpedPos(delta).add(0, eyeHeight, 0);
-        if (!front) {
-            Vec3d forward = Vec3d.fromPolar(0, headYaw);
-            CameraFeed.followAt(entity, eye.add(forward.multiply(0.25)), headYaw, entity.getPitch(delta), 1);
-            return;
-        }
-        Vec3d forward = Vec3d.fromPolar(0, smoothYaw);
-        // Don't put the phone inside a wall: hold it closer if something is in the way.
-        double distance = LENS_DISTANCE;
-        Vec3d far = eye.add(forward.multiply(LENS_DISTANCE + 0.3));
-        BlockHitResult hit = entity.getWorld().raycast(new RaycastContext(eye, far, RaycastContext.ShapeType.COLLIDER,
-                RaycastContext.FluidHandling.NONE, entity));
-        if (hit.getType() == HitResult.Type.BLOCK) {
-            distance = Math.max(0.5, hit.getPos().distanceTo(eye) - 0.35);
-        }
-        smoothDistance += (distance - smoothDistance) * (distance < smoothDistance ? 1 : follow);
-        // Held a little above her eyes, looking down at her face and shoulders: a selfie angle.
-        Vec3d lens = eye.add(forward.multiply(smoothDistance)).add(0, 0.2, 0);
-        float pitch = (float) Math.toDegrees(Math.atan2(0.3, smoothDistance));
-        CameraFeed.look(entity, lens, smoothYaw + 180, pitch, 1);
+        return entity != null && RemoteLens.draw(ctx, entity, x, y, w, h);
     }
 }
