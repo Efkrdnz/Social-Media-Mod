@@ -1,6 +1,7 @@
 package io.github.efkrdnz.blockphone.client;
 
 import io.github.efkrdnz.blockphone.client.app.BuiltinApps;
+import io.github.efkrdnz.blockphone.client.api.PhoneLens;
 import io.github.efkrdnz.blockphone.client.camera.CameraMode;
 import io.github.efkrdnz.blockphone.client.flashlight.Flashlight;
 import io.github.efkrdnz.blockphone.client.handheld.HandheldPhone;
@@ -23,6 +24,7 @@ public class BlockPhoneClient implements ClientModInitializer {
         BuiltinApps.register();
         // Right-click with the phone opens it full screen.
         PhoneItem.clientOpener = BlockPhoneClient::openPhone;
+        PhoneLens.init();
         CameraMode.init();
         Flashlight.init();
         HandheldPhone.init();
@@ -39,7 +41,7 @@ public class BlockPhoneClient implements ClientModInitializer {
 
     public static void openPhone() {
         MinecraftClient client = MinecraftClient.getInstance();
-        if (client.currentScreen == null && !CameraMode.isActive()) {
+        if (client.currentScreen == null) {
             PhoneHomeScreen home = new PhoneHomeScreen();
             Screen app = HandheldPhone.fullScreenFor(home);
             client.setScreen(app != null ? app : home);

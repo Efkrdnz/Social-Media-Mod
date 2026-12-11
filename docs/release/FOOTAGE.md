@@ -42,7 +42,8 @@ Installed: BlockPhone only.
 | P6 | Games | Snake for 3 seconds eating two apples, then cut to Brick Breaker breaking a row. | 6 s |
 | P7 | Flashlight | Night, walk into the cave dark. Turn the flashlight on: the cave lights up where you look; sweep across the walls. | 5 s |
 | P8 | Notes | Tap +, type a short to-do list, pin it, tap Book: a written book of the note lands in the hotbar; open it. | 8 s |
-| P9 | Selfie | Raise the Camera, press R: selfie mode with the arm held out. Turn to frame the village behind you, shoot, press G and open the selfie. | Day, 8 s |
+| P9 | Selfie | Raise the Camera, press R: the wide front camera shows you head to feet with the village behind. Turn to frame it, shoot, press G and open the selfie. | Day, 8 s |
+| P10 | Camera in hand | A torch in the other hand. Film while walking down the street with the viewfinder on the phone, then right-click for the big camera: flip to the front camera, switch to photo, turn sideways, shoot. | Dusk, 15 s |
 
 **Not filmed here**: the Browser and Spotify. They need a real internet connection, MCEF and your own accounts, and they'd show other companies' sites. Best filmed on your computer: open a neutral site (say, Wikipedia) upright, then turn it sideways. Or leave them as text with no GIF.
 
@@ -58,6 +59,7 @@ Installed: BlockPhone and BlockSocial. Two players, side by side.
 | S4 | Calling | Alice taps the call button. Bob is walking in the village with the phone put away; his ringing card appears. He presses Y to answer, and the green call bar stays at the top while he keeps walking. | 8 s |
 | S5 | BlockWeb | Create `bakery.block`, write a heading, a line of text and a list. Tap view: the finished page in its colour. | 8 s |
 | S6 | Profile | Tap Bob's name on a post, his profile with a bio and posts opens, tap Follow, switch to the Following tab. | 5 s |
+| S7 | Video call | Alice video-calls Bob: she sees herself while it rings, then Bob answers and his face fills her phone with hers in the corner. She shrinks the call and walks on with it in the corner of the screen; Bob flips to his back camera. Two players. | 18 s |
 
 S1 also makes the best thumbnail for the whole family of mods.
 

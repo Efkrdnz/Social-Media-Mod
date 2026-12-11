@@ -186,5 +186,10 @@
   "messages.blocksocial.photo.save": "Save to Gallery",
   "messages.blocksocial.photo.saving": "Saving...",
   "messages.blocksocial.photo.saved": "Saved to Gallery",
-  "messages.blocksocial.photo.save_failed": "Could not save the photo"
+  "messages.blocksocial.photo.save_failed": "Could not save the photo",
+  "call.blocksocial.camera": "Video",
+  "call.blocksocial.calling_video": "Video calling...",
+  "call.blocksocial.incoming_video": "Incoming video call",
+  "call.blocksocial.their_camera_off": "Their camera is off",
+  "call.blocksocial.muted_short": "Muted"
 }

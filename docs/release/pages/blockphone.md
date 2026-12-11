@@ -21,13 +21,15 @@ Every player gets a free phone the first time they join a world.
 
 ![Taking photos](media/P2.gif)
 
-Zoom with the mouse wheel, flip to selfie mode (arm held out, turn your head to move the phone around you), cycle filters and use the flash at night. Every photo remembers when and where it was taken, the biome and more.
+The Camera works like a real phone's: the phone in your hand shows a live viewfinder while you keep walking, and your other hand stays free for a sword or a torch. Zoom, cycle filters, use the flash at night, and flip to the wide front camera for a full-body selfie with the world behind you. Right-click for the big camera, with a button for every setting. Every photo remembers when and where it was taken, the biome and more.
 
 ![Taking a selfie](media/P9.gif)
 
-Press **B** for video: upright 9:16 for Reels, TikTok and Shorts, or sideways 16:9. Videos are 30 fps, up to 720p, with the game's sound and your microphone, and play back right in the Gallery.
+Press **B** for video: upright 9:16 for Reels, TikTok and Shorts, or turn the phone sideways for 16:9. Keep playing while you film. Videos are 30 fps, up to 720p, with the game's sound and your microphone, and play back right in the Gallery.
 
 ![Filming a video](media/P3.gif)
+
+![Filming while you walk, then the big camera](media/P10.gif)
 
 ## Phone in hand
 

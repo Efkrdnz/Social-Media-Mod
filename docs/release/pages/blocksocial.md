@@ -38,6 +38,10 @@ Write to anyone who has joined the world, online or not. New messages pop up as 
 
 Call a friend who has their phone on them. Their phone rings with their ringtone, and players nearby hear it too. Answer with one key, mute, and keep talking while you play; a green bar shows the call is on. Call audio goes only to the other player and is never saved.
 
+**Video calls**, FaceTime style: their camera fills your phone and yours sits in the corner. Flip to your back camera to show them around, or shrink the call to a little window and keep playing while you talk.
+
+![A video call, shrunk to a window while you play](media/S7.gif)
+
 ## BlockWeb
 
 ![Making a website](media/S5.gif)

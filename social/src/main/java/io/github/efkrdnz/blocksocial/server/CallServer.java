@@ -32,21 +32,26 @@ public final class CallServer {
     static final int RING_TICKS = 30 * 20;
     /** Pieces of sound one player may send a second: 25 are needed, the rest is slack. */
     private static final int MAX_AUDIO_PER_SECOND = 40;
+    /** Video frames one player may send a second: about 8 are sent. */
+    private static final int MAX_VIDEO_PER_SECOND = 15;
 
     private static final class Call {
         final long id;
         final UUID caller;
         final UUID callee;
         boolean active;
+        /** Started as a video call (either side can turn its camera on or off later). */
+        final boolean video;
         int ringTicks;
         /** The tune the callee's phone plays, for the players around them; null when silent. */
         @Nullable
         Ringtones.Ringtone ringtone;
 
-        Call(long id, UUID caller, UUID callee) {
+        Call(long id, UUID caller, UUID callee, boolean video) {
             this.id = id;
             this.caller = caller;
             this.callee = callee;
+            this.video = video;
         }
 
         UUID other(UUID player) {
@@ -56,6 +61,7 @@ public final class CallServer {
 
     private static final Map<UUID, Call> calls = new HashMap<>();
     private static final Map<UUID, int[]> audioCount = new HashMap<>();
+    private static final Map<UUID, int[]> videoCount = new HashMap<>();
     private static long nextId = 1;
     private static long second;
 
@@ -67,9 +73,12 @@ public final class CallServer {
         net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
             calls.clear();
             audioCount.clear();
+            videoCount.clear();
         });
         ServerPlayNetworking.registerGlobalReceiver(SocialPayloads.CallAudio.ID,
                 (payload, context) -> audio(context.player(), payload));
+        ServerPlayNetworking.registerGlobalReceiver(SocialPayloads.CallVideo.ID,
+                (payload, context) -> video(context.player(), payload));
     }
 
     static boolean allowed(ServerPlayerEntity player) {
@@ -115,13 +124,15 @@ public final class CallServer {
         if (calls.containsKey(to)) {
             throw new Refused("call_busy");
         }
-        Call call = new Call(nextId++, player.getUuid(), to);
+        boolean video = args.has("video") && args.get("video").getAsBoolean();
+        Call call = new Call(nextId++, player.getUuid(), to, video);
         calls.put(call.caller, call);
         calls.put(call.callee, call);
         JsonObject event = new JsonObject();
         event.addProperty("id", call.id);
         event.addProperty("from", player.getUuidAsString());
         event.addProperty("name", player.getGameProfile().getName());
+        event.addProperty("video", video);
         SocialServer.sendEvent(callee, "call_incoming", event);
         JsonObject out = new JsonObject();
         out.addProperty("id", call.id);
@@ -191,6 +202,7 @@ public final class CallServer {
             end(player.getServer(), call, "left", player.getUuid());
         }
         audioCount.remove(player.getUuid());
+        videoCount.remove(player.getUuid());
     }
 
     private static void tick(MinecraftServer server) {
@@ -198,6 +210,7 @@ public final class CallServer {
         if (now != second) {
             second = now;
             audioCount.clear();
+            videoCount.clear();
         }
         if (calls.isEmpty()) {
             return;
@@ -231,6 +244,22 @@ public final class CallServer {
         }
         ServerPlayerEntity other = player.getServer().getPlayerManager().getPlayer(call.other(player.getUuid()));
         if (other != null) {
+            ServerPlayNetworking.send(other, payload);
+        }
+    }
+
+    /** Passes a frame of video to the other person on the call. */
+    private static void video(ServerPlayerEntity player, SocialPayloads.CallVideo payload) {
+        Call call = calls.get(player.getUuid());
+        if (call == null || !call.active) {
+            return;
+        }
+        int[] count = videoCount.computeIfAbsent(player.getUuid(), k -> new int[1]);
+        if (++count[0] > MAX_VIDEO_PER_SECOND) {
+            return;
+        }
+        ServerPlayerEntity other = player.getServer().getPlayerManager().getPlayer(call.other(player.getUuid()));
+        if (other != null && ServerPlayNetworking.canSend(other, SocialPayloads.CallVideo.ID)) {
             ServerPlayNetworking.send(other, payload);
         }
     }

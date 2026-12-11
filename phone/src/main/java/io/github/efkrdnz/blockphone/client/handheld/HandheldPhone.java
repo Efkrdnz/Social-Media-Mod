@@ -1,6 +1,7 @@
 package io.github.efkrdnz.blockphone.client.handheld;
 
 import io.github.efkrdnz.blockphone.client.api.HandheldView;
+import io.github.efkrdnz.blockphone.client.api.LiveHandheldView;
 import io.github.efkrdnz.blockphone.client.api.PhoneApp;
 import io.github.efkrdnz.blockphone.client.api.PhoneApps;
 import io.github.efkrdnz.blockphone.client.api.PhoneNav;
@@ -107,7 +108,7 @@ public final class HandheldPhone {
     private static void tick(MinecraftClient client) {
         ClientPlayerEntity player = client.player;
         boolean holding = isHolding(player);
-        boolean canUse = holding && client.currentScreen == null && !CameraMode.isActive();
+        boolean canUse = holding && client.currentScreen == null;
         // Holding the phone means holding it up; it comes up as you switch to it.
         raised = holding;
         for (PhoneNav nav : PhoneNav.values()) {
@@ -206,6 +207,17 @@ public final class HandheldPhone {
         }
     }
 
+    /**
+     * Before the world is drawn each frame: redraws the screen of a {@link LiveHandheldView}
+     * (a camera's viewfinder, a video call), which changes every frame.
+     */
+    public static void paintLive() {
+        MinecraftClient client = MinecraftClient.getInstance();
+        if (view instanceof LiveHandheldView live && isHolding(client.player)) {
+            LiveScreenTexture.paint(client, live);
+        }
+    }
+
     /** Whether the open view wants the phone sideways. */
     public static boolean isLandscape() {
         return view != null && view.landscape();
@@ -226,6 +238,11 @@ public final class HandheldPhone {
     public static void show(HandheldView newView) {
         closeView();
         view = newView;
+    }
+
+    /** The open view, or null on the home screen. */
+    public static @Nullable HandheldView view() {
+        return view;
     }
 
     /** The open view's class, or null on the home screen. */

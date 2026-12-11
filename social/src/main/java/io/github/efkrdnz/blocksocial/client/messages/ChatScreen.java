@@ -75,6 +75,14 @@ public class ChatScreen extends SocialScreen {
                     client.setScreen(new io.github.efkrdnz.blocksocial.client.call.CallScreen(this));
                 }
             });
+            addTitleButton(io.github.efkrdnz.blocksocial.client.ui.SocialIcons.VIDEO, () -> {
+                if (io.github.efkrdnz.blocksocial.client.call.Calls.canCall()) {
+                    io.github.efkrdnz.blocksocial.client.call.Calls.call(peer, name, true);
+                }
+                if (io.github.efkrdnz.blocksocial.client.call.Calls.state() != io.github.efkrdnz.blocksocial.client.call.Calls.State.IDLE) {
+                    client.setScreen(new io.github.efkrdnz.blocksocial.client.call.CallScreen(this));
+                }
+            });
         }
     }
 

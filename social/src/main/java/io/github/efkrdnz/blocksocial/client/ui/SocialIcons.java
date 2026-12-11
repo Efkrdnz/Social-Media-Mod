@@ -103,6 +103,16 @@ public final class SocialIcons {
             "..oo.oo",
             "...oooo",
     };
+    /** A video camera, for video calls. */
+    public static final String[] VIDEO = {
+            ".......",
+            "oooo..o",
+            "o##o.oo",
+            "o##ooo.",
+            "o##o.oo",
+            "oooo..o",
+            ".......",
+    };
     public static final String[] LOCK = {
             ".ooo.",
             "o...o",

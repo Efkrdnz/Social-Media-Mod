@@ -29,6 +29,8 @@ public class CallScreen extends PhoneScreen {
     }
 
     private final java.util.List<Button> buttons = new java.util.ArrayList<>();
+    /** The shrink button of a video call (left, top, right, bottom); null when not shown. */
+    private int[] shrink;
 
     public CallScreen(Screen parent) {
         super(Text.translatable("call.blocksocial.title"), parent);
@@ -42,9 +44,14 @@ public class CallScreen extends PhoneScreen {
     @Override
     protected void renderContent(DrawContext ctx, int mouseX, int mouseY, float delta) {
         buttons.clear();
+        shrink = null;
         Calls.State state = Calls.state();
         if (state == Calls.State.IDLE) {
             close(); // The call is over.
+            return;
+        }
+        if (VideoCall.isVideoCall() || VideoCall.showsVideo()) {
+            renderVideo(ctx, state, mouseX, mouseY);
             return;
         }
         int left = frame.screenLeft();
@@ -104,6 +111,8 @@ public class CallScreen extends PhoneScreen {
                     button(ctx, cx - third, by, muted ? 0xFFE8E8F0 : GREY, false,
                             Text.translatable(muted ? "call.blocksocial.unmute" : "call.blocksocial.mute"), Calls::toggleMute, mouseX, mouseY);
                     drawMic(ctx, cx - third, by - 4, muted ? 0xFF202028 : TEXT, muted);
+                    button(ctx, cx, by, GREY, false, Text.translatable("call.blocksocial.camera"), VideoCall::toggleCamera, mouseX, mouseY);
+                    drawCamera(ctx, cx, by, TEXT, false);
                     button(ctx, cx + third, by, RED, true, Text.translatable("call.blocksocial.end"), Calls::hangUp, mouseX, mouseY);
                 } else {
                     button(ctx, cx, by, RED, true, Text.translatable("call.blocksocial.end"), Calls::hangUp, mouseX, mouseY);
@@ -112,6 +121,124 @@ public class CallScreen extends PhoneScreen {
             default -> {
             }
         }
+    }
+
+    /**
+     * A video call, FaceTime style: their video fills the screen and yours sits small in the
+     * top corner (before they answer, yours fills it). The button at the top left shrinks the
+     * call to a little window, and the call goes on.
+     */
+    private void renderVideo(DrawContext ctx, Calls.State state, int mouseX, int mouseY) {
+        int left = frame.screenLeft();
+        int right = frame.screenRight();
+        int top = frame.screenTop();
+        int bottom = frame.screenBottom();
+        int width = frame.screenWidth();
+        int cx = left + width / 2;
+        CallAudio audio = Calls.audio();
+
+        boolean theirs = state == Calls.State.ACTIVE && VideoCall.drawRemote(ctx, left, top, width, bottom - top);
+        boolean yoursBig = false;
+        if (!theirs) {
+            if (state != Calls.State.ACTIVE && VideoCall.drawSelf(ctx, left, top, width, bottom - top)) {
+                yoursBig = true; // Ringing: you see yourself, as on a real phone.
+            } else {
+                int face = 40;
+                PlayerFaces.draw(ctx, Calls.peer(), cx - face / 2, top + (bottom - top) / 2 - face, face);
+                if (state == Calls.State.ACTIVE) {
+                    centered(ctx, Text.translatable("call.blocksocial.their_camera_off"), top + (bottom - top) / 2 + 6, MUTED);
+                }
+            }
+        }
+        if (!yoursBig && VideoCall.cameraOn()) {
+            int sw = width / 3;
+            int sh = sw * 16 / 9;
+            int sx = right - sw - 4;
+            int sy = frame.contentTop() + 2;
+            ctx.fill(sx - 1, sy - 1, sx + sw + 1, sy + sh + 1, 0xFFFFFFFF);
+            if (!VideoCall.drawSelf(ctx, sx, sy, sw, sh)) {
+                ctx.fill(sx, sy, sx + sw, sy + sh, 0xFF202028);
+            }
+        }
+
+        // Who and how long, over the top.
+        int y = frame.contentTop() + 3;
+        ctx.fill(left, frame.contentTop(), right, frame.contentTop() + 24, 0x60000000);
+        Text status = switch (state) {
+            case CALLING -> Text.translatable("call.blocksocial.calling_video");
+            case RINGING -> Text.translatable("call.blocksocial.ringing");
+            case INCOMING -> Text.translatable("call.blocksocial.incoming_video");
+            case ACTIVE -> Text.literal(VoiceText.time((int) Calls.duration()));
+            case ENDED, IDLE -> Calls.endedReason();
+        };
+        int textLeft = left + 18;
+        ctx.drawText(textRenderer, Calls.name(), textLeft, y, TEXT, true);
+        ctx.drawText(textRenderer, status, textLeft, y + 10, state == Calls.State.ENDED ? 0xFFE08080 : 0xFFD0F0D8, true);
+        if (audio != null && audio.muted()) {
+            ctx.drawText(textRenderer, Text.translatable("call.blocksocial.muted_short"), textLeft, y + 20, 0xFFE0B050, true);
+        }
+
+        // Shrink: the call goes on in a little window.
+        int bx = left + 3;
+        int byTop = frame.contentTop() + 4;
+        boolean overShrink = mouseX >= bx && mouseX < bx + 12 && mouseY >= byTop && mouseY < byTop + 12;
+        ctx.fill(bx, byTop, bx + 12, byTop + 12, overShrink ? 0xC0404050 : 0x90000000);
+        ctx.fill(bx + 2, byTop + 2, bx + 10, byTop + 3, TEXT);
+        ctx.fill(bx + 2, byTop + 2, bx + 3, byTop + 10, TEXT);
+        ctx.fill(bx + 6, byTop + 6, bx + 10, byTop + 10, TEXT);
+        shrink = new int[] {bx, byTop, bx + 12, byTop + 12};
+
+        // The buttons, on a dark strip along the bottom.
+        int by = bottom - 16;
+        ctx.fill(left, by - 15, right, bottom, 0x80000000);
+        switch (state) {
+            case INCOMING -> {
+                button(ctx, cx - width / 4, by, RED, true, null, Calls::hangUp, mouseX, mouseY);
+                button(ctx, cx + width / 4, by, GREEN, false, null, Calls::answer, mouseX, mouseY);
+                drawCamera(ctx, cx + width / 4 + 9, by - 9, TEXT, false);
+            }
+            case ACTIVE -> {
+                int step = width / 4;
+                int x0 = cx - step * 3 / 2;
+                boolean muted = audio != null && audio.muted();
+                button(ctx, x0, by, muted ? 0xFFE8E8F0 : GREY, false, null, Calls::toggleMute, mouseX, mouseY);
+                drawMic(ctx, x0, by - 4, muted ? 0xFF202028 : TEXT, muted);
+                boolean camera = VideoCall.cameraOn();
+                button(ctx, x0 + step, by, camera ? GREY : 0xFFE8E8F0, false, null, VideoCall::toggleCamera, mouseX, mouseY);
+                drawCamera(ctx, x0 + step, by, camera ? TEXT : 0xFF202028, !camera);
+                button(ctx, x0 + step * 2, by, GREY, false, null, VideoCall::flip, mouseX, mouseY);
+                drawFlip(ctx, x0 + step * 2, by, VideoCall.selfie() ? TEXT : 0xFFFFD84A);
+                button(ctx, x0 + step * 3, by, RED, true, null, Calls::hangUp, mouseX, mouseY);
+            }
+            case CALLING, RINGING -> button(ctx, cx, by, RED, true, null, Calls::hangUp, mouseX, mouseY);
+            default -> {
+            }
+        }
+    }
+
+    /** A video camera, struck through when off. */
+    private static void drawCamera(DrawContext ctx, int cx, int cy, int color, boolean off) {
+        ctx.fill(cx - 5, cy - 3, cx + 1, cy + 3, color);
+        ctx.fill(cx + 1, cy - 1, cx + 2, cy + 1, color);
+        ctx.fill(cx + 2, cy - 2, cx + 3, cy + 2, color);
+        ctx.fill(cx + 3, cy - 3, cx + 4, cy + 3, color);
+        if (off) {
+            for (int i = 0; i < 9; i++) {
+                ctx.fill(cx - 5 + i, cy - 4 + i, cx - 4 + i, cy - 3 + i, RED);
+            }
+        }
+    }
+
+    /** Two curved arrows: the front or back camera. */
+    private static void drawFlip(DrawContext ctx, int cx, int cy, int color) {
+        ctx.fill(cx - 4, cy - 4, cx + 3, cy - 3, color);
+        ctx.fill(cx - 5, cy - 3, cx - 4, cy + 1, color);
+        ctx.fill(cx + 1, cy - 6, cx + 2, cy - 1, color);
+        ctx.fill(cx + 2, cy - 5, cx + 3, cy - 2, color);
+        ctx.fill(cx - 3, cy + 3, cx + 4, cy + 4, color);
+        ctx.fill(cx + 4, cy - 1, cx + 5, cy + 3, color);
+        ctx.fill(cx - 2, cy + 1, cx - 1, cy + 6, color);
+        ctx.fill(cx - 3, cy + 2, cx - 2, cy + 5, color);
     }
 
     private int centered(DrawContext ctx, Text text, int y, int color) {
@@ -124,14 +251,16 @@ public class CallScreen extends PhoneScreen {
     }
 
     /** A round button; {@code handset} draws a phone on it (the mute button draws its own icon). */
-    private void button(DrawContext ctx, int cx, int cy, int color, boolean hangUp, Text label, Runnable action, int mouseX, int mouseY) {
+    private void button(DrawContext ctx, int cx, int cy, int color, boolean hangUp, @org.jetbrains.annotations.Nullable Text label, Runnable action, int mouseX, int mouseY) {
         boolean hover = (mouseX - cx) * (mouseX - cx) + (mouseY - cy) * (mouseY - cy) <= RADIUS * RADIUS;
         circle(ctx, cx, cy, RADIUS, hover ? brighter(color) : color);
         if (color == GREEN || color == RED) {
             drawHandset(ctx, cx - 4, cy - 4, TEXT);
         }
-        int w = textRenderer.getWidth(label);
-        ctx.drawText(textRenderer, label, cx - w / 2, cy + RADIUS + 3, MUTED, false);
+        if (label != null) {
+            int w = textRenderer.getWidth(label);
+            ctx.drawText(textRenderer, label, cx - w / 2, cy + RADIUS + 3, MUTED, false);
+        }
         buttons.add(new Button(cx, cy, action));
     }
 
@@ -185,6 +314,11 @@ public class CallScreen extends PhoneScreen {
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (button == 0 && shrink != null && mouseX >= shrink[0] && mouseX < shrink[2] && mouseY >= shrink[1] && mouseY < shrink[3]) {
+            PhoneSounds.click();
+            client.setScreen(null); // The call shrinks to a little window and goes on.
+            return true;
+        }
         if (button == 0) {
             for (Button b : buttons) {
                 if ((mouseX - b.cx()) * (mouseX - b.cx()) + (mouseY - b.cy()) * (mouseY - b.cy()) <= RADIUS * RADIUS) {

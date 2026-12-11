@@ -32,6 +32,7 @@ public class SocialFilm implements ClientModInitializer {
     private static final int PORT = 25599;
     /** FILM_PART=late films only S5 and S6, to try them out quickly. */
     private static final boolean LATE = "late".equals(System.getenv("FILM_PART"));
+    private static final boolean VIDEO = "video".equals(System.getenv("FILM_PART"));
 
     @Override
     public void onInitializeClient() {
@@ -117,6 +118,10 @@ public class SocialFilm implements ClientModInitializer {
             alice.getInventory().selectedSlot = 0;
         });
         Film.waitSignal("ready", 3000);
+        if (VIDEO) {
+            s7Alice();
+            return;
+        }
         if (LATE) {
             s5Alice();
             s6Alice();
@@ -181,6 +186,10 @@ public class SocialFilm implements ClientModInitializer {
         Film.waitTicks(40);
         Scenes.waitForWorld();
         Film.signal("ready");
+        if (VIDEO) {
+            s7Bob();
+            return;
+        }
         if (LATE) {
             bobPrepares();
             Film.waitSignal("done6", 6000);
@@ -413,6 +422,69 @@ public class SocialFilm implements ClientModInitializer {
         Film.waitTicks(15);
         Film.signal("done4");
         Film.stopRecording();
+    }
+
+    // ---- S7: a video call; Alice shrinks it to a little window and walks on ----
+
+    private static void s7Alice() {
+        Film.run(() -> bobId = MinecraftClient.getInstance().getServer().getPlayerManager()
+                .getPlayer("Bob").getUuidAsString());
+        Film.server(server -> {
+            var players = server.getPlayerManager();
+            ServerPlayerEntity alice = players.getPlayer("Alice");
+            alice.getInventory().offHand.set(0, new ItemStack(net.minecraft.item.Items.TORCH));
+        });
+        Film.waitTicks(20);
+        startClip("S7", false, "go7");
+        Film.waitTicks(15);
+        Film.run(() -> io.github.efkrdnz.blocksocial.client.call.Calls.call(bobId, "Bob", true));
+        Film.run(() -> MinecraftClient.getInstance().setScreen(
+                new io.github.efkrdnz.blocksocial.client.call.CallScreen(null)));
+        Film.waitUntil(() -> io.github.efkrdnz.blocksocial.client.call.Calls.state()
+                == io.github.efkrdnz.blocksocial.client.call.Calls.State.ACTIVE, 600);
+        Film.waitTicks(90);
+        // Shrink it: the call goes on in the corner while she plays.
+        pointerFrom(0.6, 0.5);
+        Film.moveTo(c -> {
+            var frame = PhoneSteps.frame(c);
+            return new double[] {frame.screenLeft() + 9, frame.contentTop() + 10};
+        }, 10);
+        Film.waitTicks(3);
+        Film.tap();
+        Film.showPointer(false);
+        Film.waitTicks(20);
+        Film.look(() -> Scenes.streetDir.asRotation() - 40, 4, 30);
+        Film.hold(o -> o.forwardKey, true);
+        Film.waitTicks(30);
+        Film.hold(o -> o.forwardKey, false);
+        Film.look(() -> Scenes.streetDir.asRotation() + 160, 6, 30);
+        Film.waitTicks(40);
+        Film.signal("shrunk7");
+        Film.waitSignal("done7", 1200);
+        Film.waitTicks(20);
+        Film.stopRecording();
+        Film.run(io.github.efkrdnz.blocksocial.client.call.Calls::hangUp);
+        Film.waitTicks(10);
+        Film.quit();
+    }
+
+    private static void s7Bob() {
+        startClip("S7", true, "go7");
+        Film.waitUntil(() -> io.github.efkrdnz.blocksocial.client.call.Calls.state()
+                == io.github.efkrdnz.blocksocial.client.call.Calls.State.INCOMING, 400);
+        Film.waitTicks(30);
+        Film.run(() -> MinecraftClient.getInstance().setScreen(
+                new io.github.efkrdnz.blocksocial.client.call.CallScreen(null)));
+        Film.waitTicks(20);
+        Film.key(GLFW.GLFW_KEY_Y);
+        Film.waitSignal("shrunk7", 1200);
+        Film.waitTicks(30);
+        Film.run(io.github.efkrdnz.blocksocial.client.call.VideoCall::flip);
+        Film.waitTicks(60);
+        Film.signal("done7");
+        Film.waitTicks(30);
+        Film.stopRecording();
+        Film.quit();
     }
 
     /** The middle of the n-th tap area (in drawing order) that scrolls, or that stays put. */

@@ -23,6 +23,7 @@ public class PhoneFilm implements ClientModInitializer {
             case "P2" -> p2();
             case "P3" -> p3();
             case "P9" -> p9();
+            case "P10" -> p10();
             case "P5" -> p5();
             case "P7" -> p7();
             case "P8" -> p8();
@@ -84,7 +85,7 @@ public class PhoneFilm implements ClientModInitializer {
 
     // ---- P2, P9, P3: the camera ----
 
-    /** The phone in hand, then Enter on Camera: the viewfinder takes over the view. */
+    /** The phone in hand, then Enter on Camera: its viewfinder on the phone's screen. */
     private static void openCamera() {
         PhoneSteps.selectInHand("camera");
         Film.waitTicks(10);
@@ -92,11 +93,9 @@ public class PhoneFilm implements ClientModInitializer {
         Film.waitUntil(io.github.efkrdnz.blockphone.client.camera.CameraMode::isActive, 100);
     }
 
-    /** The shutter: a left click, as the player would. */
+    /** The shutter: Enter on the phone in hand. */
     private static void shoot() {
-        Film.run(() -> net.minecraft.client.option.KeyBinding.onKeyPressed(
-                net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper.getBoundKeyOf(
-                        MinecraftClient.getInstance().options.attackKey)));
+        Film.key(GLFW.GLFW_KEY_ENTER);
     }
 
     /** Taps the first picture of the gallery open now. */
@@ -171,7 +170,7 @@ public class PhoneFilm implements ClientModInitializer {
         openCamera();
         Film.waitTicks(12);
         for (int i = 0; i < 6; i++) {
-            Film.scroll(1);
+            Film.key(GLFW.GLFW_KEY_UP);
             Film.waitTicks(3);
         }
         Film.waitTicks(10);
@@ -277,6 +276,60 @@ public class PhoneFilm implements ClientModInitializer {
         tapFirstInGallery(10);
         Film.showPointer(false);
         Film.waitTicks(90);
+        Film.quit();
+    }
+
+    /**
+     * P10: the camera in one hand and a torch in the other, walking while it films; then
+     * right-click for the big camera, flip to the front camera and sideways with its buttons.
+     */
+    private static void p10() {
+        streetScene(13200L, server -> {
+            villagerAhead(server, 9, 0);
+            var player = server.getPlayerManager().getPlayerList().get(0);
+            player.getInventory().offHand.set(0, new ItemStack(net.minecraft.item.Items.TORCH));
+        });
+        Film.record("P10");
+        Film.waitTicks(12);
+        openCamera();
+        Film.waitTicks(15);
+        Film.key(GLFW.GLFW_KEY_B);
+        Film.waitTicks(15);
+        shoot();
+        Film.hold(o -> o.forwardKey, true);
+        Film.look(() -> Scenes.streetDir.asRotation() - 25, 0, 30);
+        Film.look(() -> Scenes.streetDir.asRotation() + 10, -4, 30);
+        Film.hold(o -> o.forwardKey, false);
+        shoot();
+        Film.waitTicks(25);
+        Film.run(io.github.efkrdnz.blockphone.client.BlockPhoneClient::openPhone);
+        Film.waitUntil(() -> MinecraftClient.getInstance().currentScreen
+                instanceof io.github.efkrdnz.blockphone.client.camera.CameraScreen, 60);
+        Film.waitTicks(15);
+        Film.moveTo(c -> new double[] {c.getWindow().getScaledWidth() * 0.6, c.getWindow().getScaledHeight() * 0.75}, 0);
+        Film.showPointer(true);
+        // The flip button, bottom right of the phone's screen.
+        PhoneSteps.tapAt(c -> {
+            var f = PhoneSteps.frame(c);
+            return new double[] {f.screenRight() - 18, f.screenBottom() - 14};
+        }, 12);
+        Film.waitTicks(30);
+        // PHOTO, then the 9:16 button turns it sideways.
+        PhoneSteps.tapAt(c -> {
+            var f = PhoneSteps.frame(c);
+            int cx = f.screenLeft() + f.screenWidth() / 2;
+            return new double[] {cx - 15, f.screenBottom() - 35};
+        }, 10);
+        Film.waitTicks(12);
+        Film.key(GLFW.GLFW_KEY_O);
+        Film.waitTicks(25);
+        Film.key(GLFW.GLFW_KEY_SPACE);
+        Film.waitTicks(25);
+        Film.showPointer(false);
+        Film.key(GLFW.GLFW_KEY_ESCAPE);
+        Film.waitTicks(30);
+        Film.look(() -> Scenes.streetDir.asRotation() + 40, 0, 30);
+        Film.waitTicks(20);
         Film.quit();
     }
 

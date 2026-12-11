@@ -24,19 +24,27 @@ Hold the phone and it is up in front of you with a live screen. It stays steady 
 
 Open **Maps** in hand for a live minimap (↑/↓ to zoom) that stays on screen while you walk. On the big phone, **Maps** is a full map of everywhere you have explored (remembered between sessions): drag to look around, scroll to zoom, the target button follows you again. **+** saves where you stand (name and pin colour) and the list button shows your saved places with distance and direction; tap one to see it on the map.
 
-## Camera controls
+## Camera
 
-| Key | Action |
+The Camera works like a real phone's. Open it on the phone in hand and the phone's screen becomes a live viewfinder of what is in front of you, while you keep walking, looking around and using your other hand: hold a sword, a torch or a block in it and carry on playing, even while filming. Hold the phone in your off hand to keep your main hand free.
+
+| Key (phone in hand) | Action |
 |---|---|
-| Left or right click | Take a photo, or start and stop filming |
-| Mouse wheel | Zoom |
-| B | Photo → video upright (9:16) → video sideways (16:9) → photo |
-| M | Video sound: game + mic → game → mic → off |
+| Enter | Take a photo, or start and stop filming |
+| ↑ / ↓ | Zoom in and out |
+| ← / → or B | Photo or video |
+| O | Upright (9:16) or sideways (16:9); the phone turns in your hand |
+| R | Front or back camera (selfie) |
 | H | Flash: auto → on → off |
-| R | Selfie on/off (arm held out, GTA style; turn your head to move the phone around you) |
+| M | Video sound: game + mic → game → mic → off |
 | V | Next filter |
 | G | Open the Gallery |
-| Esc | Back to the phone |
+| Backspace | Close the camera |
+| Right-click | The big camera, with a button for every setting |
+
+The big camera shows the viewfinder with buttons along the top for the flash, the filter, the shape (9:16 or 16:9) and the video sound, zoom buttons (1x, 2x, 4x, or scroll), **PHOTO / VIDEO**, the shutter, the last shot (tap it for the Gallery) and the button that flips to the front camera. Space or Enter takes the picture, and the keys above work there too. Esc goes back to the game, with the camera still up in your hand.
+
+The **front camera** is a wide lens (like a phone's 0.5x) held out at arm's length: you see yourself head to feet with the place behind you, whatever your other hand holds. Turn your head to swing the phone around you. It draws the world a second time from the phone, so it costs some frames per second while it is on.
 
 All keys can be changed under *Options → Controls → Key Binds → BlockPhone*. Photos are saved in `.minecraft/blockphone/photos/`, with their details (time, place, biome, seed, ...) in a JSON file next to each. Coordinates and seed are private by default when posting.
 
@@ -44,7 +52,7 @@ All keys can be changed under *Options → Controls → Key Binds → BlockPhone
 
 ### Videos
 
-Press **B** for video mode. The parts of the screen the video leaves out are shaded: upright 9:16 is the shape for Reels, TikTok and Shorts; press B again for sideways 16:9. Click to start filming and again to stop (up to 3 minutes); a red timer shows while it films. The picture is the game without the viewfinder or your hand, at 30 frames a second, up to 720p (smaller if your game window is). Filters and selfie mode work too. It records the game's sounds and your microphone; **M** switches between game + mic, game only, mic only and no sound. Game sounds are recorded the way you hear them, with your volume sliders: BlockPhone copies every playing sound onto a silent second OpenAL mix that only the recorder listens to, so nothing extra is downloaded and nothing plays twice.
+Press **B** for video mode. Upright 9:16 is the shape for Reels, TikTok and Shorts; press **O** for sideways 16:9 (photos take the same shapes). Press Enter to start filming and again to stop (up to 3 minutes); a red timer shows while it films, and you can walk, fight and build the whole time. Filming stops if you put the phone away. The picture is the game without the viewfinder or your hand, at 30 frames a second, up to 720p (smaller if your game window is). Filters and selfie mode work too. It records the game's sounds and your microphone; **M** switches between game + mic, game only, mic only and no sound. Game sounds are recorded the way you hear them, with your volume sliders: BlockPhone copies every playing sound onto a silent second OpenAL mix that only the recorder listens to, so nothing extra is downloaded and nothing plays twice.
 
 Videos are saved as MP4 (H.264 with AAC sound) in `.minecraft/blockphone/videos/`, with a picture and the same details as a photo next to each. They play in the Gallery's **Videos** tab, with sound: click the picture or press Space to pause, click the bar to jump, F for full screen.
 
@@ -71,7 +79,9 @@ Open **Messages** and tap **+** to write to anyone who has joined the world, onl
 
 **Photos**: tap the picture button left of the text box to pick a photo or screenshot from your Gallery. Anything you typed goes with it as a caption. Tap a photo in a chat to see it big, and **Save to Gallery** to keep a copy in your own Photos. Private photos only go to the two people in the conversation. Each conversation keeps its newest 30 photos; older ones show as "Photo no longer available".
 
-**Calls**: tap the phone at the top right of a chat to call that player. Their phone rings with their ringtone (the players around them hear it too) and shows who is calling; they answer or decline on the phone, or with **Y** (Answer / hang up a call, in Controls) with the phone put away. A call can only reach a player who is online and carries a phone. During a call, **Mute** (or M) stops your microphone, and **End** or Y hangs up. You can leave the call screen and keep talking: a green bar at the top of the phone, or of your game screen, shows the call and leads back to it. Calls nobody answers stop after 30 seconds and show as a missed call. Call sound goes through the server to the other player only and is never saved; it plays at your Master volume times your Voice/Speech volume. Server owners can turn calls off with `/gamerule blocksocialCalls false`.
+**Calls**: tap the phone at the top right of a chat to call that player. Their phone rings with their ringtone (the players around them hear it too) and shows who is calling; they answer or decline on the phone, or with **Y** (Answer / hang up a call, in Controls) with the phone put away. A call can only reach a player who is online and carries a phone. During a call, **Mute** (or M) stops your microphone, and **End** or Y hangs up. **Video calls**: tap the video camera next to it instead. Your phone's front camera goes to them and theirs comes back, FaceTime style: their picture fills the phone and yours sits small in the corner (while it rings, you see yourself). During any call, the buttons turn your camera off and on, and flip to the back camera to show them what you see. Video is sent about 8 times a second as small pictures through the server, and is never saved. Tap the button at the top left (or press Esc) to shrink the call: it carries on in a little window in the corner of the game while you play, and beside the phone on its other screens; tap that window to make it big again.
+
+You can leave the call screen and keep talking: a green bar at the top of the phone, or of your game screen, shows the call and leads back to it. Calls nobody answers stop after 30 seconds and show as a missed call. Call sound goes through the server to the other player only and is never saved; it plays at your Master volume times your Voice/Speech volume. Server owners can turn calls off with `/gamerule blocksocialCalls false`.
 
 Posts and messages are stored in the world (`<world>/data/blocksocial.dat`, `<world>/blocksocial/images/` and `<world>/blocksocial/voice/`), so the server needs BlockSocial too. Works in single player, LAN and on servers.
 

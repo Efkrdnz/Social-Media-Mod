@@ -1,30 +1,45 @@
 package io.github.efkrdnz.blockphone.mixin.client;
 
-import io.github.efkrdnz.blockphone.client.camera.CameraMode;
+import com.llamalad7.mixinextras.injector.v2.WrapWithCondition;
+import io.github.efkrdnz.blockphone.client.api.PhoneLens;
 import io.github.efkrdnz.blockphone.client.camera.SelfieCamera;
-import com.llamalad7.mixinextras.injector.WrapWithCondition;
 import io.github.efkrdnz.blockphone.client.handheld.HandheldPhone;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.render.Camera;
 import net.minecraft.client.render.GameRenderer;
+import net.minecraft.client.render.RenderTickCounter;
 import net.minecraft.client.util.math.MatrixStack;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-/**
- * Camera zoom narrows the field of view; the selfie camera has a wide lens. While a phone
- * is held, the hand does not bob with walking, so the screen stays readable.
- */
 @Mixin(GameRenderer.class)
 public abstract class GameRendererMixin {
     @Inject(method = "getFov", at = @At("RETURN"), cancellable = true)
-    private void blockphone$cameraZoom(Camera camera, float tickDelta, boolean changingFov, CallbackInfoReturnable<Double> cir) {
-        if (changingFov && CameraMode.isActive()) {
-            // The selfie camera has its own wide lens, whatever the player's FOV setting.
-            double base = CameraMode.isSelfieActive() ? SelfieCamera.FOV : cir.getReturnValue();
-            cir.setReturnValue(base / CameraMode.fovDivisor());
+    private void blockphone$selfieLens(Camera camera, float tickDelta, boolean changingFov, CallbackInfoReturnable<Double> cir) {
+        if (changingFov && PhoneLens.isRenderingSelfie()) {
+            // The front camera has its own wide lens, whatever the player's FOV setting.
+            cir.setReturnValue(SelfieCamera.FOV);
+        }
+    }
+
+    /** Before the world: the phone in hand's live screen, then the front camera's own view of the world. */
+    @Inject(method = "renderWorld", at = @At("HEAD"))
+    private void blockphone$beforeWorld(RenderTickCounter tickCounter, CallbackInfo ci) {
+        if (!PhoneLens.isRenderingSelfie()) {
+            HandheldPhone.paintLive();
+            PhoneLens.beforeWorld(tickCounter);
+        }
+    }
+
+    /** The world is drawn and the hand is not yet: what the back camera sees. */
+    @Inject(method = "renderWorld", at = @At(value = "INVOKE_STRING",
+            target = "Lnet/minecraft/util/profiler/Profiler;swap(Ljava/lang/String;)V", args = "ldc=hand"))
+    private void blockphone$afterWorld(RenderTickCounter tickCounter, CallbackInfo ci) {
+        if (!PhoneLens.isRenderingSelfie()) {
+            PhoneLens.afterWorld();
         }
     }
 

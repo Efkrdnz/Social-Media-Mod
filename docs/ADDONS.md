@@ -51,6 +51,12 @@ A `HandheldView` is drawn 20 times a second into a small texture (90×140 below 
 
 A view can also turn the phone sideways (`landscape()`: `render` then gets a wide area and the status bar is hidden), show a texture at its own resolution over the whole screen instead of drawing (`screenImage()`, upright or sideways, as the Browser does for pages), and name the screen that right-click opens while it shows (`openFullScreen`). Show a view from code with `HandheldPhone.show(view)`.
 
+## The phone's camera
+
+`PhoneLens` gives apps the phone's camera without taking over the player's view. Call `PhoneLens.request(priority, selfie, zoom, wide)` every tick while you need it (`PRIORITY_CAMERA` is the Camera app's; use `PRIORITY_CALL` or lower so the Camera app wins while it is open). Then `PhoneLens.draw(ctx, x, y, w, h, cover)` draws the live picture in any screen, `PhoneLens.snapshot(w, h)` reads a small copy back (render thread), and `PhoneLens.addFrameListener` runs your code each frame once the picture is new. The front camera (`selfie`) draws the world a second time, so only ask for it while it shows.
+
+For moving pictures on the phone in hand, extend `LiveHandheldView` instead of implementing `HandheldView`: its `paint(ctx, width, height)` runs every frame at three times the phone's pixels, so a camera picture drawn there keeps its detail. BlockSocial's video calls use both.
+
 ## Notifications
 
 ```java

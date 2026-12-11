@@ -74,6 +74,7 @@ public final class Calls {
         key = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.blocksocial.call", InputUtil.Type.KEYSYM,
                 GLFW.GLFW_KEY_Y, "key.categories.blocksocial"));
         SocialClient.addListener(Calls::onEvent);
+        VideoCall.init();
         ClientPlayNetworking.registerGlobalReceiver(SocialPayloads.CallAudio.ID, (payload, context) -> {
             if (audio != null && state == State.ACTIVE) {
                 audio.receive(payload);
@@ -139,9 +140,15 @@ public final class Calls {
 
     /** Calls {@code peer}. */
     public static void call(String peerId, String peerName) {
+        call(peerId, peerName, false);
+    }
+
+    /** Calls {@code peer}, with video (your camera on) or without. */
+    public static void call(String peerId, String peerName, boolean video) {
         if (!canCall()) {
             return;
         }
+        VideoCall.begin(video);
         state = State.CALLING;
         id = 0;
         peer = peerId;
@@ -150,6 +157,7 @@ public final class Calls {
         ticks = 0;
         JsonObject args = new JsonObject();
         args.addProperty("to", peerId);
+        args.addProperty("video", video);
         SocialClient.request("call", args).whenComplete((json, error) -> {
             if (state != State.CALLING && !cancelWhenPlaced) {
                 return;
@@ -239,6 +247,7 @@ public final class Calls {
                 id = eventId;
                 peer = json.get("from").getAsString();
                 name = json.get("name").getAsString();
+                VideoCall.begin(json.has("video") && json.get("video").getAsBoolean());
                 incomingShown = false;
                 ticks = 0;
                 PhoneRingtones.startRinging();
@@ -288,6 +297,7 @@ public final class Calls {
             audio.stop();
             audio = null;
         }
+        VideoCall.end();
         state = State.ENDED;
         ended = reason;
         endedAt = Util.getMeasuringTimeMs();
@@ -302,6 +312,7 @@ public final class Calls {
             audio.stop();
             audio = null;
         }
+        VideoCall.end();
         state = State.IDLE;
         id = 0;
     }
@@ -363,6 +374,18 @@ public final class Calls {
         if (state == State.IDLE || client.currentScreen != null || client.options.hudHidden) {
             return;
         }
+        if (state == State.ACTIVE && VideoCall.showsVideo()) {
+            // The call shrunk to a little window in the corner; it carries on while you play.
+            int w = PIP_W;
+            int h = PIP_H;
+            drawPip(ctx, ctx.getScaledWindowWidth() - w - 6, 6, w, h);
+            Text hint = Text.translatable("call.blocksocial.hud.hang_up", key.getBoundKeyLocalizedText());
+            var font = client.textRenderer;
+            int hx = ctx.getScaledWindowWidth() - 6 - font.getWidth(hint);
+            ctx.fill(hx - 3, 6 + h + 2, ctx.getScaledWindowWidth() - 3, 6 + h + 13, 0x90000000);
+            ctx.drawText(font, hint, hx, 6 + h + 4, 0xFFD8F0E0, false);
+            return;
+        }
         Text line = line();
         Text hint = switch (state) {
             case INCOMING -> Text.translatable("call.blocksocial.hud.answer", key.getBoundKeyLocalizedText());
@@ -385,6 +408,50 @@ public final class Calls {
         }
     }
 
+    // ---- the call shrunk to a little window ----
+
+    static final int PIP_W = 64;
+    static final int PIP_H = 114;
+
+    /**
+     * The call as a little window: their video (or face) filling it, yours in a corner, and
+     * who and how long along the bottom.
+     */
+    static void drawPip(DrawContext ctx, int x, int y, int w, int h) {
+        var font = MinecraftClient.getInstance().textRenderer;
+        ctx.fill(x - 1, y - 1, x + w + 1, y + h + 1, 0xFF0B0B10);
+        ctx.fill(x, y, x + w, y + h, 0xFF1A2A24);
+        if (!VideoCall.drawRemote(ctx, x, y, w, h)) {
+            int face = Math.min(w, h) / 2;
+            io.github.efkrdnz.blocksocial.client.ui.PlayerFaces.draw(ctx, peer, x + (w - face) / 2, y + (h - face) / 2 - 6, face);
+        }
+        int sw = w / 3;
+        int sh = sw * 16 / 9;
+        if (VideoCall.cameraOn()) {
+            ctx.fill(x + w - sw - 3, y + 2, x + w - 1, y + sh + 4, 0xFFFFFFFF);
+            VideoCall.drawSelf(ctx, x + w - sw - 2, y + 3, sw, sh);
+        }
+        ctx.fill(x, y + h - 11, x + w, y + h, 0xA0000000);
+        String line = font.trimToWidth(name, w - 34);
+        ctx.drawText(font, line, x + 2, y + h - 10, 0xFFFFFFFF, false);
+        String time = VoiceText.time((int) duration());
+        ctx.drawText(font, time, x + w - 2 - font.getWidth(time), y + h - 10, 0xFFB0F0C0, false);
+    }
+
+    /** Where the little window goes beside the big phone, or null when there is no room. */
+    @Nullable
+    private static int[] phonePip(int width, int height) {
+        if (state != State.ACTIVE || !VideoCall.showsVideo()) {
+            return null;
+        }
+        PhoneFrame frame = PhoneFrame.centered(width, height);
+        int x = frame.screenRight() + PhoneFrame.BEZEL + 8;
+        if (x + PIP_W > width - 4) {
+            return null;
+        }
+        return new int[] {x, frame.screenTop()};
+    }
+
     // ---- the bar over the phone's status bar, on its other screens ----
 
     private static boolean showPhoneBar() {
@@ -394,6 +461,10 @@ public final class Calls {
     private static void drawPhoneBar(DrawContext ctx, int width, int height) {
         if (!showPhoneBar()) {
             return;
+        }
+        int[] pip = phonePip(width, height);
+        if (pip != null) {
+            drawPip(ctx, pip[0], pip[1], PIP_W, PIP_H);
         }
         PhoneFrame frame = PhoneFrame.centered(width, height);
         var font = MinecraftClient.getInstance().textRenderer;
@@ -407,6 +478,10 @@ public final class Calls {
     private static boolean overPhoneBar(int width, int height, double mouseX, double mouseY) {
         if (!showPhoneBar()) {
             return false;
+        }
+        int[] pip = phonePip(width, height);
+        if (pip != null && mouseX >= pip[0] && mouseX < pip[0] + PIP_W && mouseY >= pip[1] && mouseY < pip[1] + PIP_H) {
+            return true;
         }
         PhoneFrame frame = PhoneFrame.centered(width, height);
         return mouseX >= frame.screenLeft() && mouseX < frame.screenRight()

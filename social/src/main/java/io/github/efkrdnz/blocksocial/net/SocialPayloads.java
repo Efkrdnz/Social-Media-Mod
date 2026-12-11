@@ -110,7 +110,24 @@ public final class SocialPayloads {
         }
     }
 
+    /** Both ways: one frame of a video call, a small JPEG picture, numbered in order. */
+    public record CallVideo(int seq, byte[] jpeg) implements CustomPayload {
+        public static final int MAX_BYTES = 30000;
+        public static final Id<CallVideo> ID = new Id<>(BlockSocial.id("call_video"));
+        public static final PacketCodec<io.netty.buffer.ByteBuf, CallVideo> CODEC = PacketCodec.tuple(
+                PacketCodecs.VAR_INT, CallVideo::seq,
+                PacketCodecs.byteArray(MAX_BYTES), CallVideo::jpeg,
+                CallVideo::new);
+
+        @Override
+        public Id<? extends CustomPayload> getId() {
+            return ID;
+        }
+    }
+
     public static void register() {
+        PayloadTypeRegistry.playC2S().register(CallVideo.ID, CallVideo.CODEC);
+        PayloadTypeRegistry.playS2C().register(CallVideo.ID, CallVideo.CODEC);
         PayloadTypeRegistry.playC2S().register(CallAudio.ID, CallAudio.CODEC);
         PayloadTypeRegistry.playS2C().register(CallAudio.ID, CallAudio.CODEC);
         PayloadTypeRegistry.playC2S().register(Request.ID, Request.CODEC);

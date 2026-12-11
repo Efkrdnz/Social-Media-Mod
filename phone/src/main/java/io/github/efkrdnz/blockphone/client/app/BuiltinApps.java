@@ -4,7 +4,8 @@ import io.github.efkrdnz.blockphone.BlockPhone;
 import io.github.efkrdnz.blockphone.client.api.PhoneApp;
 import io.github.efkrdnz.blockphone.client.api.PhoneApps;
 import io.github.efkrdnz.blockphone.client.browser.BrowserApp;
-import io.github.efkrdnz.blockphone.client.camera.CameraMode;
+import io.github.efkrdnz.blockphone.client.camera.CameraHandheldView;
+import io.github.efkrdnz.blockphone.client.camera.CameraScreen;
 import io.github.efkrdnz.blockphone.client.flashlight.FlashlightHandheldView;
 import io.github.efkrdnz.blockphone.client.flashlight.FlashlightScreen;
 import io.github.efkrdnz.blockphone.client.games.GamesScreen;
@@ -29,10 +30,8 @@ public final class BuiltinApps {
     }
 
     public static void register() {
-        PhoneApps.register(BlockPhone.id("camera"), Text.translatable("app.blockphone.camera"), icon("camera"), home -> {
-            CameraMode.enter();
-            return null; // Close the phone: the camera takes over the whole view.
-        });
+        PhoneApps.register(BlockPhone.id("camera"), Text.translatable("app.blockphone.camera"), icon("camera"),
+                CameraScreen::new, CameraHandheldView::new);
         PhoneApps.register(BlockPhone.id("gallery"), Text.translatable("app.blockphone.gallery"), icon("gallery"),
                 GalleryScreen::new, GalleryHandheldView::new);
         PhoneApps.builder(BlockPhone.id("notes"), Text.translatable("app.blockphone.notes"), icon("notes"))

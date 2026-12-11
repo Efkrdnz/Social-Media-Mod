@@ -136,11 +136,14 @@ public final class HandheldPhoneRenderer {
         float t = (areaH - h) / 2;
         float z = -0.45F;
         int full = LightmapTextureManager.MAX_LIGHT_COORDINATE;
+        // v of the picture's top and bottom rows: a frame buffer's run from the bottom up.
+        float top = image.bottomUp() ? 1 : 0;
+        float bottom = 1 - top;
         // Corners of the picture: top left, bottom left, bottom right, top right.
-        vc.vertex(m, SIDE + areaH - t, TOP + l, z).color(-1).texture(0, 0).light(full);
-        vc.vertex(m, SIDE + areaH - (t + h), TOP + l, z).color(-1).texture(0, 1).light(full);
-        vc.vertex(m, SIDE + areaH - (t + h), TOP + l + w, z).color(-1).texture(1, 1).light(full);
-        vc.vertex(m, SIDE + areaH - t, TOP + l + w, z).color(-1).texture(1, 0).light(full);
+        vc.vertex(m, SIDE + areaH - t, TOP + l, z).color(-1).texture(0, top).light(full);
+        vc.vertex(m, SIDE + areaH - (t + h), TOP + l, z).color(-1).texture(0, bottom).light(full);
+        vc.vertex(m, SIDE + areaH - (t + h), TOP + l + w, z).color(-1).texture(1, bottom).light(full);
+        vc.vertex(m, SIDE + areaH - t, TOP + l + w, z).color(-1).texture(1, top).light(full);
     }
 
     /** A picture fitted inside the upright screen, over the whole of it (no status bar). */
@@ -155,11 +158,14 @@ public final class HandheldPhoneRenderer {
         float y1 = TOP + (areaH - h) / 2;
         float z = -0.45F;
         int full = LightmapTextureManager.MAX_LIGHT_COORDINATE;
+        // v of the picture's top and bottom rows: a frame buffer's run from the bottom up.
+        float top = image.bottomUp() ? 1 : 0;
+        float bottom = 1 - top;
         // Same winding as the screen: bottom left, bottom right, top right, top left.
-        vc.vertex(m, x1, y1 + h, z).color(-1).texture(0, 1).light(full);
-        vc.vertex(m, x1 + w, y1 + h, z).color(-1).texture(1, 1).light(full);
-        vc.vertex(m, x1 + w, y1, z).color(-1).texture(1, 0).light(full);
-        vc.vertex(m, x1, y1, z).color(-1).texture(0, 0).light(full);
+        vc.vertex(m, x1, y1 + h, z).color(-1).texture(0, bottom).light(full);
+        vc.vertex(m, x1 + w, y1 + h, z).color(-1).texture(1, bottom).light(full);
+        vc.vertex(m, x1 + w, y1, z).color(-1).texture(1, top).light(full);
+        vc.vertex(m, x1, y1, z).color(-1).texture(0, top).light(full);
     }
 
     /** A flat rectangle at a fixed depth, using colour block {@code color} of the body texture. */
