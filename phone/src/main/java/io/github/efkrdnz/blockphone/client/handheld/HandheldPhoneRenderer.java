@@ -31,7 +31,7 @@ public final class HandheldPhoneRenderer {
     private static final float BOTTOM = 14;
     private static final float DEPTH = 7;
     /** World size of one screen pixel. */
-    private static final float PIXEL = 0.0021F;
+    private static final float PIXEL = 0.0023F;
 
     private HandheldPhoneRenderer() {
     }
@@ -48,9 +48,9 @@ public final class HandheldPhoneRenderer {
         matrices.push();
         // Lowered: at the side like a map in one hand. Raised: up and to the side of the
         // holding hand, turned a little towards the eyes, leaving the middle of the view clear.
-        float x = MathHelper.lerp(turn, MathHelper.lerp(raise, side * 0.42F, side * 0.30F), side * 0.20F);
-        float y = MathHelper.lerp(turn, MathHelper.lerp(raise, -0.22F, -0.10F), -0.07F) + equipProgress * -0.9F;
-        float z = MathHelper.lerp(turn, MathHelper.lerp(raise, -0.78F, -0.56F), -0.52F);
+        float x = MathHelper.lerp(turn, MathHelper.lerp(raise, side * 0.42F, side * 0.29F), side * 0.17F);
+        float y = MathHelper.lerp(turn, MathHelper.lerp(raise, -0.22F, -0.09F), -0.06F) + equipProgress * -0.9F;
+        float z = MathHelper.lerp(turn, MathHelper.lerp(raise, -0.78F, -0.47F), -0.44F);
 
         // Swing, like the map.
         float swing = MathHelper.sin(MathHelper.sqrt(swingProgress) * (float) Math.PI);

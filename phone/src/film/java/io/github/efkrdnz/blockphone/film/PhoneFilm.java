@@ -311,14 +311,16 @@ public class PhoneFilm implements ClientModInitializer {
         // The flip button, bottom right of the phone's screen.
         PhoneSteps.tapAt(c -> {
             var f = PhoneSteps.frame(c);
-            return new double[] {f.screenRight() - 18, f.screenBottom() - 14};
+            double s = f.screenWidth() / 90.0;
+            return new double[] {f.screenLeft() + 79 * s, f.screenBottom() - 8 * s};
         }, 12);
         Film.waitTicks(30);
         // PHOTO, then the 9:16 button turns it sideways.
         PhoneSteps.tapAt(c -> {
             var f = PhoneSteps.frame(c);
             int cx = f.screenLeft() + f.screenWidth() / 2;
-            return new double[] {cx - 15, f.screenBottom() - 35};
+            double s = f.screenWidth() / 90.0;
+            return new double[] {cx - 6 * s, f.screenBottom() - 19 * s};
         }, 10);
         Film.waitTicks(12);
         Film.key(GLFW.GLFW_KEY_O);

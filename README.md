@@ -42,13 +42,13 @@ The Camera works like a real phone's. Open it on the phone in hand and the phone
 | Backspace | Close the camera |
 | Right-click | The big camera, with a button for every setting |
 
-The big camera shows the viewfinder with buttons along the top for the flash, the filter, the shape (9:16 or 16:9) and the video sound, zoom buttons (1x, 2x, 4x, or scroll), **PHOTO / VIDEO**, the shutter, the last shot (tap it for the Gallery) and the button that flips to the front camera. Space or Enter takes the picture, and the keys above work there too. Esc goes back to the game, with the camera still up in your hand.
+The phone in hand and the big camera show the same screen: the viewfinder with buttons along the top for the flash, the filter, the shape (9:16 or 16:9) and the video sound, zoom buttons (1x, 2x, 4x, or scroll), **PHOTO / VIDEO**, the shutter, the last shot (tap it for the Gallery) and the button that flips to the front camera. On the big camera every button can be clicked; Space or Enter takes the picture, and the keys above work there too. Esc goes back to the game, with the camera still up in your hand.
 
 The **front camera** is a wide lens (like a phone's 0.5x) held out at arm's length: you see yourself head to feet with the place behind you, whatever your other hand holds. Turn your head to swing the phone around you. It draws the world a second time from the phone, so it costs some frames per second while it is on.
 
 All keys can be changed under *Options → Controls → Key Binds → BlockPhone*. Photos are saved in `.minecraft/blockphone/photos/`, with their details (time, place, biome, seed, ...) in a JSON file next to each. Coordinates and seed are private by default when posting.
 
-**Flash**: with the flash on, a photo lights up the world for a moment (a real light, the same as the flashlight's), and the picture is taken once the light is there. In video mode the light stays on while you film. **Auto** (the default) fires only when it is dark where you stand. The badge at the top right shows the setting; it is yellow when the flash will fire. Like the flashlight, it needs BlockPhone on the server.
+**Flash**: with the flash on, a photo lights up the world for a moment (a real light, the same as the flashlight's), and the picture is taken once the light is there. In video mode the light stays on while you film. **Auto** (the default) fires only when it is dark where you stand. The first button at the top left shows the setting; it is yellow when the flash will fire. Like the flashlight, it needs BlockPhone on the server.
 
 ### Videos
 
