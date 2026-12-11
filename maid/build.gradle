@@ -14,6 +14,8 @@ dependencies {
     // The phone's app API, and BlockTech's camera feed for the video picture.
     implementation project(path: ':phone', configuration: 'namedElements')
     implementation project(path: ':tech', configuration: 'namedElements')
+    // Optional: with BlockSocial, maids are also contacts in its Messages app.
+    implementation project(path: ':social', configuration: 'namedElements')
     // Players install Touhou Little Maid themselves; it is only on the dev and test classpath.
     modCompileOnly "maven.modrinth:touhoulittlemaid-orihime:${project.tlm_version}"
     modLocalRuntime "maven.modrinth:touhoulittlemaid-orihime:${project.tlm_version}"
@@ -32,6 +34,9 @@ loom {
         }
         blocktech {
             sourceSet project(':tech').sourceSets.main
+        }
+        blocksocial {
+            sourceSet project(':social').sourceSets.main
         }
         maidlink {
             sourceSet sourceSets.main

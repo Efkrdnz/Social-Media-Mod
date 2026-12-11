@@ -23,7 +23,7 @@ public class BlockSocialClient implements ClientModInitializer {
         PhoneApps.builder(BlockSocial.id("messages"), Text.translatable("app.blocksocial.messages"),
                         BlockSocial.id("textures/gui/app/messages.png"))
                 .screen(MessagesScreen::new)
-                .badge(SocialClient::unread)
+                .badge(() -> SocialClient.unread() + io.github.efkrdnz.blocksocial.client.api.MessageContacts.unread())
                 .notifications()
                 .register();
         PhoneApps.builder(BlockSocial.id("blockweb"), Text.translatable("app.blocksocial.blockweb"),

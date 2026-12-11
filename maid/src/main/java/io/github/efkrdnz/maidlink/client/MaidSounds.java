@@ -6,7 +6,7 @@ import net.minecraft.sound.SoundEvent;
 import net.minecraft.sound.SoundEvents;
 
 /** The app's sounds, played to the player only. */
-final class MaidSounds {
+public final class MaidSounds {
     private MaidSounds() {
     }
 
@@ -29,7 +29,7 @@ final class MaidSounds {
         play(SoundEvents.BLOCK_NOTE_BLOCK_BASS.value(), 0.8f, 0.6f);
     }
 
-    static void sent() {
+    public static void sent() {
         play(SoundEvents.BLOCK_NOTE_BLOCK_HAT.value(), 1.6f, 0.3f);
     }
 

@@ -83,6 +83,7 @@ public class MaidListScreen extends ScrollingAppScreen {
                 return;
             }
             error = null;
+            MaidDirectory.update(json);
             maids.clear();
             for (JsonElement element : json.getAsJsonArray("maids")) {
                 maids.add(MaidEntry.of(element.getAsJsonObject()));
@@ -151,16 +152,16 @@ public class MaidListScreen extends ScrollingAppScreen {
         drawPattern(ctx, BUBBLE, text.x() + 4, text.y() + 4, 0xFFFFFFFF);
         hit(call.x(), call.y(), call.width(), call.height(), () -> {
             PhoneSounds.click();
-            client.setScreen(new MaidCallScreen(this, maid));
+            io.github.efkrdnz.maidlink.client.messages.MaidPhoneCalls.call(this, maid, true);
         });
         hit(text.x(), text.y(), text.width(), text.height(), () -> {
             PhoneSounds.click();
-            client.setScreen(new MaidChatScreen(this, maid));
+            client.setScreen(MaidLinkClient.textScreen(this, maid));
         });
     }
 
     /** Her own model when she's close enough to draw; else a circle with her initial. */
-    static void drawAvatar(DrawContext ctx, MaidEntry maid, @Nullable Entity entity, int x, int y, int size,
+    public static void drawAvatar(DrawContext ctx, MaidEntry maid, @Nullable Entity entity, int x, int y, int size,
                            int mouseX, int mouseY) {
         ctx.fill(x, y, x + size, y + size, 0xFF2C2C3A);
         if (entity instanceof LivingEntity living) {

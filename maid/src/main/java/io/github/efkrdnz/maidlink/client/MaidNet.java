@@ -39,7 +39,10 @@ public final class MaidNet {
     static void register() {
         ClientPlayNetworking.registerGlobalReceiver(MaidPayloads.Response.ID, (payload, context) -> onResponse(payload));
         ClientTickEvents.END_CLIENT_TICK.register(client -> expire());
-        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> client.execute(MaidNet::reset));
+        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> client.execute(() -> {
+            reset();
+            MaidDirectory.reset();
+        }));
     }
 
     /** Whether the server has MaidLink. */

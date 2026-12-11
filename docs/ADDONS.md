@@ -75,3 +75,39 @@ This shows a pop-up with your app's icon and plays a chime. The player can turn 
 ## Wallpapers
 
 Put PNGs in `assets/<namespace>/textures/gui/wallpaper/` (a mod or a resource pack) and they appear in Settings > Wallpaper. Name them with the language key `wallpaper.<namespace>.<file name>`. They are cropped to fill the screen; the phone screens are about 3:5, so 72×120 pixel art works well.
+
+## Contacts in Messages
+
+If BlockSocial is installed, your mod can add its own contacts to the Messages app, next to the players. MaidLink does this for maids. Register a `MessageContacts.Source` from your client initializer, and only when `FabricLoader.getInstance().isModLoaded("blocksocial")` is true:
+
+```java
+MessageContacts.register(new MessageContacts.Source() {
+    public List<MessageContacts.Contact> conversations() { ... } // contacts with a chat, for the list
+    public List<MessageContacts.Contact> people() { ... }        // everyone, for "New message"
+    public Screen open(Screen parent, MessageContacts.Contact contact) { ... } // your chat screen
+    public int unread() { ... }                                  // added to the app's badge
+});
+```
+
+A `Contact` has your own key for it, a name, an optional tag and its colour (shown after the name), a preview of the last message, its time, an unread count and an online dot. `refresh` is called when Messages opens. To make your chat look like the others, extend `SocialScreen`, use `InputBar`, and return false from `needsServer()` if it works without BlockSocial on the server.
+
+### Calls to your contacts
+
+Your contacts can also be called, through the same call screen, bar and keys as calls between players. Register a `PhoneCalls.Callee` that plays the other end, give your contacts call ids it `handles` (MaidLink uses `maidlink:<uuid>`), and start a call with `PhoneCalls.call(id, name, video)`, then open `new CallScreen(parent)`:
+
+```java
+PhoneCalls.register(new PhoneCalls.Callee() {
+    public boolean handles(String peer) { return peer.startsWith("mymod:"); }
+    public void dial(String peer, boolean video) { ... }     // it rings: later call PhoneCalls.answered(peer) or ended(peer, reason)
+    public void hungUp(String peer) { ... }                  // you hung up
+    public void drawFace(DrawContext ctx, String peer, int x, int y, int size) { ... }
+});
+```
+
+Nothing goes through the server for these calls. Optional methods add the rest:
+
+- `typing` and `say`: a line to type in, for contacts that can't hear the microphone.
+- `subtitle` and `thinking`: their answers, shown as subtitles.
+- `showVideo` and `hideVideo`: their picture. Point BlockTech's `CameraFeed` at it every frame and return true, and the call screen leaves its video area clear so the world shows through. Register `CameraFeed.addHost(screen -> screen instanceof CallScreen && ...)` so the feed stays up while the call screen is open.
+- `drawSelf`: your picture in the corner.
+- `noVideo`: what to say when there's no picture.

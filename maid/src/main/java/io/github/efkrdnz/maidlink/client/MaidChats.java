@@ -189,12 +189,11 @@ public final class MaidChats {
         MaidSounds.message();
         if (!c.maidId.equals(viewing)) {
             c.unread++;
-            PhoneNotifications.post(MaidLinkClient.APP_ID, Text.literal(c.name), Text.literal(text));
+            PhoneNotifications.post(MaidLinkClient.notificationApp(), Text.literal(c.name), Text.literal(text));
         }
         boolean live = snapshot.has("live") && snapshot.get("live").getAsBoolean();
         // On a video call the subtitles already show it; a bubble would sit right over the lens.
-        boolean onCall = MinecraftClient.getInstance().currentScreen instanceof MaidCallScreen call
-                && call.maid() != null && c.maidId.equals(call.maid().id());
+        boolean onCall = io.github.efkrdnz.maidlink.client.messages.MaidPhoneCalls.onCallWith(c.maidId);
         if (live && AiSettings.get().bubbles && !onCall) {
             JsonObject args = new JsonObject();
             args.addProperty("maid", c.maidId);

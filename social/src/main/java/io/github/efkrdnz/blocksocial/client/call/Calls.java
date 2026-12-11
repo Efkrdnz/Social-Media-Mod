@@ -9,6 +9,7 @@ import io.github.efkrdnz.blockphone.client.screen.PhoneHomeScreen;
 import io.github.efkrdnz.blockphone.client.screen.PhoneScreen;
 import io.github.efkrdnz.blockphone.sound.Ringtones;
 import io.github.efkrdnz.blocksocial.BlockSocial;
+import io.github.efkrdnz.blocksocial.client.api.PhoneCalls;
 import io.github.efkrdnz.blocksocial.client.net.SocialClient;
 import io.github.efkrdnz.blocksocial.client.net.SocialException;
 import io.github.efkrdnz.blocksocial.client.voice.CallAudio;
@@ -74,6 +75,9 @@ public final class Calls {
     /** Whether a phone screen was open last tick: closing the phone during a call leaves it in hand. */
     private static boolean phoneWasOpen;
     private static State lastState = State.IDLE;
+    /** The other end, when it is not a player (see {@link PhoneCalls}); null for a player. */
+    @Nullable
+    private static PhoneCalls.Callee callee;
 
     private Calls() {
     }
@@ -119,6 +123,21 @@ public final class Calls {
         return name;
     }
 
+    /** The other end of the call when it is not a player, or null. */
+    @Nullable
+    public static PhoneCalls.Callee callee() {
+        return callee;
+    }
+
+    /** Draws the other end's face: a player's head, or what the mod taking the call draws. */
+    public static void drawFace(DrawContext ctx, int x, int y, int size) {
+        if (callee != null) {
+            callee.drawFace(ctx, peer, x, y, size);
+        } else {
+            io.github.efkrdnz.blocksocial.client.ui.PlayerFaces.draw(ctx, peer, x, y, size);
+        }
+    }
+
     /** Whether calls are on: on this server, and not already in one. */
     public static boolean canCall() {
         return SocialClient.available() && SocialClient.callsAllowed() && (state == State.IDLE || state == State.ENDED);
@@ -153,10 +172,28 @@ public final class Calls {
 
     /** Calls {@code peer}, with video (your camera on) or without. */
     public static void call(String peerId, String peerName, boolean video) {
+        PhoneCalls.Callee other = PhoneCalls.callee(peerId);
+        if (other != null) {
+            // Not a player: no server, the mod taking the call plays the other end.
+            if (busy()) {
+                return;
+            }
+            callee = other;
+            VideoCall.begin(video, true);
+            state = State.RINGING;
+            id = 0;
+            peer = peerId;
+            name = peerName;
+            cancelWhenPlaced = false;
+            ticks = 0;
+            other.dial(peerId, video);
+            return;
+        }
         if (!canCall()) {
             return;
         }
-        VideoCall.begin(video);
+        callee = null;
+        VideoCall.begin(video, false);
         state = State.CALLING;
         id = 0;
         peer = peerId;
@@ -204,8 +241,30 @@ public final class Calls {
         });
     }
 
+    /** A call to a contact that is not a player was answered (see {@link PhoneCalls#answered}). */
+    public static void remoteAnswered(String peerId) {
+        if (callee != null && peer.equals(peerId) && (state == State.CALLING || state == State.RINGING)) {
+            begin();
+        }
+    }
+
+    /** A call to a contact that is not a player ended on their side. */
+    public static void remoteEnded(String peerId, Text reason) {
+        if (callee != null && peer.equals(peerId) && busy()) {
+            finish(reason);
+        }
+    }
+
     /** Hangs up, declines or stops calling. */
     public static void hangUp() {
+        if (callee != null) {
+            if (busy()) {
+                boolean talking = state == State.ACTIVE;
+                finish(Text.translatable(talking ? "call.blocksocial.ended.hangup" : "call.blocksocial.ended.cancelled"));
+                callee.hungUp(peer);
+            }
+            return;
+        }
         switch (state) {
             case CALLING -> {
                 if (id == 0) {
@@ -249,13 +308,20 @@ public final class Calls {
         switch (type) {
             case "call_incoming" -> {
                 if (busy()) {
+                    if (callee != null && eventId > 0) {
+                        // On a call the server doesn't know about: busy.
+                        JsonObject args = new JsonObject();
+                        args.addProperty("id", eventId);
+                        SocialClient.request("call_end", args);
+                    }
                     return; // The server does not ring busy phones; just in case.
                 }
+                callee = null;
                 state = State.INCOMING;
                 id = eventId;
                 peer = json.get("from").getAsString();
                 name = json.get("name").getAsString();
-                VideoCall.begin(json.has("video") && json.get("video").getAsBoolean());
+                VideoCall.begin(json.has("video") && json.get("video").getAsBoolean(), false);
                 incomingShown = false;
                 ticks = 0;
                 PhoneRingtones.startRinging();
@@ -294,7 +360,7 @@ public final class Calls {
         PhoneRingtones.stopRinging();
         state = State.ACTIVE;
         activeSince = Util.getMeasuringTimeMs();
-        audio = new CallAudio();
+        audio = callee == null ? new CallAudio() : null;
         note(SoundEvents.BLOCK_NOTE_BLOCK_BIT.value(), 18, 0.5F);
     }
 
@@ -315,6 +381,10 @@ public final class Calls {
     }
 
     private static void reset() {
+        if (callee != null && busy()) {
+            callee.hungUp(peer);
+        }
+        callee = null;
         PhoneRingtones.stopRinging();
         if (audio != null) {
             audio.stop();
@@ -465,7 +535,7 @@ public final class Calls {
         ctx.fill(x, y, x + w, y + h, 0xFF1A2A24);
         if (!VideoCall.drawRemote(ctx, x, y, w, h)) {
             int face = Math.min(w, h) / 2;
-            io.github.efkrdnz.blocksocial.client.ui.PlayerFaces.draw(ctx, peer, x + (w - face) / 2, y + (h - face) / 2 - 6, face);
+            drawFace(ctx, x + (w - face) / 2, y + (h - face) / 2 - 6, face);
         }
         int sw = w / 3;
         int sh = sw * 16 / 9;

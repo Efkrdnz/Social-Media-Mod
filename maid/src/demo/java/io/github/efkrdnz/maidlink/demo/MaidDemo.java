@@ -6,8 +6,12 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import io.github.efkrdnz.maidlink.ai.AiProvider;
 import io.github.efkrdnz.maidlink.ai.AiSettings;
-import io.github.efkrdnz.maidlink.client.MaidCallScreen;
-import io.github.efkrdnz.maidlink.client.MaidChatScreen;
+import io.github.efkrdnz.blocksocial.client.call.CallScreen;
+import io.github.efkrdnz.blocksocial.client.call.Calls;
+import io.github.efkrdnz.blocksocial.client.call.VideoCall;
+import io.github.efkrdnz.maidlink.client.messages.MaidMessageScreen;
+import io.github.efkrdnz.blocksocial.client.messages.MessagesScreen;
+import io.github.efkrdnz.blocksocial.client.messages.PlayerPickerScreen;
 import io.github.efkrdnz.maidlink.client.MaidEntry;
 import io.github.efkrdnz.maidlink.client.MaidListScreen;
 import io.github.efkrdnz.maidlink.client.MaidNet;
@@ -111,37 +115,55 @@ public class MaidDemo implements ClientModInitializer {
                 }
             });
             case 160 -> shot(client, "2_list");
-            case 165 -> client.setScreen(new MaidChatScreen(null, entries.get("Mia")));
-            case 175 -> ((MaidChatScreen) client.currentScreen).demoSend("Hi Mia! What's in your bag?");
-            case 235 -> ((MaidChatScreen) client.currentScreen).demoSend("Is anything dangerous around you?");
-            case 295 -> ((MaidChatScreen) client.currentScreen).demoSend("Please stay there and wait for me");
+            case 165 -> client.setScreen(new MaidMessageScreen(new MessagesScreen(null), entries.get("Mia")));
+            case 175 -> ((MaidMessageScreen) client.currentScreen).demoSend("Hi Mia! What's in your bag?");
+            case 235 -> ((MaidMessageScreen) client.currentScreen).demoSend("Is anything dangerous around you?");
+            case 295 -> ((MaidMessageScreen) client.currentScreen).demoSend("Please stay there and wait for me");
             case 350 -> shot(client, "3_chat");
             case 355 -> {
                 client.setScreen(null);
                 server.execute(() -> view(server, self, origin.add(-3, 0, 1), miaPos(server).add(0, 1.2, 0)));
             }
             case 395 -> shot(client, "4_sitting_bubble");
-            case 400 -> {
+            case 400 -> client.setScreen(new MessagesScreen(null));
+            case 425 -> shot(client, "5_messages");
+            case 430 -> client.setScreen(new PlayerPickerScreen(client.currentScreen));
+            case 450 -> shot(client, "6_new_message");
+            case 455 -> {
                 server.execute(() -> view(server, self, origin.add(-6, 0, 8), miaPos(server).add(0, 1, 0)));
-                client.setScreen(new MaidCallScreen(null, entries.get("Mia")));
+                client.setScreen(new MaidMessageScreen(new MessagesScreen(null), entries.get("Mia")));
             }
-            case 425 -> shot(client, "5_ringing");
-            case 530 -> shot(client, "6_video_call");
-            case 535 -> ((MaidCallScreen) client.currentScreen).demoSend("Can you see the wheat field?");
-            case 600 -> shot(client, "7_call_reply");
-            case 605 -> ((MaidCallScreen) client.currentScreen).demoFlip();
-            case 640 -> shot(client, "8_her_view");
-            case 645 -> client.setScreen(new MaidCallScreen(null, entries.get("Rin")));
-            case 760 -> shot(client, "9_no_video");
-            case 765 -> {
+            case 465 -> ((MaidMessageScreen) client.currentScreen).demoCall();
+            case 490 -> shot(client, "7_ringing");
+            case 595 -> shot(client, "8_video_call");
+            case 600 -> ((CallScreen) client.currentScreen).typeAndSay("Can you see the wheat field?");
+            case 665 -> shot(client, "9_call_reply");
+            case 670 -> VideoCall.flip();
+            case 705 -> shot(client, "10_her_view");
+            case 708 -> VideoCall.flip();
+            // Put the phone away: the call goes on, in a little window.
+            case 710 -> client.setScreen(null);
+            case 730 -> shot(client, "11_call_goes_on");
+            case 735 -> {
+                Calls.hangUp();
+                client.setScreen(new MaidMessageScreen(new MessagesScreen(null), entries.get("Mia")));
+            }
+            case 750 -> shot(client, "12_after_call");
+            case 755 -> {
+                client.setScreen(new MaidMessageScreen(new MessagesScreen(null), entries.get("Rin")));
+                ((MaidMessageScreen) client.currentScreen).demoCall();
+            }
+            case 875 -> shot(client, "13_no_video");
+            case 880 -> {
+                Calls.hangUp();
                 client.setScreen(null);
                 AiSettings settings = AiSettings.get();
                 settings.provider = AiProvider.ANTHROPIC;
                 settings.setKey(AiProvider.ANTHROPIC, "sk-ant-demo-key-not-real-7f3a");
                 client.setScreen(new MaidSettingsScreen(null));
             }
-            case 790 -> shot(client, "10_settings");
-            case 800 -> {
+            case 905 -> shot(client, "14_settings");
+            case 915 -> {
                 client.setScreen(null);
                 AiSettings settings = AiSettings.get();
                 settings.setKey(AiProvider.ANTHROPIC, "");

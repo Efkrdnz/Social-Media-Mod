@@ -6,14 +6,14 @@ import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.gui.DrawContext;
 
 /** Top bar of the phone screen: in-game time on the left, battery on the right. */
-final class StatusBar {
+public final class StatusBar {
     private static final int BACKGROUND = 0x66000000;
     private static final int TEXT = 0xFFFFFFFF;
 
     private StatusBar() {
     }
 
-    static void draw(DrawContext ctx, TextRenderer textRenderer, PhoneFrame frame) {
+    public static void draw(DrawContext ctx, TextRenderer textRenderer, PhoneFrame frame) {
         int top = frame.screenTop();
         ctx.fill(frame.screenLeft(), top, frame.screenRight(), top + PhoneFrame.STATUS_BAR, BACKGROUND);
         ctx.drawText(textRenderer, gameTime(), frame.screenLeft() + 3, top + 2, TEXT, false);

@@ -3,7 +3,9 @@ package io.github.efkrdnz.blocksocial.client.call;
 import io.github.efkrdnz.blockphone.client.screen.PhoneScreen;
 import io.github.efkrdnz.blockphone.client.screen.PhoneSounds;
 import io.github.efkrdnz.blocksocial.client.messages.ChatScreen;
-import io.github.efkrdnz.blocksocial.client.ui.PlayerFaces;
+import io.github.efkrdnz.blocksocial.client.api.PhoneCalls;
+import io.github.efkrdnz.blockphone.client.screen.StatusBar;
+import net.minecraft.client.gui.widget.TextFieldWidget;
 import io.github.efkrdnz.blocksocial.client.voice.CallAudio;
 import io.github.efkrdnz.blocksocial.client.voice.VoiceText;
 import net.minecraft.client.gui.DrawContext;
@@ -31,9 +33,149 @@ public class CallScreen extends PhoneScreen {
     private final java.util.List<Button> buttons = new java.util.ArrayList<>();
     /** The shrink button of a video call (left, top, right, bottom); null when not shown. */
     private int[] shrink;
+    /** Calls with contacts that can't hear you: the line you type in. Null for players. */
+    @org.jetbrains.annotations.Nullable
+    private TextFieldWidget input;
+    /** This frame, the world behind the phone is their video (see {@link PhoneCalls.Callee#showVideo}). */
+    private boolean seeThrough;
+    private boolean showingVideo;
+    private boolean inMirror;
 
     public CallScreen(Screen parent) {
         super(Text.translatable("call.blocksocial.title"), parent);
+    }
+
+    @Override
+    protected void init() {
+        super.init();
+        PhoneCalls.Callee callee = Calls.callee();
+        if (callee != null && callee.typing(Calls.peer())) {
+            String draft = input == null ? "" : input.getText();
+            input = new TextFieldWidget(textRenderer, frame.screenLeft() + 3, frame.screenBottom() - 45,
+                    frame.screenWidth() - 6, 12, Text.translatable("call.blocksocial.say"));
+            input.setMaxLength(500);
+            input.setPlaceholder(Text.translatable("call.blocksocial.say"));
+            input.setText(draft);
+            input.visible = false;
+            addDrawableChild(input);
+        } else {
+            input = null;
+        }
+    }
+
+    @Override
+    public void render(DrawContext ctx, int mouseX, int mouseY, float delta) {
+        PhoneCalls.Callee callee = Calls.callee();
+        boolean wanted = callee != null && !inMirror && !isLifted() && Calls.state() == Calls.State.ACTIVE
+                && (VideoCall.isVideoCall() || VideoCall.showsVideo());
+        seeThrough = wanted && callee.showVideo(Calls.peer(), delta);
+        if (!seeThrough && showingVideo && callee != null) {
+            callee.hideVideo(Calls.peer());
+        }
+        showingVideo = seeThrough;
+        if (input != null) {
+            input.visible = Calls.state() == Calls.State.ACTIVE;
+        }
+        super.render(ctx, mouseX, mouseY, delta);
+    }
+
+    @Override
+    public void renderMirror(DrawContext ctx, float delta) {
+        inMirror = true;
+        try {
+            super.renderMirror(ctx, delta);
+        } finally {
+            inMirror = false;
+        }
+    }
+
+    @Override
+    public void renderBackground(DrawContext ctx, int mouseX, int mouseY, float delta) {
+        if (!seeThrough) {
+            super.renderBackground(ctx, mouseX, mouseY, delta);
+            return;
+        }
+        // Their video is the world, drawn behind the phone: it shows through the phone's
+        // screen only. Around the phone it is darkened, and the phone's body is drawn around
+        // its screen rather than over it.
+        int sl = frame.screenLeft();
+        int st = frame.screenTop();
+        int sr = frame.screenRight();
+        int sb = frame.screenBottom();
+        int fx = frame.x();
+        int fy = frame.y();
+        int fr = fx + frame.width();
+        int fb = fy + frame.height();
+        int dim = 0xF0101016;
+        ctx.fill(0, 0, width, st, dim);
+        ctx.fill(0, sb, width, height, dim);
+        ctx.fill(0, st, sl, sb, dim);
+        ctx.fill(sr, st, width, sb, dim);
+        boolean home = frame.isOverHomeButton(mouseX, mouseY);
+        int[][] strips = {{fx, fy, fr, st}, {fx, sb, fr, fb}, {fx, st, sl, sb}, {sr, st, fr, sb}};
+        for (int[] strip : strips) {
+            if (strip[2] > strip[0] && strip[3] > strip[1]) {
+                ctx.enableScissor(strip[0], strip[1], strip[2], strip[3]);
+                frame.drawBody(ctx, home);
+                ctx.disableScissor();
+            }
+        }
+        ctx.enableScissor(sl, st, sr, sb);
+        renderContent(ctx, mouseX, mouseY, delta);
+        StatusBar.draw(ctx, textRenderer, frame);
+        ctx.disableScissor();
+    }
+
+    @Override
+    public void removed() {
+        PhoneCalls.Callee callee = Calls.callee();
+        if (showingVideo && callee != null) {
+            callee.hideVideo(Calls.peer());
+        }
+        showingVideo = false;
+        seeThrough = false;
+        super.removed();
+    }
+
+    /** What they last said, over the typing line; and dots while they think of an answer. */
+    private void drawSubtitles(DrawContext ctx, int bottom) {
+        PhoneCalls.Callee callee = Calls.callee();
+        if (callee == null || Calls.state() != Calls.State.ACTIVE) {
+            return;
+        }
+        int left = frame.screenLeft();
+        int right = frame.screenRight();
+        int cx = left + frame.screenWidth() / 2;
+        if (callee.thinking(Calls.peer())) {
+            int y = bottom - 7;
+            ctx.fill(cx - 13, y - 6, cx + 13, y + 6, 0xA0000000);
+            long t = Util.getMeasuringTimeMs() / 160;
+            for (int i = 0; i < 3; i++) {
+                int lift = t % 6 == i * 2 || t % 6 == i * 2 + 1 ? 1 : 0;
+                ctx.fill(cx - 8 + i * 6, y - 1 - lift, cx - 5 + i * 6, y + 2 - lift, 0xFFE0E0E8);
+            }
+            return;
+        }
+        String said = callee.subtitle(Calls.peer());
+        if (said == null || said.isBlank()) {
+            return;
+        }
+        java.util.List<OrderedText> lines = textRenderer.wrapLines(Text.literal(said), frame.screenWidth() - 10);
+        if (lines.size() > 4) {
+            lines = lines.subList(lines.size() - 4, lines.size());
+        }
+        int y = bottom - lines.size() * 10;
+        ctx.fill(left + 2, y - 2, right - 2, bottom, 0xA0000000);
+        for (OrderedText line : lines) {
+            ctx.drawText(textRenderer, line, cx - textRenderer.getWidth(line) / 2, y, TEXT, false);
+            y += 10;
+        }
+    }
+
+    private void placeInput(int y) {
+        if (input != null) {
+            input.setY(y);
+        }
     }
 
     @Override
@@ -74,7 +216,7 @@ public class CallScreen extends PhoneScreen {
             ctx.fill(cx - face / 2 - ring - 1, fy - ring - 1, cx + face / 2 + ring + 1, fy + face + ring + 1, 0x302FA35A);
             ctx.fill(cx - face / 2 - 2, fy - 2, cx + face / 2 + 2, fy + face + 2, 0x802FA35A);
         }
-        PlayerFaces.draw(ctx, Calls.peer(), cx - face / 2, fy, face);
+        Calls.drawFace(ctx, cx - face / 2, fy, face);
 
         int y = fy + face + 8;
         centered(ctx, Text.literal(Calls.name()), y, TEXT);
@@ -102,6 +244,10 @@ public class CallScreen extends PhoneScreen {
         // The buttons.
         int by = frame.screenBottom() - 34;
         int third = width / 4;
+        if (input != null) {
+            placeInput(by - RADIUS - 17);
+            drawSubtitles(ctx, by - RADIUS - 20);
+        }
         switch (state) {
             case INCOMING -> {
                 button(ctx, cx - third, by, RED, true, Text.translatable("call.blocksocial.decline"), Calls::hangUp, mouseX, mouseY);
@@ -109,7 +255,12 @@ public class CallScreen extends PhoneScreen {
             }
             case CALLING, RINGING, ACTIVE -> {
                 boolean muted = audio != null && audio.muted();
-                if (state == Calls.State.ACTIVE) {
+                if (state == Calls.State.ACTIVE && input != null) {
+                    // They can't hear you anyway: no mute.
+                    button(ctx, cx - third, by, GREY, false, Text.translatable("call.blocksocial.camera"), VideoCall::toggleCamera, mouseX, mouseY);
+                    drawCamera(ctx, cx - third, by, TEXT, false);
+                    button(ctx, cx + third, by, RED, true, Text.translatable("call.blocksocial.end"), Calls::hangUp, mouseX, mouseY);
+                } else if (state == Calls.State.ACTIVE) {
                     button(ctx, cx - third, by, muted ? 0xFFE8E8F0 : GREY, false,
                             Text.translatable(muted ? "call.blocksocial.unmute" : "call.blocksocial.mute"), Calls::toggleMute, mouseX, mouseY);
                     drawMic(ctx, cx - third, by - 4, muted ? 0xFF202028 : TEXT, muted);
@@ -139,16 +290,28 @@ public class CallScreen extends PhoneScreen {
         int cx = left + width / 2;
         CallAudio audio = Calls.audio();
 
-        boolean theirs = state == Calls.State.ACTIVE && VideoCall.drawRemote(ctx, left, top, width, bottom - top);
+        boolean theirs = seeThrough || state == Calls.State.ACTIVE && VideoCall.drawRemote(ctx, left, top, width, bottom - top);
         boolean yoursBig = false;
         if (!theirs) {
             if (state != Calls.State.ACTIVE && VideoCall.drawSelf(ctx, left, top, width, bottom - top)) {
                 yoursBig = true; // Ringing: you see yourself, as on a real phone.
             } else {
                 int face = 40;
-                PlayerFaces.draw(ctx, Calls.peer(), cx - face / 2, top + (bottom - top) / 2 - face, face);
+                int faceX = cx - face / 2;
+                int faceY = top + (bottom - top) / 2 - face;
+                int textY = faceY + face + 6;
+                if (input != null) {
+                    // Typed calls keep the lower half for subtitles: the face goes up, beside your picture.
+                    int sw = width / 3;
+                    faceX = left + (width - sw - 4 - face) / 2;
+                    faceY = frame.contentTop() + 30;
+                    textY = Math.max(faceY + face, frame.contentTop() + 2 + sw * 16 / 9) + 6;
+                }
+                Calls.drawFace(ctx, faceX, faceY, face);
                 if (state == Calls.State.ACTIVE) {
-                    centered(ctx, Text.translatable("call.blocksocial.their_camera_off"), top + (bottom - top) / 2 + 6, MUTED);
+                    PhoneCalls.Callee callee = Calls.callee();
+                    Text why = callee != null ? callee.noVideo(Calls.peer()) : null;
+                    centered(ctx, why != null ? why : Text.translatable("call.blocksocial.their_camera_off"), textY, MUTED);
                 }
             }
         }
@@ -192,6 +355,11 @@ public class CallScreen extends PhoneScreen {
 
         // The buttons, on a dark strip along the bottom.
         int by = bottom - 16;
+        if (input != null && state == Calls.State.ACTIVE) {
+            placeInput(by - 29);
+            ctx.fill(left, by - 31, right, by - 15, 0x80000000);
+            drawSubtitles(ctx, by - 33);
+        }
         ctx.fill(left, by - 15, right, bottom, 0x80000000);
         switch (state) {
             case INCOMING -> {
@@ -200,6 +368,18 @@ public class CallScreen extends PhoneScreen {
                 drawCamera(ctx, cx + width / 4 + 9, by - 9, TEXT, false);
             }
             case ACTIVE -> {
+                if (input != null) {
+                    // They can't hear you: camera, flip and hang up.
+                    int step = width / 3;
+                    int x0 = cx - step;
+                    boolean camera = VideoCall.cameraOn();
+                    button(ctx, x0, by, camera ? GREY : 0xFFE8E8F0, false, null, VideoCall::toggleCamera, mouseX, mouseY);
+                    drawCamera(ctx, x0, by, camera ? TEXT : 0xFF202028, !camera);
+                    button(ctx, x0 + step, by, GREY, false, null, VideoCall::flip, mouseX, mouseY);
+                    drawFlip(ctx, x0 + step, by, VideoCall.selfie() ? TEXT : 0xFFFFD84A);
+                    button(ctx, x0 + step * 2, by, RED, true, null, Calls::hangUp, mouseX, mouseY);
+                    return;
+                }
                 int step = width / 4;
                 int x0 = cx - step * 3 / 2;
                 boolean muted = audio != null && audio.muted();
@@ -314,6 +494,27 @@ public class CallScreen extends PhoneScreen {
         }
     }
 
+    /** Sends what was typed to the other end. */
+    private void say() {
+        PhoneCalls.Callee callee = Calls.callee();
+        if (input == null || callee == null || Calls.state() != Calls.State.ACTIVE || callee.thinking(Calls.peer())) {
+            return;
+        }
+        String text = input.getText().strip();
+        if (!text.isEmpty()) {
+            input.setText("");
+            callee.say(Calls.peer(), text);
+        }
+    }
+
+    /** For tests and the demo: types {@code text} and sends it. */
+    public void typeAndSay(String text) {
+        if (input != null) {
+            input.setText(text);
+            say();
+        }
+    }
+
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         if (button == 0 && shrink != null && mouseX >= shrink[0] && mouseX < shrink[2] && mouseY >= shrink[1] && mouseY < shrink[3]) {
@@ -335,6 +536,15 @@ public class CallScreen extends PhoneScreen {
 
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        if (input != null && input.isFocused() && input.visible) {
+            if (keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER) {
+                say();
+                return true;
+            }
+            if (keyCode != GLFW.GLFW_KEY_ESCAPE) {
+                return super.keyPressed(keyCode, scanCode, modifiers);
+            }
+        }
         if (Calls.key().matchesKey(keyCode, scanCode)) {
             if (Calls.state() == Calls.State.INCOMING) {
                 Calls.answer();

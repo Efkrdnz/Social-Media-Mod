@@ -77,7 +77,7 @@ public abstract class SocialScreen extends AppScreen {
             hit(buttonX - 2, y - 3, 11, 13, button.action());
             buttonX -= 12;
         }
-        if (!SocialClient.available()) {
+        if (needsServer() && !SocialClient.available()) {
             drawCentered(ctx, Text.translatable("social.blocksocial.unavailable"), appTop() + 30);
             return;
         }
@@ -97,6 +97,11 @@ public abstract class SocialScreen extends AppScreen {
         scroll = Math.min(scroll, maxScroll());
         drawScrollbar(ctx);
         renderFixed(ctx, mouseX, mouseY);
+    }
+
+    /** False for screens that work without BlockSocial on the server, such as another mod's chat. */
+    protected boolean needsServer() {
+        return true;
     }
 
     /** Draws the scrolling content from ({@code left}, {@code top}) and returns its height. */

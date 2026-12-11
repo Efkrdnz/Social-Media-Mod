@@ -21,11 +21,11 @@
   "maidlink.call.title": "Video call with %s",
   "maidlink.call.calling": "Calling",
   "maidlink.call.chat": "Chat",
-  "maidlink.call.no_video": "Too far away for video",
-  "maidlink.call.no_video_far": "Out of reach: no video",
+  "maidlink.call.no_video": "Too far for video",
+  "maidlink.call.no_video_far": "Out of reach",
   "maidlink.call.voice_only": "You can still chat on the right",
   "maidlink.call.her_view": "Her camera",
-  "maidlink.call.ended": "Video call · %s",
+  "maidlink.call.ended": "Call · %s",
   "maidlink.settings.title": "MaidLink AI",
   "maidlink.provider.anthropic": "Claude",
   "maidlink.provider.gemini": "Gemini",
@@ -71,5 +71,8 @@
   "maidlink.error.ai.empty": "She didn't say anything. Try again.",
   "maidlink.error.ai.timeout": "The AI took too long to answer.",
   "maidlink.error.ai.network": "Couldn't reach the AI. Check your connection or the server address.",
-  "maidlink.error.ai.bad_response": "The AI's answer didn't make sense."
+  "maidlink.error.ai.bad_response": "The AI's answer didn't make sense.",
+  "maidlink.messages.tag": "Maid",
+  "maidlink.messages.typing": "typing…",
+  "maidlink.messages.setup": "To text your maids, choose an AI and add its key first. Tap here, or open MaidLink's settings."
 }

@@ -4,7 +4,9 @@
   "version": "${version}",
   "name": "MaidLink",
   "description": "A phone app for Touhou Little Maid: video call your maids and text them. They answer with an AI model of your choice (Claude, Gemini, GPT or any OpenAI-compatible server) and know what they carry, what they're doing and what's around them.",
-  "authors": ["efkrdnz"],
+  "authors": [
+    "efkrdnz"
+  ],
   "contact": {
     "sources": "https://github.com/efkrdnz/Social-Media-Mod"
   },
@@ -12,8 +14,12 @@
   "icon": "assets/maidlink/icon.png",
   "environment": "*",
   "entrypoints": {
-    "main": ["io.github.efkrdnz.maidlink.MaidLink"],
-    "client": ["io.github.efkrdnz.maidlink.client.MaidLinkClient"]
+    "main": [
+      "io.github.efkrdnz.maidlink.MaidLink"
+    ],
+    "client": [
+      "io.github.efkrdnz.maidlink.client.MaidLinkClient"
+    ]
   },
   "depends": {
     "fabricloader": ">=0.16.0",
@@ -22,6 +28,7 @@
     "fabric-api": "*",
     "blockphone": "*",
     "blocktech": "*",
+    "blocksocial": "*",
     "touhou_little_maid": "*"
   }
 }

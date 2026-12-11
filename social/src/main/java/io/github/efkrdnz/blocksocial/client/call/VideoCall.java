@@ -43,6 +43,8 @@ public final class VideoCall {
     private static boolean camera;
     private static boolean selfie = true;
     private static boolean videoCall;
+    /** The other end is not a player: nothing is sent, and your picture comes from the mod taking the call. */
+    private static boolean virtual;
     private static long lastSent;
     private static volatile boolean encoding;
     private static int sendSeq;
@@ -66,7 +68,8 @@ public final class VideoCall {
     }
 
     /** A call starts (dialling or ringing): a video call turns the camera on. */
-    static void begin(boolean video) {
+    static void begin(boolean video, boolean notPlayer) {
+        virtual = notPlayer;
         videoCall = video;
         camera = video;
         selfie = true;
@@ -119,7 +122,7 @@ public final class VideoCall {
     }
 
     private static void tick() {
-        if (Calls.busy() && camera) {
+        if (Calls.busy() && camera && !virtual) {
             // Your own picture shows as soon as the call starts; it is sent once it is answered.
             PhoneLens.request(PhoneLens.PRIORITY_CALL, selfie, 1.0F, false);
         }
@@ -127,7 +130,7 @@ public final class VideoCall {
 
     /** Render thread, each frame the camera has a new picture: sends one every {@code FRAME_MS}. */
     private static void onFrame() {
-        if (Calls.state() != Calls.State.ACTIVE || !camera || encoding) {
+        if (Calls.state() != Calls.State.ACTIVE || !camera || encoding || virtual) {
             return;
         }
         long now = Util.getMeasuringTimeMs();
@@ -246,6 +249,9 @@ public final class VideoCall {
 
     /** Your own camera filling a rectangle; false when it is off. */
     public static boolean drawSelf(DrawContext ctx, int x, int y, int w, int h) {
+        if (camera && virtual) {
+            return Calls.callee() != null && Calls.callee().drawSelf(ctx, x, y, w, h);
+        }
         if (!camera || PhoneLens.view() == null) {
             return false;
         }

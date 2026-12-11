@@ -29,6 +29,11 @@ public record MaidEntry(String id, String name, String model, boolean live, int 
                 json.has("distance") ? json.get("distance").getAsInt() : -1);
     }
 
+    /** A maid the server didn't list just now: only her chat is known. */
+    public static MaidEntry away(String id, String name) {
+        return new MaidEntry(id, name, "", false, -1, 0, "", 0, 0, 0, "", false, false, 0, 20, -1);
+    }
+
     private static String str(JsonObject json, String key) {
         return json.has(key) && !json.get(key).isJsonNull() ? json.get(key).getAsString() : "";
     }
