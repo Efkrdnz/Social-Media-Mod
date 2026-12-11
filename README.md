@@ -5,6 +5,7 @@ A pixel-art phone for Minecraft (Fabric 1.21.1), with add-ons for social media, 
 - **BlockPhone** (`phone/`): camera, gallery, notes, maps with a coordinate saver, a real browser and an in-game web. Other mods can add apps.
 - **BlockTech** (`tech/`): hardware for the phone. Security cameras you watch live and turn from your phone, with motion alerts; printers that print your photos as maps and posters; and the MinePro action camera, for filming yourself or strapping to your pets.
 - **Spy Tech** (`spy/`): hacker tools on top of BlockTech. The **GhostNet** app and a GhostNet Chip let you bug other players' phones, see through their eyes, ring and track them, hijack and jam security cameras, tap pet MinePros and make printers print junk, or make any of them self-destruct. A Firewall Chip and a phone scan protect you. A Satellite Uplink calls in satellite strikes that blow craters in the map.
+- **MaidLink** (`maid/`): an add-on for [Touhou Little Maid: Orihime](https://www.curseforge.com/minecraft/mc-mods/touhoulittlemaid-orihime). Video call and text your maids from the phone. They answer through an AI of your choice (Claude, Gemini, GPT or any OpenAI-compatible server) and know what they're carrying and what's around them.
 - **BlockSocial** (`social/`): Blockgram (share photos, like, comment), Messages (chat with players of your world) and BlockWeb (make little websites). Everything is saved in the world, no outside service.
 - **BlockBank** (`bank/`): a bank account in emeralds, ATMs, transfers between players, and paying villagers with your phone. A separate mod that needs BlockPhone (not BlockSocial).
 - **BlockCasino** (`casino/`): blackjack against a villager dealer and European roulette, alone or at tables with friends, played with your BlockBank money. A separate mod that needs BlockPhone and BlockBank.
@@ -288,6 +289,56 @@ Open **Casino** on the phone and it turns sideways and fills the screen, like th
 
 The server needs BlockCasino (and BlockBank) too. Works in single player, LAN and on servers.
 
+## MaidLink: call your maids
+
+MaidLink needs BlockPhone, BlockTech and [Touhou Little Maid: Orihime](https://www.curseforge.com/minecraft/mc-mods/touhoulittlemaid-orihime) (Fabric 1.21.1, which itself needs Forge Config API Port). Install it on the server and on every player's game. It adds the **MaidLink** app to the phone.
+
+**Your maids.** The app lists every maid you own: the ones in loaded chunks first, with what they're doing and how far away they are, then the ones you left somewhere else, with when you last heard from them. Each has a **Call** and a **Text** button.
+
+**Texting.** Write to a maid and she answers in character. Every message carries a fresh status note from the server, so her answers are about the real game:
+
+- **Herself:** health, favorability, her task (farming, fishing, idle...), whether she's sitting, staying home or following you, and whether she's on fire or in water.
+- **What she has:** what she's holding and wearing, her baubles and her backpack, with counts.
+- **Where she is:** dimension, coordinates, biome, time of day, weather and light.
+- **What's around her:** monsters, animals, players and other maids within 16 blocks, items on the ground, and useful blocks nearby such as chests, beds and ores, plus how many crops are ripe.
+- **You:** how far away you are, in which direction, and your health and hunger.
+
+If her model has a character sheet in Touhou Little Maid, she plays that character. Ask her to sit or to stand up and she does it. Her replies also pop up over her head as Touhou Little Maid speech bubbles, which you can turn off. A maid far away can still text back, from what she last knew, and she says how long ago that was. Chats are saved on your computer.
+
+**Video calls.** Tap **Call** and she picks up after a couple of rings. The front camera shows her face, from a phone held in front of her, and follows her as she moves. **Flip** switches to her camera, so you see what she sees. Your own face is in the corner, and her answers show as subtitles. The chat stays on the right, so you can keep texting during the call. The picture needs her within your render distance. Further away, the call shows static and carries on as text only.
+
+**Choosing an AI.** Open the app's settings (the gear):
+
+- **Claude:** get a key at platform.claude.com. The default model is `claude-opus-5-5`.
+- **Gemini:** get a key at aistudio.google.com.
+- **GPT / OpenAI-compatible:** an OpenAI key, or set the server address to OpenRouter, Groq, a local Ollama or LM Studio, or anything else that speaks the OpenAI chat API. A local server needs no key.
+
+**List** shows the models your key can use, and **Test** sends one message to check everything works. Leave the model empty and one is picked for you.
+
+Your key is saved only on your own computer, in `config/maidlink.json`. It is never sent to the game server, which only supplies the maid's status. Each reply is a request to the AI company that your key pays for.
+
+On Claude, MaidLink asks for low effort, since chat is light work and that keeps replies quick and cheap. It also turns on Anthropic's server-side fallback, which lets another model finish a reply that the first one declines. MaidLink calls each AI's web API directly through Java's built-in HTTP client instead of using the official SDKs. The SDKs bring libraries such as OkHttp, Kotlin and Jackson that are hard to bundle safely in a mod jar, alongside other mods.
+
+![Your maids](docs/images/maidlink/list.png)
+![Texting a maid](docs/images/maidlink/chat.png)
+![Her replies over her head, sitting as asked](docs/images/maidlink/bubbles.png)
+![Calling](docs/images/maidlink/ringing.png)
+![A video call](docs/images/maidlink/video_call.png)
+![She knows the field next to her](docs/images/maidlink/call_reply.png)
+![Her camera](docs/images/maidlink/her_view.png)
+![Too far for video: the call goes on as text](docs/images/maidlink/no_video.png)
+![AI settings](docs/images/maidlink/settings.png)
+
+Tests and a scripted screenshot tour. The tour uses a pretend AI server on your own computer, so no key is needed:
+
+```bash
+./gradlew :maid:runGametest
+```
+
+```bash
+xvfb-run -a -s "-screen 0 1280x720x24" ./gradlew :maid:runDemo
+```
+
 ## Build
 
 Requires Java 21.
@@ -296,7 +347,7 @@ Requires Java 21.
 ./gradlew build
 ```
 
-Jars end up in `phone/build/libs/`, `social/build/libs/`, `tech/build/libs/`, `spy/build/libs/`, `bank/build/libs/`, `casino/build/libs/` and `example-app/build/libs/` (the example addon, not needed to play).
+Jars end up in `phone/build/libs/`, `social/build/libs/`, `tech/build/libs/`, `spy/build/libs/`, `bank/build/libs/`, `casino/build/libs/`, `maid/build/libs/` and `example-app/build/libs/` (the example addon, not needed to play).
 
 ## Run in development
 

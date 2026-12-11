@@ -26,13 +26,16 @@ public final class CameraFeed {
     /** The pet whose MinePro is being watched, when the feed follows an entity. */
     @Nullable
     private static Entity following;
+    /** What the feed is pointed at, such as a maid on a video call: drawn as usual. */
+    @Nullable
+    private static Entity subject;
     private static boolean hudWasHidden;
 
     private CameraFeed() {
     }
 
     public static boolean active() {
-        return watching != null || following != null;
+        return watching != null || following != null || subject != null;
     }
 
     @Nullable
@@ -81,6 +84,20 @@ public final class CameraFeed {
         following = entity;
     }
 
+    /**
+     * Shows the world from a free-standing lens pointed at {@code subject}, which stays in
+     * the picture (a video call: the phone held up in front of someone). Call every frame.
+     */
+    public static void look(Entity subject, Vec3d lensPos, float lensYaw, float lensPitch, float lensZoom) {
+        MinecraftClient client = MinecraftClient.getInstance();
+        if (client.world == null || client.player == null || subject.isRemoved()) {
+            stop();
+            return;
+        }
+        show(null, lensPos, lensYaw, lensPitch, lensZoom);
+        CameraFeed.subject = subject;
+    }
+
     @Nullable
     public static BlockPos watching() {
         return watching;
@@ -113,6 +130,7 @@ public final class CameraFeed {
             hudWasHidden = client.options.hudHidden;
         }
         following = null;
+        subject = null;
         if (eye == null || eye.getWorld() != client.world) {
             eye = EntityType.MARKER.create(client.world);
         }
@@ -146,6 +164,7 @@ public final class CameraFeed {
         MinecraftClient client = MinecraftClient.getInstance();
         watching = null;
         following = null;
+        subject = null;
         zoom = 1;
         client.options.hudHidden = hudWasHidden;
         client.gameRenderer.setBlockOutlineEnabled(true);
