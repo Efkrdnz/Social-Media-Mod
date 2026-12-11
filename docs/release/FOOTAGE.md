@@ -44,6 +44,8 @@ Installed: BlockPhone only.
 | P8 | Notes | Tap +, type a short to-do list, pin it, tap Book: a written book of the note lands in the hotbar; open it. | 8 s |
 | P9 | Selfie | Raise the Camera, press R: the wide front camera shows you head to feet with the village behind. Turn to frame it, shoot, press G and open the selfie. | Day, 8 s |
 | P10 | Camera in hand | A torch in the other hand. Film while walking down the street with the viewfinder on the phone, then right-click for the big camera: flip to the front camera, switch to photo, turn sideways, shoot. | Dusk, 15 s |
+| P11 | The phone up to the face | Right-click: the phone in hand comes up to the face in the player's arm and becomes the big phone; open an app, go home, Escape puts it down. | Morning, 8 s |
+| P12 | Seen by others | A second player watches: the arm with the phone comes up to the chest, head down, then lowers. | Morning, 8 s |
 
 **Not filmed here**: the Browser and Spotify. They need a real internet connection, MCEF and your own accounts, and they'd show other companies' sites. Best filmed on your computer: open a neutral site (say, Wikipedia) upright, then turn it sideways. Or leave them as text with no GIF.
 

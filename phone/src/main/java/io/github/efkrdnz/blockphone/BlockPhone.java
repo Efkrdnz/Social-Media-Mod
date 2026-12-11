@@ -24,6 +24,7 @@ public class BlockPhone implements ModInitializer {
         StarterPhone.register();
         NotePayloads.register();
         PhoneLights.register();
+        io.github.efkrdnz.blockphone.net.PhoneUpPayloads.register();
         LOGGER.info("BlockPhone initialized");
     }
 }

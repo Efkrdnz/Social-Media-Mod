@@ -1,13 +1,18 @@
 package io.github.efkrdnz.blockphone.client.screen;
 
+import io.github.efkrdnz.blockphone.client.handheld.HandheldPhone;
 import io.github.efkrdnz.blockphone.client.wallpaper.Wallpapers;
 import net.minecraft.client.gui.DrawContext;
 
 /**
  * Size and position of the phone on screen, plus drawing of its pixel-art body.
  * Everything is drawn with flat rectangles so it stays crisp at any GUI scale.
+ *
+ * <p>When the player holds the phone in first person, the phone in their hand is lifted up to
+ * the face instead ({@code lifted}): its screen lands exactly on this frame's screen, so only the
+ * screen is drawn here and the 3D phone and the arm holding it are the body.
  */
-public record PhoneFrame(int x, int y, int width, int height) {
+public record PhoneFrame(int x, int y, int width, int height, boolean lifted) {
     public static final int BEZEL = 7;
     public static final int TOP_BEZEL = 16;
     public static final int BOTTOM_BEZEL = 20;
@@ -19,11 +24,44 @@ public record PhoneFrame(int x, int y, int width, int height) {
     private static final int BODY_DARK = 0xFF22222A;
     private static final int SCREEN_EDGE = 0xFF050508;
 
-    /** A phone as large as fits the window, keeping a 3:5 shape. */
+    /** Model of the phone in hand, in its screen pixels: the screen and the bezels around it. */
+    public static final int MODEL_SCREEN_WIDTH = 90;
+    public static final int MODEL_SCREEN_HEIGHT = 150;
+    public static final int MODEL_TOP = 12;
+    public static final int MODEL_BOTTOM = 14;
+
+    public PhoneFrame(int x, int y, int width, int height) {
+        this(x, y, width, height, false);
+    }
+
+    /**
+     * The phone, as large as fits the window: the phone in hand lifted to the face when it can
+     * be, else a flat phone keeping a 3:5 shape.
+     */
     public static PhoneFrame centered(int screenWidth, int screenHeight) {
+        if (HandheldPhone.canLift()) {
+            return lifted(screenWidth, screenHeight);
+        }
         int height = Math.max(120, Math.min(260, screenHeight - 12));
         int width = height * 3 / 5;
         return new PhoneFrame((screenWidth - width) / 2, (screenHeight - height) / 2, width, height);
+    }
+
+    /**
+     * Where the phone in hand ends up when lifted: its screen exactly the model's 3:5, as large
+     * as lets the whole phone fit the window, with the phone (not the screen) in the middle.
+     */
+    public static PhoneFrame lifted(int screenWidth, int screenHeight) {
+        float bodyPerScreen = (MODEL_SCREEN_HEIGHT + MODEL_TOP + MODEL_BOTTOM) / (float) MODEL_SCREEN_HEIGHT;
+        int screenH = (int) Math.min(224, (screenHeight - 8) / bodyPerScreen);
+        screenH = Math.max(100, screenH - screenH % 5);
+        int screenW = screenH * MODEL_SCREEN_WIDTH / MODEL_SCREEN_HEIGHT;
+        float pixel = screenH / (float) MODEL_SCREEN_HEIGHT;
+        // The bezel is deeper below the screen than above it.
+        int screenTop = Math.round(screenHeight / 2F - screenH / 2F - (MODEL_BOTTOM - MODEL_TOP) / 2F * pixel);
+        int screenLeft = (screenWidth - screenW) / 2;
+        return new PhoneFrame(screenLeft - BEZEL, screenTop - TOP_BEZEL, screenW + 2 * BEZEL,
+                screenH + TOP_BEZEL + BOTTOM_BEZEL, true);
     }
 
     public int screenLeft() {
@@ -90,7 +128,11 @@ public record PhoneFrame(int x, int y, int width, int height) {
         // Screen.
         ctx.fill(screenLeft() - 1, screenTop() - 1, screenRight() + 1, screenBottom() + 1, SCREEN_EDGE);
 
-        // Home button.
+        drawHomeButton(ctx, homeHovered);
+    }
+
+    /** The home button below the screen. */
+    public void drawHomeButton(DrawContext ctx, boolean homeHovered) {
         int hx = homeButtonX();
         int hy = homeButtonY();
         ctx.fill(hx, hy, hx + 10, hy + 10, OUTLINE);

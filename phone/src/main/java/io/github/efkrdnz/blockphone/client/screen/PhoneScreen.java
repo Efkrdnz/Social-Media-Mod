@@ -1,5 +1,6 @@
 package io.github.efkrdnz.blockphone.client.screen;
 
+import io.github.efkrdnz.blockphone.client.handheld.HandheldPhone;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.text.Text;
@@ -27,13 +28,23 @@ public abstract class PhoneScreen extends Screen {
 
     @Override
     public void renderBackground(DrawContext ctx, int mouseX, int mouseY, float delta) {
-        super.renderBackground(ctx, mouseX, mouseY, delta);
-        frame.drawBody(ctx, frame.isOverHomeButton(mouseX, mouseY));
+        if (!isLifted()) {
+            super.renderBackground(ctx, mouseX, mouseY, delta);
+            frame.drawBody(ctx, frame.isOverHomeButton(mouseX, mouseY));
+        } else {
+            frame.drawHomeButton(ctx, frame.isOverHomeButton(mouseX, mouseY));
+        }
+        // Lifted, the phone in hand is the body, with the world clear behind it.
         ctx.enableScissor(frame.screenLeft(), frame.screenTop(), frame.screenRight(), frame.screenBottom());
         renderScreenBackground(ctx);
         renderContent(ctx, mouseX, mouseY, delta);
         StatusBar.draw(ctx, textRenderer, frame);
         ctx.disableScissor();
+    }
+
+    /** Whether the phone in hand is up at the face, around this screen. */
+    protected boolean isLifted() {
+        return frame.lifted() && HandheldPhone.canLift();
     }
 
     /** Background of the phone screen; the wallpaper unless an app overrides it. */

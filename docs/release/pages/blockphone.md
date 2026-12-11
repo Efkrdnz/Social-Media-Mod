@@ -13,6 +13,12 @@ Environment: client and server required
 
 Every player gets a free phone the first time they join a world.
 
+![Right-click lifts the phone to your face](media/P11.gif)
+
+Right-click and the phone in your hand comes up to your face, held in your own arm, and becomes the big phone you use with the mouse. The world keeps going around you, and other players see you holding your phone up.
+
+![Other players see the phone up](media/P12.gif)
+
 **Needs:** [Fabric API](https://modrinth.com/mod/fabric-api). **Optional:** [MCEF](https://modrinth.com/mod/mcef), for the web Browser.
 
 ---

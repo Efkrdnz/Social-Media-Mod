@@ -33,6 +33,8 @@ public class SocialFilm implements ClientModInitializer {
     /** FILM_PART=late films only S5 and S6, to try them out quickly. */
     private static final boolean LATE = "late".equals(System.getenv("FILM_PART"));
     private static final boolean VIDEO = "video".equals(System.getenv("FILM_PART"));
+    /** FILM_PART=lift: Bob watches Alice lift her phone up to her face (other players see the arm up). */
+    private static final boolean LIFT = "lift".equals(System.getenv("FILM_PART"));
 
     @Override
     public void onInitializeClient() {
@@ -122,6 +124,10 @@ public class SocialFilm implements ClientModInitializer {
             s7Alice();
             return;
         }
+        if (LIFT) {
+            liftAlice();
+            return;
+        }
         if (LATE) {
             s5Alice();
             s6Alice();
@@ -188,6 +194,10 @@ public class SocialFilm implements ClientModInitializer {
         Film.signal("ready");
         if (VIDEO) {
             s7Bob();
+            return;
+        }
+        if (LIFT) {
+            liftBob();
             return;
         }
         if (LATE) {
@@ -483,6 +493,31 @@ public class SocialFilm implements ClientModInitializer {
         Film.waitTicks(60);
         Film.signal("done7");
         Film.waitTicks(30);
+        Film.stopRecording();
+        Film.quit();
+    }
+
+    // ---- Lift: Alice puts her phone up to her face and down again, Bob watches ----
+
+    private static void liftAlice() {
+        Film.look(() -> Scenes.streetDir.asRotation(), 10, 10);
+        startClip("L1", false, "goLift");
+        Film.waitTicks(30);
+        Film.run(io.github.efkrdnz.blockphone.client.BlockPhoneClient::openPhone);
+        Film.waitTicks(60);
+        Film.key(GLFW.GLFW_KEY_ESCAPE);
+        Film.waitTicks(30);
+        Film.run(io.github.efkrdnz.blockphone.client.BlockPhoneClient::openPhone);
+        Film.waitTicks(40);
+        Film.signal("doneLift");
+        Film.waitTicks(10);
+        Film.stopRecording();
+        Film.quit();
+    }
+
+    private static void liftBob() {
+        startClip("L1", true, "goLift");
+        Film.waitSignal("doneLift", 1200);
         Film.stopRecording();
         Film.quit();
     }

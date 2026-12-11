@@ -48,4 +48,11 @@ public abstract class GameRendererMixin {
     private boolean blockphone$steadyPhoneHand(GameRenderer renderer, MatrixStack matrices, float tickDelta) {
         return !HandheldPhone.isHolding(MinecraftClient.getInstance().player);
     }
+
+    /** No shake when hurt while the phone is up: its screen must stay where the phone screen is drawn. */
+    @WrapWithCondition(method = "renderHand", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/client/render/GameRenderer;tiltViewWhenHurt(Lnet/minecraft/client/util/math/MatrixStack;F)V"))
+    private boolean blockphone$steadyLiftedPhone(GameRenderer renderer, MatrixStack matrices, float tickDelta) {
+        return !HandheldPhone.isLifting();
+    }
 }

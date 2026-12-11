@@ -24,6 +24,7 @@ public class PhoneFilm implements ClientModInitializer {
             case "P3" -> p3();
             case "P9" -> p9();
             case "P10" -> p10();
+            case "P11" -> p11();
             case "P5" -> p5();
             case "P7" -> p7();
             case "P8" -> p8();
@@ -276,6 +277,31 @@ public class PhoneFilm implements ClientModInitializer {
         tapFirstInGallery(10);
         Film.showPointer(false);
         Film.waitTicks(90);
+        Film.quit();
+    }
+
+    /** P11: right-click lifts the phone in hand up to the face, and it becomes the big phone. */
+    private static void p11() {
+        streetScene(6000L, server -> villagerAhead(server, 7, 1));
+        Film.record("P11");
+        Film.waitTicks(20);
+        Film.run(io.github.efkrdnz.blockphone.client.BlockPhoneClient::openPhone);
+        Film.waitUntil(() -> MinecraftClient.getInstance().currentScreen
+                instanceof io.github.efkrdnz.blockphone.client.screen.PhoneScreen, 60);
+        Film.waitTicks(25);
+        Film.moveTo(c -> new double[] {c.getWindow().getScaledWidth() * 0.6, c.getWindow().getScaledHeight() * 0.75}, 0);
+        Film.showPointer(true);
+        // The first app on the home screen, then home.
+        PhoneSteps.tapAt(c -> {
+            var f = PhoneSteps.frame(c);
+            return new double[] {f.screenLeft() + f.screenWidth() * 0.17, f.contentTop() + 18};
+        }, 12);
+        Film.waitTicks(30);
+        PhoneSteps.tapHome(10);
+        Film.waitTicks(20);
+        Film.showPointer(false);
+        Film.key(GLFW.GLFW_KEY_ESCAPE);
+        Film.waitTicks(25);
         Film.quit();
     }
 

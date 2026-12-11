@@ -7,6 +7,9 @@ import io.github.efkrdnz.blockphone.client.api.PhoneApps;
 import io.github.efkrdnz.blockphone.client.api.PhoneNav;
 import io.github.efkrdnz.blockphone.client.camera.CameraMode;
 import io.github.efkrdnz.blockphone.client.screen.PhoneHomeScreen;
+import io.github.efkrdnz.blockphone.client.screen.PhoneScreen;
+import io.github.efkrdnz.blockphone.net.PhoneUpPayloads;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import io.github.efkrdnz.blockphone.item.PhoneItems;
 import java.util.EnumMap;
 import java.util.List;
@@ -58,6 +61,17 @@ public final class HandheldPhone {
     /** Ticks Enter has been held on the home screen; -1 when not waiting for a release. */
     private static int selectHeld = -1;
 
+    /** Ticks to lift the phone to the face for the big phone screen. */
+    private static final float LIFT_TICKS = 4.0F;
+    private static float lift;
+    private static float lastLift;
+    /** A phone screen waiting for the phone to reach the face before it opens. */
+    @Nullable
+    private static Screen pendingScreen;
+    private static boolean openingPending;
+    /** What the server was last told: phone up or not. */
+    private static boolean sentUp;
+
     private HandheldPhone() {
     }
 
@@ -73,6 +87,10 @@ public final class HandheldPhone {
             closeView();
             raised = false;
             raise = lastRaise = 0;
+            lift = lastLift = 0;
+            pendingScreen = null;
+            sentUp = false;
+            OtherPhones.clear();
         }));
     }
 
@@ -152,11 +170,75 @@ public final class HandheldPhone {
         float turnStep = 1.0F / TURN_TICKS;
         turn = MathHelper.clamp(turn + (isLandscape() ? turnStep : -turnStep), 0.0F, 1.0F);
 
+        tickLift(client);
+
         if (holding) {
             if (view != null) {
                 view.tick();
             }
             HandheldScreenTexture.draw(client, HandheldPhone::paint);
+        }
+    }
+
+    /**
+     * Whether the phone in hand can be lifted to the face for the big phone: it is held, and the
+     * player sees their hands (first person, HUD on, awake, not a spectator).
+     */
+    public static boolean canLift() {
+        MinecraftClient client = MinecraftClient.getInstance();
+        ClientPlayerEntity player = client.player;
+        return isHolding(player) && client.options.getPerspective().isFirstPerson() && !client.options.hudHidden
+                && !player.isSleeping() && !player.isSpectator();
+    }
+
+    /** How far the phone is lifted to the face, 0 to 1, eased. */
+    public static float liftAmount(float tickDelta) {
+        float t = MathHelper.lerp(tickDelta, lastLift, lift);
+        return t * t * (3 - 2 * t);
+    }
+
+    /** Whether the phone is (or is going) up at the face: the HUD hides meanwhile. */
+    public static boolean isLifting() {
+        return lift > 0 || lastLift > 0 || pendingScreen != null;
+    }
+
+    /**
+     * Called as a screen is about to open. A phone screen opened from the game waits while the
+     * phone comes up to the face, then opens on it; returns true when it waits.
+     */
+    public static boolean holdBackScreen(@Nullable Screen screen) {
+        MinecraftClient client = MinecraftClient.getInstance();
+        if (openingPending || !(screen instanceof PhoneScreen) || client.currentScreen != null || !canLift() || lift >= 1) {
+            if (screen == null || client.currentScreen == null) {
+                pendingScreen = null;
+            }
+            return false;
+        }
+        pendingScreen = screen;
+        return true;
+    }
+
+    private static void tickLift(MinecraftClient client) {
+        boolean liftable = canLift();
+        if (pendingScreen != null && (!liftable || client.currentScreen != null)) {
+            pendingScreen = null;
+        }
+        boolean up = liftable && (pendingScreen != null || client.currentScreen instanceof PhoneScreen);
+        lastLift = lift;
+        lift = MathHelper.clamp(lift + (up ? 1 : -1) / LIFT_TICKS, 0.0F, 1.0F);
+        if (pendingScreen != null && lift >= 1) {
+            Screen screen = pendingScreen;
+            pendingScreen = null;
+            openingPending = true;
+            try {
+                client.setScreen(screen);
+            } finally {
+                openingPending = false;
+            }
+        }
+        if (up != sentUp && ClientPlayNetworking.canSend(PhoneUpPayloads.PhoneUp.ID)) {
+            sentUp = up;
+            ClientPlayNetworking.send(new PhoneUpPayloads.PhoneUp(up));
         }
     }
 

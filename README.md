@@ -17,10 +17,12 @@ Hold the phone and it is up in front of you with a live screen. It stays steady 
 
 | Key | Action |
 |---|---|
-| Right-click | Open the big phone (mouse controls) |
+| Right-click | Lift the phone to your face: the big phone (mouse controls) |
 | Arrow keys | Move around the phone in hand |
 | Enter | Open the selected app (hold to pick it up and move it) |
 | Backspace | Back |
+
+**The big phone.** Right-click and the phone in your hand comes up to your face in your own arm, and its screen becomes the big phone: the world stays in view behind it, and the hotbar and crosshair hide until you put it down. Other players see you holding your phone up in front of you (when the server has BlockPhone too). The game doesn't pause while the phone is up, in single player too. In third person, with the HUD hidden (F1), or without a phone in hand (from another mod's button, say), the big phone is drawn flat in the middle of the screen as before.
 
 Open **Maps** in hand for a live minimap (↑/↓ to zoom) that stays on screen while you walk. On the big phone, **Maps** is a full map of everywhere you have explored (remembered between sessions): drag to look around, scroll to zoom, the target button follows you again. **+** saves where you stand (name and pin colour) and the list button shows your saved places with distance and direction; tap one to see it on the map.
 

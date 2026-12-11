@@ -2,7 +2,12 @@ package io.github.efkrdnz.blockphone.client.handheld;
 
 import io.github.efkrdnz.blockphone.BlockPhone;
 import io.github.efkrdnz.blockphone.client.api.ScreenImage;
+import com.mojang.blaze3d.systems.RenderSystem;
+import io.github.efkrdnz.blockphone.client.screen.PhoneFrame;
+import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.AbstractClientPlayerEntity;
+import net.minecraft.client.render.entity.PlayerEntityRenderer;
+import net.minecraft.client.util.Window;
 import net.minecraft.client.render.LightmapTextureManager;
 import net.minecraft.client.render.OverlayTexture;
 import net.minecraft.client.render.RenderLayer;
@@ -33,6 +38,15 @@ public final class HandheldPhoneRenderer {
     /** World size of one screen pixel. */
     private static final float PIXEL = 0.0023F;
 
+    // The arm holding the lifted phone: how far out to the side, how low and how far behind the
+    // phone the hand is (in phone widths, heights and blocks), how it leans, and its size.
+    private static final float ARM_SIDE = 0.18F;
+    private static final float ARM_LOW = 0.22F;
+    private static final float ARM_BEHIND = 0.03F;
+    private static final float ARM_LEAN_OUT = 18.0F;
+    private static final float ARM_LEAN_BACK = 40.0F;
+    private static final float ARM_SCALE = 0.62F;
+
     private HandheldPhoneRenderer() {
     }
 
@@ -45,6 +59,12 @@ public final class HandheldPhoneRenderer {
         // Sideways, for watching: nearer the middle and a little closer, turned less.
         float turn = active ? HandheldPhone.turnAmount(tickDelta) * raise : 0.0F;
 
+        // Up at the face for the big phone screen: facing the eyes, its screen exactly where
+        // that screen is drawn.
+        float lift = active ? HandheldPhone.liftAmount(tickDelta) : 0.0F;
+        turn *= 1 - lift;
+        float keep = 1 - lift;
+
         matrices.push();
         // Lowered: at the side like a map in one hand. Raised: up and to the side of the
         // holding hand, turned a little towards the eyes, leaving the middle of the view clear.
@@ -53,13 +73,26 @@ public final class HandheldPhoneRenderer {
         float z = MathHelper.lerp(turn, MathHelper.lerp(raise, -0.78F, -0.47F), -0.44F);
 
         // Swing, like the map.
-        float swing = MathHelper.sin(MathHelper.sqrt(swingProgress) * (float) Math.PI);
+        float swing = MathHelper.sin(MathHelper.sqrt(swingProgress) * (float) Math.PI) * keep;
         x += side * -0.3F * swing;
-        y += 0.2F * MathHelper.sin(MathHelper.sqrt(swingProgress) * (float) (Math.PI * 2)) - 0.2F * swing;
+        y += (0.2F * MathHelper.sin(MathHelper.sqrt(swingProgress) * (float) (Math.PI * 2)) - 0.2F * swing) * keep;
+        float pitch = MathHelper.lerp(raise, -28.0F, -4.0F) + swing * -30.0F;
+        float yaw = side * MathHelper.lerp(turn, MathHelper.lerp(raise, -12.0F, -14.0F), -6.0F);
+        float roll = side * MathHelper.lerp(turn, MathHelper.lerp(raise, -6.0F, -2.0F), 0.0F);
+        if (lift > 0) {
+            float[] up = liftedCenter();
+            x = MathHelper.lerp(lift, x, up[0]);
+            y = MathHelper.lerp(lift, y, up[1]);
+            z = MathHelper.lerp(lift, z, up[2]);
+            pitch *= keep;
+            yaw *= keep;
+            roll *= keep;
+            renderArm(player, arm, side, lift, up, matrices, consumers, light);
+        }
         matrices.translate(x, y, z);
-        matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(MathHelper.lerp(raise, -28.0F, -4.0F) + swing * -30.0F));
-        matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(side * MathHelper.lerp(turn, MathHelper.lerp(raise, -12.0F, -14.0F), -6.0F)));
-        matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(side * MathHelper.lerp(turn, MathHelper.lerp(raise, -6.0F, -2.0F), 0.0F)));
+        matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(pitch));
+        matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(yaw));
+        matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(roll));
 
         // Map-style space: x to the right, y down, -z towards the camera.
         matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(180.0F));
@@ -81,6 +114,63 @@ public final class HandheldPhoneRenderer {
             } else {
                 drawUpright(matrices, vc, image);
             }
+        }
+        matrices.pop();
+    }
+
+    /**
+     * Where the middle of the phone goes, up at the face: from the hand's projection (set up just
+     * before the hand is drawn), so the phone's screen covers the big phone screen exactly,
+     * whatever the field of view, window size and GUI scale.
+     */
+    private static float[] liftedCenter() {
+        MinecraftClient client = MinecraftClient.getInstance();
+        Window window = client.getWindow();
+        PhoneFrame frame = PhoneFrame.lifted(window.getScaledWidth(), window.getScaledHeight());
+        double scale = window.getScaleFactor();
+        float fbW = window.getFramebufferWidth();
+        float fbH = window.getFramebufferHeight();
+        Matrix4f projection = RenderSystem.getProjectionMatrix();
+        float screenH = frame.screenBottom() - frame.screenTop();
+        // Distance at which the screen, HEIGHT pixels tall, covers screenH GUI pixels.
+        float ndcHeight = (float) (2 * screenH * scale / fbH);
+        float d = HandheldScreenTexture.HEIGHT * PIXEL * projection.m11() / ndcHeight;
+        float cx = (frame.screenLeft() + frame.screenRight()) / 2F;
+        float cy = (frame.screenTop() + frame.screenBottom()) / 2F;
+        float ndcX = (float) (2 * cx * scale / fbW - 1);
+        float ndcY = (float) (1 - 2 * cy * scale / fbH);
+        float sx = ndcX * d / projection.m00();
+        float sy = ndcY * d / projection.m11();
+        // The screen's middle sits (BOTTOM - TOP) / 2 pixels above the phone's, and just in front of it.
+        return new float[] {sx, sy - (BOTTOM - TOP) / 2 * PIXEL, -d - 0.4F * PIXEL};
+    }
+
+    /**
+     * The player's own arm, holding the lifted phone from below: the hand behind its lower
+     * half, the forearm going down out of view. It comes up from below with the phone.
+     */
+    private static void renderArm(AbstractClientPlayerEntity player, Arm arm, float side, float lift, float[] phone,
+                                  MatrixStack matrices, VertexConsumerProvider consumers, int light) {
+        if (player.isInvisible() || !(MinecraftClient.getInstance().getEntityRenderDispatcher().getRenderer(player)
+                instanceof PlayerEntityRenderer renderer)) {
+            return;
+        }
+        float bodyW = (HandheldScreenTexture.WIDTH + 2 * SIDE) * PIXEL;
+        float bodyH = (HandheldScreenTexture.HEIGHT + TOP + BOTTOM) * PIXEL;
+        matrices.push();
+        // The hand: behind the phone, low and towards the holding side.
+        matrices.translate(phone[0] + side * bodyW * ARM_SIDE, phone[1] - bodyH * ARM_LOW - (1 - lift) * 0.35F,
+                phone[2] - ARM_BEHIND);
+        // The arm leans back towards the viewer and out to its side as it goes down.
+        matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(side * ARM_LEAN_OUT));
+        matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(-ARM_LEAN_BACK));
+        matrices.scale(ARM_SCALE, ARM_SCALE, ARM_SCALE);
+        // The arm model hangs from the shoulder at (+-5, 2) model pixels, 12 long: put its hand end here.
+        matrices.translate(side * 6 / 16F, -11 / 16F, 0);
+        if (arm == Arm.RIGHT) {
+            renderer.renderRightArm(matrices, consumers, light, player);
+        } else {
+            renderer.renderLeftArm(matrices, consumers, light, player);
         }
         matrices.pop();
     }

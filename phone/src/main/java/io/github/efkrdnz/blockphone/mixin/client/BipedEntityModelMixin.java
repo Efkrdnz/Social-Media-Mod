@@ -1,6 +1,7 @@
 package io.github.efkrdnz.blockphone.mixin.client;
 
 import io.github.efkrdnz.blockphone.client.camera.SelfieCamera;
+import io.github.efkrdnz.blockphone.client.handheld.OtherPhones;
 import net.minecraft.client.render.entity.model.BipedEntityModel;
 import net.minecraft.entity.LivingEntity;
 import org.spongepowered.asm.mixin.Mixin;
@@ -8,7 +9,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Holds the selfie phone out at arm's length and looks into it. The player model copies the arm to the sleeve afterwards. */
+/** Holds the selfie phone out at arm's length and looks into it; other players' phones up at the face. The player model copies the arm to the sleeve afterwards. */
 @Mixin(BipedEntityModel.class)
 public abstract class BipedEntityModelMixin {
     @Inject(method = "setAngles(Lnet/minecraft/entity/LivingEntity;FFFFF)V", at = @At("TAIL"))
@@ -16,6 +17,8 @@ public abstract class BipedEntityModelMixin {
                                       float headYaw, float headPitch, CallbackInfo ci) {
         if (SelfieCamera.isSelfieTaker(entity)) {
             SelfieCamera.pose((BipedEntityModel<?>) (Object) this, entity);
+        } else if (OtherPhones.isUp(entity)) {
+            OtherPhones.pose((BipedEntityModel<?>) (Object) this, entity);
         }
     }
 }
