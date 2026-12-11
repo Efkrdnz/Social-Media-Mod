@@ -15,6 +15,8 @@ public abstract class PhoneScreen extends Screen {
     @Nullable
     protected final Screen parent;
     protected PhoneFrame frame;
+    /** Being drawn small onto the phone in hand, not on the big phone. */
+    private boolean mirroring;
 
     protected PhoneScreen(Text title, @Nullable Screen parent) {
         super(title);
@@ -28,7 +30,7 @@ public abstract class PhoneScreen extends Screen {
 
     @Override
     public void renderBackground(DrawContext ctx, int mouseX, int mouseY, float delta) {
-        if (!isLifted()) {
+        if (!isLifted() && !mirroring) {
             super.renderBackground(ctx, mouseX, mouseY, delta);
             frame.drawBody(ctx, frame.isOverHomeButton(mouseX, mouseY));
         } else {
@@ -40,6 +42,24 @@ public abstract class PhoneScreen extends Screen {
         renderContent(ctx, mouseX, mouseY, delta);
         StatusBar.draw(ctx, textRenderer, frame);
         ctx.disableScissor();
+    }
+
+    /** Where the phone is on screen; null before the screen is first shown. */
+    public @Nullable PhoneFrame frame() {
+        return frame;
+    }
+
+    /**
+     * Draws this screen for the phone in hand (see {@code ScreenMirrorView}): as on the big phone,
+     * without the world's blur or the phone's body, and with the mouse far away.
+     */
+    public void renderMirror(DrawContext ctx, float delta) {
+        mirroring = true;
+        try {
+            render(ctx, -10000, -10000, delta);
+        } finally {
+            mirroring = false;
+        }
     }
 
     /** Whether the phone in hand is up at the face, around this screen. */
@@ -72,7 +92,13 @@ public abstract class PhoneScreen extends Screen {
 
     @Override
     public void close() {
-        if (client != null) {
+        if (client == null) {
+            return;
+        }
+        if (HandheldPhone.isMirroring(this) && HandheldPhone.isHolding(client.player)) {
+            // Opened from the phone in hand: back down into the hand, still showing.
+            client.setScreen(null);
+        } else {
             client.setScreen(parent);
         }
     }

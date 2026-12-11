@@ -277,9 +277,14 @@ public final class HandheldPhone {
             view = handheld;
             return;
         }
-        // No hand view: open the app full screen, as from the phone's home screen.
+        // No hand view: the app's big-phone screen, small and live in the hand. Right-click
+        // (or Enter) lifts the phone to use it.
         Screen screen = app.open(new PhoneHomeScreen());
-        client.setScreen(screen);
+        if (screen instanceof PhoneScreen phoneScreen) {
+            view = new ScreenMirrorView(phoneScreen);
+        } else {
+            client.setScreen(screen);
+        }
     }
 
     private static void closeView() {
@@ -296,8 +301,16 @@ public final class HandheldPhone {
     public static void paintLive() {
         MinecraftClient client = MinecraftClient.getInstance();
         if (view instanceof LiveHandheldView live && isHolding(client.player)) {
+            if (live instanceof ScreenMirrorView mirror) {
+                mirror.redraw(client);
+            }
             LiveScreenTexture.paint(client, live);
         }
+    }
+
+    /** Whether this screen is the app shown on the phone in hand (opened there, used on the big phone). */
+    public static boolean isMirroring(Screen screen) {
+        return view instanceof ScreenMirrorView mirror && mirror.screen() == screen;
     }
 
     /** Whether the open view wants the phone sideways. */

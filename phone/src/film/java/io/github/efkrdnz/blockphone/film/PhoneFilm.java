@@ -25,6 +25,7 @@ public class PhoneFilm implements ClientModInitializer {
             case "P9" -> p9();
             case "P10" -> p10();
             case "P11" -> p11();
+            case "P13" -> p13();
             case "P5" -> p5();
             case "P7" -> p7();
             case "P8" -> p8();
@@ -277,6 +278,26 @@ public class PhoneFilm implements ClientModInitializer {
         tapFirstInGallery(10);
         Film.showPointer(false);
         Film.waitTicks(90);
+        Film.quit();
+    }
+
+    /** P13: an app with no hand view (Games) shows small in hand; Enter lifts it to play, Escape puts it back. */
+    private static void p13() {
+        streetScene(6000L, server -> { });
+        Film.record("P13");
+        Film.waitTicks(15);
+        PhoneSteps.selectInHand("games");
+        Film.waitTicks(8);
+        Film.key(GLFW.GLFW_KEY_ENTER);
+        Film.waitTicks(50);
+        Film.key(GLFW.GLFW_KEY_ENTER);
+        Film.waitUntil(() -> MinecraftClient.getInstance().currentScreen
+                instanceof io.github.efkrdnz.blockphone.client.screen.PhoneScreen, 60);
+        Film.waitTicks(40);
+        Film.key(GLFW.GLFW_KEY_ESCAPE);
+        Film.waitTicks(40);
+        Film.key(GLFW.GLFW_KEY_BACKSPACE);
+        Film.waitTicks(25);
         Film.quit();
     }
 

@@ -6,7 +6,8 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * An app as shown on the phone in the player's hand, driven by arrow keys instead of
- * the mouse. Apps without one open their full screen when selected in hand.
+ * the mouse. Apps without one show their big-phone screen, small and live, on the phone in
+ * hand; right-click (or Enter) opens it on the big phone to use it.
  *
  * <p>Views are drawn into a small pixel-sized texture 20 times a second, so draw at
  * 1:1 pixels and keep it simple. Scissor (clipping) does not work here.
