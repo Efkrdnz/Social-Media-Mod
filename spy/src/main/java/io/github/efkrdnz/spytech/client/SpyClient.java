@@ -80,6 +80,10 @@ public final class SpyClient {
 
     private static Intrusion intrusion;
     private static long intrusionEndedAt;
+    /** When this player's firewall last threw a hacker out. */
+    private static long blockedAt;
+    private static boolean overheatDefused;
+    private static boolean fighting;
 
     private record Pending(CompletableFuture<JsonObject> future, long sentAt) {
     }
@@ -122,6 +126,45 @@ public final class SpyClient {
 
     public static long intrusionEndedAt() {
         return intrusionEndedAt;
+    }
+
+    /** Whether the last intrusion ended with this player's firewall throwing the hacker out. */
+    public static boolean blocked() {
+        return blockedAt >= intrusionEndedAt - 2_000 && blockedAt > 0;
+    }
+
+    public static void markBlocked() {
+        blockedAt = System.currentTimeMillis();
+    }
+
+    /** Whether the last overheat ended with the phone cooled down in a fight. */
+    public static boolean overheatDefused() {
+        return overheatDefused;
+    }
+
+    /** Whether this player can fight what is attacking their phone right now. */
+    public static boolean canFightBack() {
+        MinecraftClient client = MinecraftClient.getInstance();
+        return !fighting && client.player != null && (intrusion != null || overheat != null)
+                && io.github.efkrdnz.spytech.item.SpyItems.carries(client.player, io.github.efkrdnz.spytech.item.SpyItems.FIREWALL_CHIP)
+                && !(client.currentScreen instanceof FirewallFight);
+    }
+
+    /** Asks the server for a fight, and opens the game it deals. */
+    public static void fightBack() {
+        MinecraftClient client = MinecraftClient.getInstance();
+        fighting = true;
+        request("firewall", new JsonObject()).whenComplete((json, error) -> client.execute(() -> {
+            fighting = false;
+            if (error != null) {
+                HackMode.toast("cross", Hud.DANGER, SpyException.describe(error), null);
+                return;
+            }
+            String game = json.get("game").getAsString();
+            client.setScreen(io.github.efkrdnz.spytech.firewall.stash.ArcadeGames.GAMES.contains(game)
+                    ? io.github.efkrdnz.spytech.client.stash.ArcadeFirewallScreen.live(json)
+                    : FirewallScreen.live(json));
+        }));
     }
 
     public static CompletableFuture<JsonObject> request(String action, JsonObject args) {
@@ -168,6 +211,12 @@ public final class SpyClient {
             case "hack_start" -> HackMode.started(json);
             case "hack_done" -> HackMode.done(json);
             case "hack_failed" -> HackMode.failed(json);
+            case "hack_hold" -> HackMode.held(json.get("held").getAsBoolean());
+            case "duel_end" -> {
+                if (client.currentScreen instanceof FirewallFight screen && screen.live()) {
+                    screen.serverEnded(json.get("won").getAsBoolean(), json.get("reason").getAsString());
+                }
+            }
             case "jams" -> {
                 jammed.clear();
                 for (JsonElement id : json.getAsJsonArray("ids")) {
@@ -196,6 +245,7 @@ public final class SpyClient {
                 overheat = null;
                 overheatEndedAt = System.currentTimeMillis();
                 overheatSaved = !json.get("exploded").getAsBoolean();
+                overheatDefused = json.has("defused") && json.get("defused").getAsBoolean();
             }
             case "boom" -> HackMode.boom(json);
             case "strike_incoming" -> {
@@ -263,6 +313,7 @@ public final class SpyClient {
         intrusion = null;
         strikes.clear();
         overheat = null;
+        fighting = false;
         HackMode.off();
         Tracking.stop(null);
     }

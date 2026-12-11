@@ -43,9 +43,12 @@ public final class HackOverlay {
         if (clear && HackMode.on()) {
             Hud.vignette(ctx, Hud.VIGNETTE_DARK, w, h, 0xB0FFFFFF);
         }
-        drawIntrusion(ctx, client, w, h);
+        // While fighting back, the game says it all.
+        if (!(client.currentScreen instanceof FirewallFight)) {
+            drawIntrusion(ctx, client, w, h);
+            drawOverheat(ctx, client, w, h);
+        }
         drawStrike(ctx, client, w, h);
-        drawOverheat(ctx, client, w, h);
         if (!clear) {
             return;
         }
@@ -152,7 +155,7 @@ public final class HackOverlay {
             Vector2f p = points.get(i);
             Hud.marker(ctx, icon(target), (int) p.x, (int) p.y, color(target), false, target.sight() ? 0.9f : 0.4f);
             if (target.id().equals(job)) {
-                Hud.ring(ctx, (int) p.x, (int) p.y, HackMode.progress(), HackMode.jobFirewall() ? Hud.WARN : Hud.OWNED);
+                Hud.ring(ctx, (int) p.x, (int) p.y, HackMode.progress(), ringColor());
             }
         }
         if (selected != null) {
@@ -160,7 +163,7 @@ public final class HackOverlay {
             int y = (int) selectedAt.y;
             Hud.marker(ctx, icon(selected), x, y, color(selected), true, 1);
             if (selected.id().equals(job)) {
-                Hud.ring(ctx, x, y, HackMode.progress(), HackMode.jobFirewall() ? Hud.WARN : Hud.OWNED);
+                Hud.ring(ctx, x, y, HackMode.progress(), ringColor());
             }
             if (showCard) {
                 drawCard(ctx, font, selected, x, y, cx + cw, cardBottom);
@@ -169,16 +172,25 @@ public final class HackOverlay {
         return selected == null ? null : selected.id();
     }
 
+    /** The hack's ring: amber through a firewall, flickering red while the target fights back. */
+    private static int ringColor() {
+        if (HackMode.jobHeld()) {
+            return System.currentTimeMillis() / 120 % 2 == 0 ? Hud.DANGER : Hud.WARN;
+        }
+        return HackMode.jobFirewall() ? Hud.WARN : Hud.OWNED;
+    }
+
     /** The card next to the picked target: who or what it is, and what the number keys do. */
     private static void drawCard(DrawContext ctx, TextRenderer font, SpyTarget target, int mx, int my, int right, int bottom) {
         boolean hacking = target.id().equals(HackMode.jobId());
         List<HackMode.Action> actions = HackMode.actions(target);
         Text title = Text.literal(target.name());
-        Text sub = hacking
-                ? Text.translatable(HackMode.jobFirewall() ? "spytech.hud.connecting_firewall" : "spytech.hud.connecting",
+        Text sub = hacking && HackMode.jobHeld() ? Text.translatable("spytech.hud.fighting")
+                : hacking ? Text.translatable(HackMode.jobFirewall() ? "spytech.hud.connecting_firewall" : "spytech.hud.connecting",
                 Math.round(HackMode.progress() * 100))
                 : subtitle(target);
-        int subColor = hacking ? (HackMode.jobFirewall() ? Hud.WARN : Hud.OWNED) : Hud.MUTED;
+        int subColor = hacking && HackMode.jobHeld() ? (System.currentTimeMillis() / 250 % 2 == 0 ? Hud.DANGER : Hud.WARN)
+                : hacking ? (HackMode.jobFirewall() ? Hud.WARN : Hud.OWNED) : Hud.MUTED;
         int w = Math.max(font.getWidth(title), font.getWidth(sub));
         for (HackMode.Action action : actions) {
             w = Math.max(w, Hud.keyHintWidth(font, "4", action.label()));
@@ -249,7 +261,9 @@ public final class HackOverlay {
             long since = now - SpyClient.intrusionEndedAt();
             if (since < 2_500 && client.currentScreen == null) {
                 float alpha = since > 2_000 ? (2_500 - since) / 500f : 1;
-                Hud.toast(ctx, font, w / 2, 12, "shield", Hud.OWNED, Text.translatable("spytech.intrusion.closed"), null, alpha);
+                boolean blocked = SpyClient.blocked();
+                Hud.toast(ctx, font, w / 2, 12, "shield", blocked ? Hud.WARN : Hud.OWNED,
+                        Text.translatable(blocked ? "spytech.intrusion.blocked" : "spytech.intrusion.closed"), null, alpha);
             }
             return;
         }
@@ -261,11 +275,13 @@ public final class HackOverlay {
         Text source = intrusion.who().isEmpty() ? Text.translatable("spytech.intrusion.unknown")
                 : Text.translatable(intrusion.firewall() ? "spytech.intrusion.source_firewall" : "spytech.intrusion.source",
                 intrusion.who());
-        Text hint = Text.translatable("spytech.intrusion.hint");
-        int pw = Math.max(font.getWidth(title), Math.max(font.getWidth(source), font.getWidth(hint))) + 24 + 16;
+        boolean fight = SpyClient.canFightBack();
+        Text hint = Text.translatable(fight ? "spytech.intrusion.fight" : "spytech.intrusion.hint");
+        int hintW = fight ? Hud.keyHintWidth(font, HackMode.keyName(), hint) : font.getWidth(hint);
+        int pw = Math.max(font.getWidth(title), Math.max(font.getWidth(source), hintW)) + 24 + 16;
         int x = w / 2 - pw / 2;
         int y = 12;
-        Hud.panel(ctx, x, y, pw, 48);
+        Hud.panel(ctx, x, y, pw, fight ? 52 : 48);
         // The phone icon shakes a little.
         int shake = (now / 60) % 4 == 0 ? 1 : 0;
         Hud.icon(ctx, "phone", x + 9 + shake, y + 8, Hud.DANGER);
@@ -273,7 +289,12 @@ public final class HackOverlay {
         ctx.drawText(font, source, x + 24, y + 18, intrusion.firewall() ? Hud.WARN : Hud.MUTED, false);
         float p = MathHelper.clamp((now - intrusion.startedAt()) / (intrusion.ticks() * 50f), 0, 1);
         Hud.bar(ctx, x + 24, y + 30, pw - 32, p, Hud.DANGER);
-        ctx.drawText(font, hint, x + 24, y + 36, Hud.DIM, false);
+        if (fight) {
+            boolean on = (now / 400) % 2 == 0;
+            Hud.keyHint(ctx, font, HackMode.keyName(), hint, x + 24, y + 36, on ? Hud.WARN : Hud.TEXT);
+        } else {
+            ctx.drawText(font, hint, x + 24, y + 36, Hud.DIM, false);
+        }
     }
 
     // ---- Your phone is about to blow --------------------------------------------------------------
@@ -287,7 +308,9 @@ public final class HackOverlay {
             long since = now - SpyClient.overheatEndedAt();
             if (since < 2_500 && client.currentScreen == null && SpyClient.overheatSaved()) {
                 float alpha = since > 2_000 ? (2_500 - since) / 500f : 1;
-                Hud.toast(ctx, font, w / 2, 12, "check", Hud.OWNED, Text.translatable("spytech.overheat.saved"), null, alpha);
+                boolean cooled = SpyClient.overheatDefused();
+                Hud.toast(ctx, font, w / 2, 12, cooled ? "shield" : "check", cooled ? Hud.WARN : Hud.OWNED,
+                        Text.translatable(cooled ? "spytech.overheat.defused" : "spytech.overheat.saved"), null, alpha);
             }
             return;
         }
@@ -295,7 +318,9 @@ public final class HackOverlay {
         float pulse = 0.5f + 0.3f * (float) Math.sin(now / 90.0);
         Hud.vignette(ctx, Hud.VIGNETTE_GLOW, w, h, Hud.alpha(0xFFF08030, pulse));
         Text title = Text.translatable("spytech.overheat.title");
-        Text detail = Text.translatable("spytech.overheat.detail", client.options.dropKey.getBoundKeyLocalizedText());
+        Text detail = SpyClient.canFightBack()
+                ? Text.translatable("spytech.overheat.detail_fight", client.options.dropKey.getBoundKeyLocalizedText(), HackMode.keyName())
+                : Text.translatable("spytech.overheat.detail", client.options.dropKey.getBoundKeyLocalizedText());
         String seconds = String.valueOf((int) Math.ceil(left / 1000.0));
         int pw = Math.max(font.getWidth(title) + 8 + font.getWidth(seconds), font.getWidth(detail)) + 24 + 16;
         int x = w / 2 - pw / 2;

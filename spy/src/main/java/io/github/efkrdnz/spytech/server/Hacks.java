@@ -43,6 +43,10 @@ public final class Hacks {
     /** A hack that is running. */
     public record Job(UUID hacker, String kind, String target, String action, @Nullable String via,
                       int started, int ticks, boolean firewall) {
+        /** The same hack, started {@code ticks} later: how a held hack stands still. */
+        Job later(int ticks) {
+            return new Job(hacker, kind, target, action, via, started + ticks, this.ticks, firewall);
+        }
     }
 
     private Hacks() {
@@ -112,6 +116,9 @@ public final class Hacks {
         if (target.owner().equals(hacker.getUuid())) {
             throw new SpyServer.Refused("yours");
         }
+        if (kind.equals(Targets.PLAYER) && Firewall.lockedOut(target.owner())) {
+            throw new SpyServer.Refused("firewall_lockout");
+        }
         Targets.Origin origin = Targets.origin(hacker, via);
         if (origin == null) {
             throw new SpyServer.Refused("no_access");
@@ -165,6 +172,32 @@ public final class Hacks {
         return jobs.get(hacker);
     }
 
+    /** The hack running on this player's phone, if any. */
+    @Nullable
+    public static Job jobOn(String player) {
+        for (Job job : jobs.values()) {
+            if (job.kind().equals(Targets.PLAYER) && job.target().equals(player)) {
+                return job;
+            }
+        }
+        return null;
+    }
+
+    /** The target's firewall won: the hacker is thrown out. */
+    static void block(MinecraftServer server, Job job) {
+        if (jobs.remove(job.hacker()) != null) {
+            fail(server, job, "firewall");
+        }
+    }
+
+    /** The target's firewall lost: the hack goes through on the next tick. */
+    static void rush(MinecraftServer server, Job job) {
+        if (jobs.containsKey(job.hacker())) {
+            jobs.put(job.hacker(), new Job(job.hacker(), job.kind(), job.target(), job.action(), job.via(),
+                    server.getTicks() - job.ticks(), job.ticks(), job.firewall()));
+        }
+    }
+
     public static void cancel(MinecraftServer server, UUID hacker) {
         Job job = jobs.remove(hacker);
         if (job != null) {
@@ -182,6 +215,8 @@ public final class Hacks {
                 if (problem != null) {
                     jobs.remove(job.hacker());
                     fail(server, job, problem);
+                } else if (Firewall.holds(job.hacker())) {
+                    jobs.put(job.hacker(), job.later(1));
                 } else if (now - job.started() >= job.ticks()) {
                     jobs.remove(job.hacker());
                     finish(server, job);
@@ -418,5 +453,6 @@ public final class Hacks {
         jams.clear();
         ringing.clear();
         Sabotage.reset();
+        Firewall.reset();
     }
 }

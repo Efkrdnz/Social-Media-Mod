@@ -4,7 +4,7 @@ A pixel-art phone for Minecraft (Fabric 1.21.1), with add-ons for social media, 
 
 - **BlockPhone** (`phone/`): camera, gallery, notes, maps with a coordinate saver, a real browser and an in-game web. Other mods can add apps.
 - **BlockTech** (`tech/`): hardware for the phone. Security cameras you watch live and turn from your phone, with motion alerts; printers that print your photos as maps and posters; and the MinePro action camera, for filming yourself or strapping to your pets.
-- **Spy Tech** (`spy/`): hacker tools on top of BlockTech. The **GhostNet** app and a GhostNet Chip let you bug other players' phones, see through their eyes, ring and track them, hijack and jam security cameras, tap pet MinePros and make printers print junk, or make any of them self-destruct. A Firewall Chip and a phone scan protect you. A Satellite Uplink calls in satellite strikes that blow craters in the map.
+- **Spy Tech** (`spy/`): hacker tools on top of BlockTech. The **GhostNet** app and a GhostNet Chip let you bug other players' phones, see through their eyes, ring and track them, hijack and jam security cameras, tap pet MinePros and make printers print junk, or make any of them self-destruct. A Firewall Chip, the Security scan and firewall mini-games protect you. A Satellite Uplink calls in satellite strikes that blow craters in the map.
 - **MaidLink** (`maid/`): an add-on for [Touhou Little Maid: Orihime](https://www.curseforge.com/minecraft/mc-mods/touhoulittlemaid-orihime). Text and call your maids from BlockSocial's Messages app, like players. They answer through an AI of your choice (Claude, Gemini, GPT or any OpenAI-compatible server) and know what they're carrying and what's around them.
 - **BlockSocial** (`social/`): Blockgram (share photos, like, comment), Messages (chat with players of your world) and BlockWeb (make little websites). Everything is saved in the world, no outside service.
 - **BlockBank** (`bank/`): a bank account in emeralds, ATMs, transfers between players, and paying villagers with your phone. A separate mod that needs BlockPhone (not BlockSocial).
@@ -161,7 +161,9 @@ BlockTech is a separate mod (`tech/`) that needs BlockPhone. It adds two blocks 
 
 The camera's new aim is saved on the block, so the head visibly turns in the world for everyone. A camera's settings (the gear icon) let you rename it and turn **motion alerts** on or off. With alerts on, your phone gets a notification when a monster or another player walks into its view, at most once every 30 seconds per camera. You show up on your own cameras like anyone else. Feeds work while you're within render distance of the camera; further away they show "No signal".
 
-**Printer** (paper over iron, redstone and iron). Use paper on it to load paper, and ink sacs or black dye to add ink (8 ink per item). In the **Print** app, pick a printer, a photo from the Gallery, and a size: 1×1, 2×1 or 2×2 maps. Then press Print. The phone converts the photo to map colours (with dithering) and shows a preview. The printer pushes out locked maps that you can hold or put in item frames; each piece is labelled, for example "Photo (top left)". Each map uses one paper and one ink, and creative players print for free.
+**Printer** (paper over iron, redstone and iron). Use paper on it to load paper, and ink sacs or black dye to add ink (8 ink per item). Open the **Print** app and tap the photo frame to choose a photo from the Gallery, then tap a size tile: 1×1, 2×1 or 2×2 maps. The phone converts the photo to map colours (with dithering) and shows the result in the frame. Below it, the printer card shows the printer's status (Ready, Low on paper, Needs ink, and so on) and paper and ink gauges that mark how much this print will use. If you own more than one printer, flip between them with the ‹ › arrows; the app picks a printer that's ready for you. Printers are found wherever they are, even when they're far away in unloaded chunks.
+
+The Print button stays pinned at the bottom of the screen. Press it and the phone plays a short printing animation, then tells you where your maps are waiting. The printer pushes out locked maps that you can hold or put in item frames; each piece is labelled, for example "Photo (top left)". Each map uses one paper and one ink, and creative players print for free.
 
 Only the person who placed a camera or printer sees it on their phone and can control it.
 
@@ -169,6 +171,8 @@ Only the person who placed a camera or printer sees it on their phone and can co
 ![Live feed from a wall camera](docs/images/blocktech/feed.png)
 ![Live feed from a ceiling camera](docs/images/blocktech/feed_ceiling.png)
 ![Print app](docs/images/blocktech/print_app.png)
+![Printing](docs/images/blocktech/print_printing.png)
+![Switching to a printer that is low on paper](docs/images/blocktech/print_printer.png)
 ![A printed 2×2 poster in item frames](docs/images/blocktech/poster.png)
 
 ### MinePro action camera
@@ -206,7 +210,7 @@ Spy Tech needs BlockTech. It adds two chips and a Satellite Uplink (Tools tab), 
 After the jailbreak, the chips and the uplink work as long as they're anywhere in your inventory:
 
 - **GhostNet Chip** (gold nuggets in the corners, redstone, an ender pearl in the middle) lets you hack. You need a second one after the jailbreak.
-- **Firewall Chip** (gold nuggets in the corners, copper ingots, a redstone torch in the middle) protects your phone. Hacks against you take 2.5 times longer, and the warning shows who is hacking you.
+- **Firewall Chip** (gold nuggets in the corners, copper ingots, a redstone torch in the middle) protects your phone. Hacks against you take 2.5 times longer, the warning shows who is hacking you, and you can fight back with a mini-game (see below).
 - **Satellite Uplink** (a daylight detector on top, diamonds either side of a GhostNet Chip, iron ingots and a block of redstone below) calls in satellite strikes.
 
 **Hack mode.** With a jailbroken phone, carry a GhostNet Chip and press **G**. The edges of the screen darken and GhostNet puts a small round marker over everything within 32 blocks that it can hack: other players' phones, security cameras, printers, and MinePros on pets. Look at one to pick it. A card next to it lists what you can do, and **1** to **4** choose an action. In hack mode the number keys don't change your hotbar slot. A hack takes a few seconds and fills a ring around the marker while it connects. It only works while you keep the target in sight and in range: walk away, or let a wall get in between, and the connection is lost.
@@ -222,11 +226,19 @@ Owners get a notification and a log entry when one of their devices is blown up 
 
 **Being hacked.** The moment someone starts hacking your phone, a card at the top of your screen says someone is getting into your phone and shows how far along they are, while the screen edges glow red. Get out of range or behind a wall to cut them off. Without a Firewall Chip the source is "unknown"; with one, you see the hacker's name. Bugs are silent once planted. In Security (or GhostNet), **Scan for bugs** finds and removes every bug in your phone, and the hacker is told their bug was found. With a Firewall Chip the result also says who planted them. Owners get a notification when one of their cameras is hijacked or jammed, their printer is hacked or their pet's MinePro is tapped. **Your phone** keeps a log of all of it.
 
+**Fighting back.** With a Firewall Chip you don't have to just watch. When someone is hacking your phone, or your phone starts to overheat, press **G** to fight back. Your phone drops into a green-screen firewall console and deals you one of three drills at random. While you play, the hack (or the countdown) stands still: the hacker sees their progress freeze and "Their firewall is fighting back!" on their card.
+
+- **Packet filter** (up to about 40 seconds; each packet waits 4.5 seconds at first, down to about 3 by the last): two ACL rules are in force, such as `DROP src 77.83.*.*` or `DROP data ~ "rm -rf /"`. Ten packets arrive one after another with their source, port, data and a hex dump; press **A** to allow or **D** to drop each one before its timer runs out. Watch for lookalikes (77.38 is not 77.83) and for traffic that would match a rule that isn't in force. Two wrong calls and you're breached.
+- **Trace cut** (about 14 seconds): a map of relay nodes between the intruder's SRC and YOU, with their planned route drawn in red. You have three block rules; click a node to compile one there. The intruder hops along every few moments and re-routes around your blocks, and a rule that finishes compiling on a node they already hold is wasted. Cut every route before they reach you.
+- **Port scan** (about 11 seconds): a radar sweeps round your phone's ports. Ports pop OPEN; click them to close them before the sweep arm reaches them, or that port gets exploited. Two exploits and you've lost.
+
+Win, and the hacker is thrown out ("Blocked") and nobody can hack your phone for 60 seconds; an overheating phone cools down instead. Lose, or walk away from the game, and the hack goes through at once, or your phone blows. The server replays your moves with the same rules, so a modified client can't fake a win. Practice any time with **Practice firewall** in GhostNet.
+
 **Satellite strikes.** Carry a Satellite Uplink, open GhostNet and tap **Open the map**. You get a top-down map of the land around you, drawn like a Minecraft map, with the phones you bugged on it. Drag to move it and scroll to zoom. Click to aim, set the blast size with **−** and **+** (3 to 12 blocks), and press **Fire**. A red ring appears on the ground and a beam comes down from the sky, with a beep that speeds up. Everyone within 32 blocks of the blast gets a warning with a countdown, and if they're inside it, how far they have to run. Six seconds later the strike lands. It vaporises everything in the circle, leaves a scorched crater with magma and fires around the edge, and does heavy damage to anyone still inside. Bedrock, obsidian and other blast-proof blocks survive. A strike reaches 160 blocks, needs an open sky (no signal in the Nether or the End), can't hit spawn protection, and the uplink then recharges for 10 minutes.
 
 **GhostNet app.** Shows your bugged phones (Eyes, Ring, Track and Remove for each), the cameras and MinePros you control and how long you have left, a bug scan, and the log.
 
-Server settings are in `config/spytech.json`: range, how long each hack takes, how long hijacks and jams last, the firewall slowdown, the scan cooldown, and `hackPlayers` (set to false to protect players' phones while still allowing device hacks). For strikes: `satelliteStrikes` (turn them off), `strikeBreaksBlocks` (false keeps the damage but leaves the world alone), `strikeRange`, `strikeMinRadius`, `strikeMaxRadius`, `strikeWarningSeconds`, `strikeCooldownMinutes` and `strikeDamage`. For self-destruct: `selfDestruct` and `overloadPhones` (turn them off), `overloadSeconds`, `fuseSeconds`, `phoneFuseSeconds`, `overloadPower`, `phoneBlastPower`, `mineProPower`, `overloadBreaksBlocks` and `stormPages`.
+Server settings are in `config/spytech.json`: range, how long each hack takes, how long hijacks and jams last, the firewall slowdown, the scan cooldown, and `hackPlayers` (set to false to protect players' phones while still allowing device hacks). For strikes: `satelliteStrikes` (turn them off), `strikeBreaksBlocks` (false keeps the damage but leaves the world alone), `strikeRange`, `strikeMinRadius`, `strikeMaxRadius`, `strikeWarningSeconds`, `strikeCooldownMinutes` and `strikeDamage`. For self-destruct: `selfDestruct` and `overloadPhones` (turn them off), `overloadSeconds`, `fuseSeconds`, `phoneFuseSeconds`, `overloadPower`, `phoneBlastPower`, `mineProPower`, `overloadBreaksBlocks` and `stormPages`. For fighting back: `firewallGames` (turn the mini-games off), `firewallLockoutSeconds`, and `firewallArcade` (also deal the three older arcade mini-games, Brick it up, Squash and Honeypot, which are kept but off by default).
 
 ![Hack mode](docs/images/spytech/hack_mode.png)
 ![Planting a bug](docs/images/spytech/breaching.png)
@@ -234,7 +246,12 @@ Server settings are in `config/spytech.json`: range, how long each hack takes, h
 ![A hijacked camera: hack what it sees](docs/images/spytech/hijacked_camera.png)
 ![Eyes: through a bugged player's eyes](docs/images/spytech/eyes.png)
 ![Tracking a bugged phone](docs/images/spytech/tracking.png)
-![Someone is hacking you](docs/images/spytech/intrusion.png)
+![Someone is hacking you: press G to fight back](docs/images/spytech/intrusion.png)
+![Packet filter](docs/images/spytech/firewall_filter.png)
+![Trace cut](docs/images/spytech/firewall_trace.png)
+![Port scan](docs/images/spytech/firewall_sweep.png)
+![Malware purged: an overheating phone saved](docs/images/spytech/firewall_won.png)
+![Breached](docs/images/spytech/firewall_lost.png)
 ![GhostNet app](docs/images/spytech/ghostnet_app.png)
 ![GhostNet: your phone's security](docs/images/spytech/ghostnet_security.png)
 ![A printer's hacks](docs/images/spytech/printer_options.png)

@@ -214,6 +214,16 @@ public class GhostNetScreen extends ScrollingAppScreen {
         }
         hit(scan.x(), scan.y(), scan.width(), scan.height(), this::startScan);
         y += 18;
+        if (firewall) {
+            PixelButton practice = new PixelButton(left + 8, y, width - 16, 14);
+            practice.draw(ctx, textRenderer, Text.translatable("spytech.app.practice"), 0xFF8A5A1E,
+                    hovered(practice.x(), practice.y(), practice.width(), practice.height(), mouseX, mouseY) ? mouseX : -1, mouseY);
+            hit(practice.x(), practice.y(), practice.width(), practice.height(), () -> {
+                PhoneSounds.click();
+                client.setScreen(FirewallScreen.practice(this, null));
+            });
+            y += 18;
+        }
         if (scanStartedAt > 0 && !scanning && scanResult == null) {
             finishScan();
         }
@@ -225,7 +235,7 @@ public class GhostNetScreen extends ScrollingAppScreen {
             y += drawWrapped(ctx, Text.translatable("spytech.app.log_empty"), left + 5, y, width - 10, MUTED) + 6;
         }
         for (LogLine line : log) {
-            boolean cleaned = line.kind().equals("bug_removed");
+            boolean cleaned = line.kind().equals("bug_removed") || line.kind().equals("blocked");
             if (line.kind().equals("phone_blown")) {
                 Hud.icon(ctx, "phone", left + 6, y, Hud.DANGER);
                 y += drawWrapped(ctx, describe(line), left + 19, y, width - 24, TEXT);
@@ -349,6 +359,7 @@ public class GhostNetScreen extends ScrollingAppScreen {
         return switch (line.kind()) {
             case "intrusion" -> Text.translatable("spytech.log.intrusion", who);
             case "bug_removed" -> Text.translatable("spytech.log.bug_removed", who);
+            case "blocked" -> Text.translatable("spytech.log.blocked", who);
             case "phone_blown" -> Text.translatable("spytech.log.phone_blown");
             default -> {
                 String[] parts = line.what().split("\\|", 2);
