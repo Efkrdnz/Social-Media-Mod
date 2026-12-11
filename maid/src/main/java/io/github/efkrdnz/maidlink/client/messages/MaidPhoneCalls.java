@@ -181,11 +181,14 @@ public final class MaidPhoneCalls implements PhoneCalls.Callee {
         if (chat.error != null) {
             return chat.error.getString();
         }
+        if (MaidVoice.listening(peer)) {
+            return Text.translatable("maidlink.voice.hearing").getString(); // You're talking: she hears you.
+        }
         long now = System.currentTimeMillis();
         boolean recent = now - chat.lastReplyAt <= SUBTITLE_MS || MaidVoice.speaking(peer);
         if (chat.lastReply.isEmpty() || !recent || chat.lastReplyAt < talkingSince || MaidVoice.preparing(peer)) {
             // Her last answer stays up while it's fresh; after that, show that she hears you.
-            if (MaidVoice.listening(peer)) {
+            if (MaidVoice.waitingForYou(peer)) {
                 return Text.translatable("maidlink.voice.listening").getString();
             }
             Text problem = MaidVoice.problem(peer);

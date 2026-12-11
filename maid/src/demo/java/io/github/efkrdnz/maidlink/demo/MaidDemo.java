@@ -9,7 +9,6 @@ import io.github.efkrdnz.maidlink.ai.AiSettings;
 import io.github.efkrdnz.blocksocial.client.call.CallScreen;
 import io.github.efkrdnz.blocksocial.client.call.Calls;
 import io.github.efkrdnz.maidlink.client.messages.MaidMessageScreen;
-import io.github.efkrdnz.maidlink.client.messages.MaidVoice;
 import io.github.efkrdnz.blocksocial.client.messages.MessagesScreen;
 import io.github.efkrdnz.blocksocial.client.messages.PlayerPickerScreen;
 import io.github.efkrdnz.maidlink.client.MaidEntry;
@@ -163,18 +162,13 @@ public class MaidDemo implements ClientModInitializer {
                 client.setScreen(new MaidMessageScreen(new MessagesScreen(null), entries.get("Mia")));
                 ((MaidMessageScreen) client.currentScreen).demoVoiceCall();
             }
-            case 1000 -> shot(client, "15_voice_call");
-            case 1005 -> {
-                short[] pcm = new short[16_000 * 2];
-                for (int i = 0; i < pcm.length; i++) {
-                    pcm[i] = (short) (6000 * Math.sin(i * 2 * Math.PI * 180 / 16_000));
-                }
-                MaidVoice.demoSaid(pcm);
+            // The made-up microphone talks for 1.5 s every 4.5 s: she hears it on her own.
+            case 985, 995, 1005, 1015, 1025, 1035, 1045, 1055, 1065, 1075 -> shot(client, "voice_" + tick);
+            case 1080 -> {
+                Calls.toggleMute(); // Muted: her answer stays up.
+                shot(client, "voice_1080");
             }
-            // Muted: she stops listening (the made-up voice never pauses), so her answer stays up.
-            case 1006 -> Calls.toggleMute();
-            case 1012 -> shot(client, "16_voice_hearing");
-            case 1080 -> shot(client, "17_voice_reply");
+            case 1088 -> shot(client, "voice_1088");
             case 1090 -> {
                 Calls.hangUp();
                 client.setScreen(new MaidMessageScreen(new MessagesScreen(null), entries.get("Mia")));

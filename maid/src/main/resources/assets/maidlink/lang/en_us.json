@@ -91,5 +91,6 @@
   "maidlink.voice.no_mic": "No microphone found: type to her instead.",
   "maidlink.voice.ears_failed": "She couldn't hear you: %s",
   "maidlink.voice.voice_failed": "Her voice didn't work: %s",
-  "maidlink.voice.listening": "Listening…"
+  "maidlink.voice.listening": "Listening… just talk",
+  "maidlink.voice.hearing": "Hearing you…"
 }

@@ -455,4 +455,44 @@ public class MaidGameTest implements FabricGameTest {
         ctx.assertTrue(last == SpeechGate.Event.DROPPED, "Short sound was " + last);
         ctx.complete();
     }
+
+    /** Feeds {@code level} from {@code from} to {@code to} ms; returns the first event other than NONE. */
+    private static SpeechGate.Event run(SpeechGate gate, float level, int from, int to) {
+        SpeechGate.Event first = SpeechGate.Event.NONE;
+        for (int t = from; t < to; t += 20) {
+            SpeechGate.Event e = gate.feed(level, t);
+            if (first == SpeechGate.Event.NONE) first = e;
+        }
+        return first;
+    }
+
+    @GameTest(templateName = EMPTY_STRUCTURE)
+    public void speechGateFitsTheRoom(TestContext ctx) {
+        // A quiet microphone in a quiet room: soft speech still counts.
+        SpeechGate quiet = new SpeechGate();
+        ctx.assertTrue(run(quiet, 0.002F, 0, 2000) == SpeechGate.Event.NONE, "Silence started speech");
+        ctx.assertTrue(run(quiet, 0.015F, 2000, 3500) == SpeechGate.Event.STARTED, "Soft speech not heard");
+        ctx.assertTrue(run(quiet, 0.002F, 3500, 5000) == SpeechGate.Event.ENDED, "Soft speech never ended");
+
+        // A loud fan: its hum is learned and ignored, and speech over it is still heard.
+        SpeechGate fan = new SpeechGate();
+        ctx.assertTrue(run(fan, 0.03F, 0, 4000) == SpeechGate.Event.NONE, "The fan counted as speech");
+        ctx.assertTrue(run(fan, 0.12F, 4000, 5500) == SpeechGate.Event.STARTED, "Speech over the fan not heard");
+        ctx.assertTrue(run(fan, 0.03F, 5500, 7000) == SpeechGate.Event.ENDED, "Speech over the fan never ended");
+
+        // A fan switched on mid-call: cut off once at 20 seconds, then learned as the room.
+        SpeechGate later = new SpeechGate();
+        run(later, 0.002F, 0, 1000);
+        ctx.assertTrue(run(later, 0.05F, 1000, 22_000) == SpeechGate.Event.STARTED, "Fan not noticed");
+        ctx.assertTrue(run(later, 0.05F, 22_000, 40_000) == SpeechGate.Event.NONE, "The fan kept counting as speech");
+        ctx.assertTrue(run(later, 0.2F, 40_000, 41_000) == SpeechGate.Event.STARTED, "Speech over the new fan not heard");
+
+        // Two clicks a while apart are not one long sound.
+        SpeechGate clicks = new SpeechGate();
+        run(clicks, 0.002F, 0, 1000);
+        clicks.feed(0.5F, 1000);
+        run(clicks, 0.002F, 1020, 1500);
+        ctx.assertTrue(clicks.feed(0.5F, 1500) == SpeechGate.Event.NONE, "Two clicks started speech");
+        ctx.complete();
+    }
 }
