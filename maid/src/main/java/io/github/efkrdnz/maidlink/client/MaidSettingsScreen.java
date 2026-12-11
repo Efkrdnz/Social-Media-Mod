@@ -7,6 +7,8 @@ import io.github.efkrdnz.maidlink.ai.AiClient;
 import io.github.efkrdnz.maidlink.ai.AiException;
 import io.github.efkrdnz.maidlink.ai.AiProvider;
 import io.github.efkrdnz.maidlink.ai.AiSettings;
+import io.github.efkrdnz.maidlink.ai.SpeechClient;
+import io.github.efkrdnz.blocksocial.client.voice.VoicePlayer;
 import java.util.List;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
@@ -31,6 +33,8 @@ public class MaidSettingsScreen extends AppScreen {
     private PixelButton listButton;
     private PixelButton bubblesButton;
     private PixelButton testButton;
+    private PixelButton speechButton;
+    private PixelButton voiceButton;
     @Nullable
     private Text result;
     private boolean resultGood;
@@ -95,6 +99,10 @@ public class MaidSettingsScreen extends AppScreen {
         }
         bubblesButton = new PixelButton(left, y, w, 13);
         y += 16;
+        speechButton = new PixelButton(left, y, w, 13);
+        y += 16;
+        voiceButton = new PixelButton(left, y, w, 13);
+        y += 16;
         testButton = new PixelButton(left, y, w, 13);
         y += 17;
         bottomY = y;
@@ -130,6 +138,18 @@ public class MaidSettingsScreen extends AppScreen {
         }
         bubblesButton.draw(ctx, textRenderer, Text.translatable(settings.bubbles ? "maidlink.settings.bubbles.on"
                 : "maidlink.settings.bubbles.off"), 0xFF3A3A48, mouseX, mouseY);
+        AiProvider speech = settings.speechProvider();
+        Text speechLabel = switch (settings.speech) {
+            case "off" -> Text.translatable("maidlink.settings.voice.off");
+            case "gemini", "openai" -> Text.translatable("maidlink.provider." + settings.speech);
+            default -> speech == null ? Text.translatable("maidlink.settings.voice.auto")
+                    : Text.translatable("maidlink.settings.voice.auto_is", Text.translatable("maidlink.provider." + speech.key()));
+        };
+        boolean speechOk = speech != null;
+        speechButton.draw(ctx, textRenderer, Text.translatable("maidlink.settings.voice", speechLabel),
+                speechOk ? 0xFF3A3A48 : 0xFF4A2A30, mouseX, mouseY);
+        voiceButton.draw(ctx, textRenderer, settings.voice.isEmpty() ? Text.translatable("maidlink.settings.her_voice.own")
+                : Text.translatable("maidlink.settings.her_voice", settings.voice), speechOk ? 0xFF3A3A48 : 0xFF2A2A34, mouseX, mouseY);
         testButton.draw(ctx, textRenderer, Text.translatable(testing ? "maidlink.settings.testing" : "maidlink.settings.test"),
                 MaidLinkClient.ACCENT, mouseX, mouseY);
         int y = bottomY;
@@ -178,6 +198,33 @@ public class MaidSettingsScreen extends AppScreen {
                 settings.save();
                 return true;
             }
+            if (speechButton.contains(mouseX, mouseY)) {
+                PhoneSounds.click();
+                java.util.List<String> modes = java.util.List.of("auto", "gemini", "openai", "off");
+                settings.speech = modes.get((Math.max(0, modes.indexOf(settings.speech)) + 1) % modes.size());
+                settings.voice = "";
+                result = speechHint();
+                resultGood = settings.speechProvider() != null;
+                settings.save();
+                return true;
+            }
+            if (voiceButton.contains(mouseX, mouseY)) {
+                AiProvider speech = settings.speechProvider();
+                if (speech != null) {
+                    PhoneSounds.click();
+                    java.util.List<String> voices = speech == AiProvider.GEMINI ? SpeechClient.GEMINI_VOICES : SpeechClient.OPENAI_VOICES;
+                    // Each her own, then each voice in turn.
+                    int at = voices.indexOf(settings.voice);
+                    settings.voice = at + 1 >= voices.size() ? "" : voices.get(at + 1);
+                    settings.save();
+                    result = settings.voice.isEmpty() ? Text.translatable("maidlink.settings.her_voice.own_hint") : null;
+                    resultGood = true;
+                    if (!settings.voice.isEmpty()) {
+                        preview(speech);
+                    }
+                }
+                return true;
+            }
             if (testButton.contains(mouseX, mouseY) && !testing) {
                 PhoneSounds.click();
                 test();
@@ -185,6 +232,43 @@ public class MaidSettingsScreen extends AppScreen {
             }
         }
         return super.mouseClicked(mouseX, mouseY, button);
+    }
+
+    /** What the voice setting does now: who hears you, or why nobody can. */
+    private Text speechHint() {
+        AiProvider speech = settings.speechProvider();
+        if (settings.speech.equals("off")) {
+            return Text.translatable("maidlink.settings.voice.hint_off");
+        }
+        if (speech == null) {
+            return Text.translatable("maidlink.settings.voice.hint_none");
+        }
+        return Text.translatable("maidlink.settings.voice.hint", Text.translatable("maidlink.provider." + speech.key()));
+    }
+
+    /** Says a line in the chosen voice, so you can hear it. */
+    private void preview(AiProvider speech) {
+        SpeechClient client = SpeechClient.of(settings);
+        if (client == null) {
+            return;
+        }
+        String voice = settings.voice;
+        result = Text.translatable("maidlink.settings.her_voice.loading", voice);
+        resultGood = true;
+        client.speak(Text.translatable("maidlink.settings.her_voice.sample").getString(), voice)
+                .whenComplete((pcm, error) -> this.client.execute(() -> {
+                    if (!voice.equals(settings.voice)) {
+                        return;
+                    }
+                    if (error != null) {
+                        AiException e = AiException.of(error);
+                        result = Text.translatable("maidlink.voice.voice_failed", Text.translatable("maidlink.error.ai." + e.code));
+                        resultGood = false;
+                        return;
+                    }
+                    result = Text.translatable("maidlink.settings.her_voice.playing", voice);
+                    VoicePlayer.play("maidlink:preview", pcm);
+                }));
     }
 
     /** Asks the model for one line, to show that the key and model work. */

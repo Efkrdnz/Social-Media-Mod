@@ -22,8 +22,9 @@ import org.jetbrains.annotations.Nullable;
 /**
  * Maids on the phone's calls: calling one from Messages is a call like any other, with the
  * same screen, bar and keys. She picks up after a couple of rings. On a video call she holds
- * her phone out like a player does, and its front camera is her picture. She can't hear you,
- * so you type, and her answers show as subtitles.
+ * her phone out like a player does, and its front camera is her picture. With a Gemini or
+ * OpenAI key she hears your microphone and answers out loud ({@link MaidVoice}); you can always
+ * type to her too, and her answers show as subtitles.
  */
 public final class MaidPhoneCalls implements PhoneCalls.Callee {
     /** Call ids of maids: this, then her UUID. */
@@ -109,14 +110,17 @@ public final class MaidPhoneCalls implements PhoneCalls.Callee {
             talking = peer;
             talkingSince = System.currentTimeMillis();
             PhoneCalls.answered(peer);
+            MaidVoice.start(peer, talkingSince);
             MaidChats.prompt(chat(peer), "(You picked up your master's "
                     + (VideoCall.isVideoCall() ? "video" : "phone")
                     + " call. Greet them in a sentence, in character.)", true);
         }
         if (talking != null && !PhoneCalls.inCallWith(talking)) {
             talking = null; // Ended some other way, such as leaving the world.
+            MaidVoice.stop();
         }
         if (talking != null && PhoneCalls.talkingWith(talking)) {
+            MaidVoice.tick(chat(talking));
             // Her phone's front camera is on while you talk, if she is close enough to be seen.
             Entity entity = maid(talking).onClient();
             if (entity != null) {
@@ -135,6 +139,7 @@ public final class MaidPhoneCalls implements PhoneCalls.Callee {
         }
         ringing = null;
         talking = null;
+        MaidVoice.stop();
     }
 
     @Override
@@ -149,6 +154,16 @@ public final class MaidPhoneCalls implements PhoneCalls.Callee {
     }
 
     @Override
+    public boolean hears(String peer) {
+        return MaidVoice.hears(peer);
+    }
+
+    @Override
+    public float level(String peer) {
+        return MaidVoice.level(peer);
+    }
+
+    @Override
     public void say(String peer, String text) {
         MaidSounds.sent();
         MaidChats.send(chat(peer), text, true);
@@ -156,7 +171,7 @@ public final class MaidPhoneCalls implements PhoneCalls.Callee {
 
     @Override
     public boolean thinking(String peer) {
-        return chat(peer).waiting;
+        return chat(peer).waiting || MaidVoice.transcribing(peer) || MaidVoice.preparing(peer);
     }
 
     @Nullable
@@ -167,8 +182,14 @@ public final class MaidPhoneCalls implements PhoneCalls.Callee {
             return chat.error.getString();
         }
         long now = System.currentTimeMillis();
-        if (chat.lastReply.isEmpty() || now - chat.lastReplyAt > SUBTITLE_MS || chat.lastReplyAt < talkingSince) {
-            return null;
+        boolean recent = now - chat.lastReplyAt <= SUBTITLE_MS || MaidVoice.speaking(peer);
+        if (chat.lastReply.isEmpty() || !recent || chat.lastReplyAt < talkingSince || MaidVoice.preparing(peer)) {
+            // Her last answer stays up while it's fresh; after that, show that she hears you.
+            if (MaidVoice.listening(peer)) {
+                return Text.translatable("maidlink.voice.listening").getString();
+            }
+            Text problem = MaidVoice.problem(peer);
+            return problem != null ? problem.getString() : null;
         }
         return chat.lastReply;
     }

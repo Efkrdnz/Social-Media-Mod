@@ -74,5 +74,22 @@
   "maidlink.error.ai.bad_response": "The AI's answer didn't make sense.",
   "maidlink.messages.tag": "Maid",
   "maidlink.messages.typing": "typing…",
-  "maidlink.messages.setup": "To text your maids, choose an AI and add its key first. Tap here, or open MaidLink's settings."
+  "maidlink.messages.setup": "To text your maids, choose an AI and add its key first. Tap here, or open MaidLink's settings.",
+  "maidlink.settings.voice": "Talk out loud: %s",
+  "maidlink.settings.voice.auto": "Auto",
+  "maidlink.settings.voice.auto_is": "%s",
+  "maidlink.settings.voice.off": "Off",
+  "maidlink.settings.voice.hint": "On calls she hears you and talks back, through %s. Each reply also costs a little speech credit.",
+  "maidlink.settings.voice.hint_none": "Talking out loud needs a Gemini or OpenAI key (Claude can't do voice). Add one, or keep typing on calls.",
+  "maidlink.settings.voice.hint_off": "Voice is off: on calls you type, and she answers in subtitles.",
+  "maidlink.settings.her_voice": "Her voice: %s",
+  "maidlink.settings.her_voice.own": "Her voice: her own",
+  "maidlink.settings.her_voice.own_hint": "Each maid gets a voice of her own.",
+  "maidlink.settings.her_voice.loading": "Getting %s's voice…",
+  "maidlink.settings.her_voice.playing": "This is %s.",
+  "maidlink.settings.her_voice.sample": "Welcome home, Master! Shall I put the kettle on?",
+  "maidlink.voice.no_mic": "No microphone found: type to her instead.",
+  "maidlink.voice.ears_failed": "She couldn't hear you: %s",
+  "maidlink.voice.voice_failed": "Her voice didn't work: %s",
+  "maidlink.voice.listening": "Listening…"
 }

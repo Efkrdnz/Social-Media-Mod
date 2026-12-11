@@ -45,8 +45,46 @@ final class FakeAi {
                 os.write(bytes);
             }
         });
+        // Speech: what you "said" is always the same question, and her voice is a hum in syllables.
+        server.createContext("/v1/models", exchange -> send(exchange, "application/json",
+                "{\"data\":[{\"id\":\"maid-demo\"},{\"id\":\"maid-demo-transcribe\"},{\"id\":\"maid-demo-tts\"}]}"
+                        .getBytes(StandardCharsets.UTF_8)));
+        server.createContext("/v1/audio/transcriptions", exchange -> {
+            exchange.getRequestBody().readAllBytes();
+            pause(500);
+            send(exchange, "application/json", "{\"text\":\"Mia, are you hungry? There's bread in the chest.\"}"
+                    .getBytes(StandardCharsets.UTF_8));
+        });
+        server.createContext("/v1/audio/speech", exchange -> {
+            exchange.getRequestBody().readAllBytes();
+            pause(600);
+            int n = 24_000 * 4;
+            byte[] pcm = new byte[n * 2];
+            for (int i = 0; i < n; i++) {
+                double syllable = Math.max(0, Math.sin(i * Math.PI / 4800.0));
+                short v = (short) (9000 * syllable * Math.sin(i * 2 * Math.PI * (260 + 40 * Math.sin(i / 9000.0)) / 24_000));
+                pcm[i * 2] = (byte) v;
+                pcm[i * 2 + 1] = (byte) (v >> 8);
+            }
+            send(exchange, "application/octet-stream", pcm);
+        });
         server.start();
         return server.getAddress().getPort();
+    }
+
+    private static void pause(long ms) {
+        try {
+            Thread.sleep(ms);
+        } catch (InterruptedException ignored) {
+        }
+    }
+
+    private static void send(com.sun.net.httpserver.HttpExchange exchange, String type, byte[] bytes) throws IOException {
+        exchange.getResponseHeaders().add("content-type", type);
+        exchange.sendResponseHeaders(200, bytes.length);
+        try (OutputStream os = exchange.getResponseBody()) {
+            os.write(bytes);
+        }
     }
 
     /** Takes the text after a label on one line of the status note. */
@@ -71,6 +109,9 @@ final class FakeAi {
             String biome = where.split(", ").length > 4 ? where.split(", ")[3].split("\\.")[0] : "out here";
             return "Master! You called! I'm in the " + biome.toLowerCase(Locale.ROOT) + " with my "
                     + line(status, "In your hands:").replaceAll(" \\(.*\\)", "").toLowerCase(Locale.ROOT) + ". What do you need?";
+        }
+        if (said.contains("hungry")) {
+            return "A little, Master! I'll fetch some bread from the chest. Thank you for thinking of me!";
         }
         if (said.contains("bag") || said.contains("carry")) {
             String bag = line(status, "Backpack");

@@ -64,6 +64,7 @@ public final class Calls {
     private static Text ended = Text.empty();
     @Nullable
     private static CallAudio audio;
+    private static boolean virtualMuted;
     private static boolean incomingShown;
     /** Hung up before the server gave the call its id: end it as soon as it does. */
     private static boolean cancelWhenPlaced;
@@ -294,7 +295,32 @@ public final class Calls {
     public static void toggleMute() {
         if (audio != null) {
             audio.setMuted(!audio.muted());
+        } else if (callee != null) {
+            virtualMuted = !virtualMuted;
         }
+    }
+
+    /** Whether you're muted: on a player call or one with a contact that hears you. */
+    public static boolean muted() {
+        return audio != null ? audio.muted() : virtualMuted;
+    }
+
+    /** Whether you muted yourself on a call with a contact that isn't a player. */
+    public static boolean virtualMuted() {
+        return audio == null && callee != null && virtualMuted;
+    }
+
+    /** Whether this call has a mute button: with a player, or a contact that hears you. */
+    public static boolean canMute() {
+        return audio != null || (callee != null && callee.hears(peer));
+    }
+
+    /** 0 to 1: how loud they are right now. */
+    public static float peerLevel() {
+        if (audio != null) {
+            return audio.peerLevel();
+        }
+        return callee != null && state == State.ACTIVE ? callee.level(peer) : 0;
     }
 
     private static void sendEnd() {
@@ -361,6 +387,7 @@ public final class Calls {
         state = State.ACTIVE;
         activeSince = Util.getMeasuringTimeMs();
         audio = callee == null ? new CallAudio() : null;
+        virtualMuted = false;
         note(SoundEvents.BLOCK_NOTE_BLOCK_BIT.value(), 18, 0.5F);
     }
 

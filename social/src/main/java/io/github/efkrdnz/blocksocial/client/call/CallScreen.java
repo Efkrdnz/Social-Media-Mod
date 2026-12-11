@@ -92,8 +92,16 @@ public class CallScreen extends PhoneScreen {
         super.close();
     }
 
-    /** What they last said, over the typing line; and dots while they think of an answer. */
-    private void drawSubtitles(DrawContext ctx, int bottom) {
+    /** The subtitle on screen, and since when, to page through a long one. */
+    private static String subtitleShown = "";
+    private static long subtitleSince;
+    private static final long PAGE_MS = 2600;
+
+    /**
+     * What they last said, over the typing line, at most {@code maxLines} lines at a time (a
+     * longer one shows a page at a time, as subtitles do); and dots while they think.
+     */
+    private void drawSubtitles(DrawContext ctx, int bottom, int maxLines) {
         PhoneCalls.Callee callee = Calls.callee();
         if (callee == null || Calls.state() != Calls.State.ACTIVE) {
             return;
@@ -116,8 +124,16 @@ public class CallScreen extends PhoneScreen {
             return;
         }
         java.util.List<OrderedText> lines = textRenderer.wrapLines(Text.literal(said), frame.screenWidth() - 10);
-        if (lines.size() > 4) {
-            lines = lines.subList(lines.size() - 4, lines.size());
+        long now = Util.getMeasuringTimeMs();
+        if (!said.equals(subtitleShown)) {
+            subtitleShown = said;
+            subtitleSince = now;
+        }
+        int per = Math.max(1, maxLines);
+        if (lines.size() > per) {
+            int pages = (lines.size() + per - 1) / per;
+            int page = (int) Math.min(pages - 1, (now - subtitleSince) / PAGE_MS);
+            lines = lines.subList(page * per, Math.min(lines.size(), page * per + per));
         }
         int y = bottom - lines.size() * 10;
         ctx.fill(left + 2, y - 2, right - 2, bottom, 0xA0000000);
@@ -161,8 +177,8 @@ public class CallScreen extends PhoneScreen {
 
         // The face, with rings that pulse while they talk.
         int face = 32;
-        int fy = top + 26;
-        float talking = audio != null ? audio.peerLevel() : 0;
+        int fy = top + (input != null ? 12 : 26); // Typed calls need room for subtitles.
+        float talking = Calls.peerLevel();
         if (state == Calls.State.INCOMING || state == Calls.State.RINGING) {
             talking = (float) (0.5 + 0.5 * Math.sin(Util.getMeasuringTimeMs() / 180.0));
         }
@@ -194,6 +210,9 @@ public class CallScreen extends PhoneScreen {
             if (audio.noSpeaker()) {
                 centered(ctx, Text.translatable("call.blocksocial.no_speaker"), y, 0xFFE0B050);
             }
+        } else if (Calls.virtualMuted() && state == Calls.State.ACTIVE) {
+            y += 4;
+            y += centered(ctx, Text.translatable("call.blocksocial.muted_short"), y, 0xFFE0B050);
         }
 
         // The buttons.
@@ -201,7 +220,8 @@ public class CallScreen extends PhoneScreen {
         int third = width / 4;
         if (input != null) {
             placeInput(by - RADIUS - 17);
-            drawSubtitles(ctx, by - RADIUS - 20);
+            int subtitleBottom = by - RADIUS - 20;
+            drawSubtitles(ctx, subtitleBottom, Math.min(3, (subtitleBottom - y - 4) / 10));
         }
         switch (state) {
             case INCOMING -> {
@@ -209,15 +229,16 @@ public class CallScreen extends PhoneScreen {
                 button(ctx, cx + third, by, GREEN, false, Text.translatable("call.blocksocial.answer"), Calls::answer, mouseX, mouseY);
             }
             case CALLING, RINGING, ACTIVE -> {
-                boolean muted = audio != null && audio.muted();
-                if (state == Calls.State.ACTIVE && input != null) {
+                boolean muted = Calls.muted();
+                if (state == Calls.State.ACTIVE && input != null && !Calls.canMute()) {
                     // They can't hear you anyway: no mute.
                     button(ctx, cx - third, by, GREY, false, Text.translatable("call.blocksocial.camera"), VideoCall::toggleCamera, mouseX, mouseY);
                     drawCamera(ctx, cx - third, by, TEXT, false);
                     button(ctx, cx + third, by, RED, true, Text.translatable("call.blocksocial.end"), Calls::hangUp, mouseX, mouseY);
                 } else if (state == Calls.State.ACTIVE) {
+                    // "Mute" either way: lit up while on, as on a real phone ("Unmute" crowds "Video").
                     button(ctx, cx - third, by, muted ? 0xFFE8E8F0 : GREY, false,
-                            Text.translatable(muted ? "call.blocksocial.unmute" : "call.blocksocial.mute"), Calls::toggleMute, mouseX, mouseY);
+                            Text.translatable("call.blocksocial.mute"), Calls::toggleMute, mouseX, mouseY);
                     drawMic(ctx, cx - third, by - 4, muted ? 0xFF202028 : TEXT, muted);
                     button(ctx, cx, by, GREY, false, Text.translatable("call.blocksocial.camera"), VideoCall::toggleCamera, mouseX, mouseY);
                     drawCamera(ctx, cx, by, TEXT, false);
@@ -294,7 +315,7 @@ public class CallScreen extends PhoneScreen {
         int textLeft = left + 18;
         ctx.drawText(textRenderer, Calls.name(), textLeft, y, TEXT, true);
         ctx.drawText(textRenderer, status, textLeft, y + 10, state == Calls.State.ENDED ? 0xFFE08080 : 0xFFD0F0D8, true);
-        if (audio != null && audio.muted()) {
+        if (Calls.muted() && Calls.canMute()) {
             ctx.drawText(textRenderer, Text.translatable("call.blocksocial.muted_short"), textLeft, y + 20, 0xFFE0B050, true);
         }
 
@@ -313,7 +334,7 @@ public class CallScreen extends PhoneScreen {
         if (input != null && state == Calls.State.ACTIVE) {
             placeInput(by - 29);
             ctx.fill(left, by - 31, right, by - 15, 0x80000000);
-            drawSubtitles(ctx, by - 33);
+            drawSubtitles(ctx, by - 33, 3);
         }
         ctx.fill(left, by - 15, right, bottom, 0x80000000);
         switch (state) {
@@ -323,7 +344,7 @@ public class CallScreen extends PhoneScreen {
                 drawCamera(ctx, cx + width / 4 + 9, by - 9, TEXT, false);
             }
             case ACTIVE -> {
-                if (input != null) {
+                if (!Calls.canMute()) {
                     // They can't hear you: camera, flip and hang up.
                     int step = width / 3;
                     int x0 = cx - step;
@@ -337,7 +358,7 @@ public class CallScreen extends PhoneScreen {
                 }
                 int step = width / 4;
                 int x0 = cx - step * 3 / 2;
-                boolean muted = audio != null && audio.muted();
+                boolean muted = Calls.muted();
                 button(ctx, x0, by, muted ? 0xFFE8E8F0 : GREY, false, null, Calls::toggleMute, mouseX, mouseY);
                 drawMic(ctx, x0, by - 4, muted ? 0xFF202028 : TEXT, muted);
                 boolean camera = VideoCall.cameraOn();

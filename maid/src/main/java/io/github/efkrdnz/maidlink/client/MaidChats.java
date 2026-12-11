@@ -8,6 +8,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import io.github.efkrdnz.blockphone.client.api.PhoneNotifications;
 import io.github.efkrdnz.maidlink.MaidLink;
+import io.github.efkrdnz.maidlink.client.messages.MaidVoice;
 import io.github.efkrdnz.maidlink.ai.AiClient;
 import io.github.efkrdnz.maidlink.ai.AiException;
 import io.github.efkrdnz.maidlink.ai.AiProvider;
@@ -128,7 +129,11 @@ public final class MaidChats {
             }
             String owner = client.player == null ? "" : client.player.getGameProfile().getName();
             String persona = snapshot.has("persona") ? snapshot.get("persona").getAsString() : "";
-            String system = MaidBrain.system(c.name, owner, persona, video);
+            MaidBrain.Channel channel = !video ? MaidBrain.Channel.TEXT
+                    : io.github.efkrdnz.blocksocial.client.call.VideoCall.isVideoCall()
+                    ? (MaidVoice.available() ? MaidBrain.Channel.VIDEO_SPOKEN : MaidBrain.Channel.VIDEO_TYPED)
+                    : (MaidVoice.available() ? MaidBrain.Channel.CALL_SPOKEN : MaidBrain.Channel.CALL_TYPED);
+            String system = MaidBrain.system(c.name, owner, persona, channel);
             String status = MaidBrain.status(snapshot, System.currentTimeMillis());
             List<AiClient.Turn> turns = turns(c, status);
             withModel(settings).thenCompose(ai -> ai.chat(system, turns)).whenComplete((reply, aiError) -> client.execute(() -> {
@@ -186,14 +191,16 @@ public final class MaidChats {
         add(c, new Line(false, text, System.currentTimeMillis(), false, false));
         c.lastReply = text;
         c.lastReplyAt = System.currentTimeMillis();
-        MaidSounds.message();
+        boolean onCall = io.github.efkrdnz.maidlink.client.messages.MaidPhoneCalls.onCallWith(c.maidId);
+        if (!onCall) {
+            MaidSounds.message(); // On a call you hear her, or see her subtitles.
+        }
         if (!c.maidId.equals(viewing)) {
             c.unread++;
             PhoneNotifications.post(MaidLinkClient.notificationApp(), Text.literal(c.name), Text.literal(text));
         }
         boolean live = snapshot.has("live") && snapshot.get("live").getAsBoolean();
         // On a video call the subtitles already show it; a bubble would sit right over the lens.
-        boolean onCall = io.github.efkrdnz.maidlink.client.messages.MaidPhoneCalls.onCallWith(c.maidId);
         if (live && AiSettings.get().bubbles && !onCall) {
             JsonObject args = new JsonObject();
             args.addProperty("maid", c.maidId);

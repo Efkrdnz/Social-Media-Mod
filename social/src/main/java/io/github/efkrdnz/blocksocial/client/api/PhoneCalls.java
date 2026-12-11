@@ -52,6 +52,19 @@ public final class PhoneCalls {
             return false;
         }
 
+        /**
+         * True if they hear your microphone (their own way: nothing is sent to the server). The
+         * call screen then has a mute button, as on a call with a player; see {@link PhoneCalls#muted()}.
+         */
+        default boolean hears(String peer) {
+            return false;
+        }
+
+        /** 0 to 1: how loud they are right now, for the rings round their face. */
+        default float level(String peer) {
+            return 0;
+        }
+
         /** You typed {@code text} during the call. */
         default void say(String peer, String text) {
         }
@@ -112,6 +125,11 @@ public final class PhoneCalls {
     /** Whether a call with {@code peer} is on (dialling, ringing or talking). */
     public static boolean inCallWith(String peer) {
         return Calls.busy() && Calls.peer().equals(peer);
+    }
+
+    /** Whether you muted yourself on the call with a contact who {@link Callee#hears hears} you. */
+    public static boolean muted() {
+        return Calls.virtualMuted();
     }
 
     /** Whether the call with {@code peer} has been answered. */

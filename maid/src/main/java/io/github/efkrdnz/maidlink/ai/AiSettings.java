@@ -27,6 +27,15 @@ public final class AiSettings {
     private final Map<AiProvider, String> bases = new EnumMap<>(AiProvider.class);
     /** Show the maid's replies over her head in the world, for everyone near her. */
     public boolean bubbles = true;
+    /**
+     * Who hears you and speaks for her on calls: "auto" (the chat's provider if it can, else
+     * Gemini or OpenAI, whichever has a key), "gemini", "openai" or "off" (type only).
+     */
+    public String speech = "auto";
+    /** Her voice; empty gives each maid one of her own. */
+    public String voice = "";
+    private final Map<AiProvider, String> listenModels = new EnumMap<>(AiProvider.class);
+    private final Map<AiProvider, String> speakModels = new EnumMap<>(AiProvider.class);
 
     private static AiSettings current;
 
@@ -69,6 +78,43 @@ public final class AiSettings {
         bases.put(p, base.strip());
     }
 
+    /** The model that writes down what you say; empty picks one. */
+    public String listenModel(AiProvider p) {
+        return listenModels.getOrDefault(p, "");
+    }
+
+    /** The model that speaks her replies; empty picks one. */
+    public String speakModel(AiProvider p) {
+        return speakModels.getOrDefault(p, "");
+    }
+
+    /** Whether {@code p} can be asked anything: a key, or for OpenAI-compatible a server of your own. */
+    private boolean usable(AiProvider p) {
+        return !key(p).isBlank() || p.keyOptional() && !base(p).equals(p.defaultBase);
+    }
+
+    /** Who hears you and speaks for her, or null if nobody can (or voice is off). */
+    @org.jetbrains.annotations.Nullable
+    public AiProvider speechProvider() {
+        switch (speech) {
+            case "off" -> {
+                return null;
+            }
+            case "gemini" -> {
+                return usable(AiProvider.GEMINI) ? AiProvider.GEMINI : null;
+            }
+            case "openai" -> {
+                return usable(AiProvider.OPENAI) ? AiProvider.OPENAI : null;
+            }
+            default -> {
+                if (provider != AiProvider.ANTHROPIC && usable(provider)) {
+                    return provider;
+                }
+                return usable(AiProvider.GEMINI) ? AiProvider.GEMINI : usable(AiProvider.OPENAI) ? AiProvider.OPENAI : null;
+            }
+        }
+    }
+
     /** Whether the chosen provider has what it needs to be asked something. */
     public boolean ready() {
         return provider.keyOptional() ? !base(provider).isBlank() : !key(provider).isBlank();
@@ -87,6 +133,12 @@ public final class AiSettings {
             if (json.has("bubbles")) {
                 settings.bubbles = json.get("bubbles").getAsBoolean();
             }
+            if (json.has("speech")) {
+                settings.speech = json.get("speech").getAsString();
+            }
+            if (json.has("voice")) {
+                settings.voice = json.get("voice").getAsString().strip();
+            }
             for (AiProvider p : AiProvider.values()) {
                 if (json.has(p.key()) && json.get(p.key()).isJsonObject()) {
                     JsonObject o = json.getAsJsonObject(p.key());
@@ -98,6 +150,12 @@ public final class AiSettings {
                     }
                     if (o.has("base")) {
                         settings.setBase(p, o.get("base").getAsString());
+                    }
+                    if (o.has("listenModel")) {
+                        settings.listenModels.put(p, o.get("listenModel").getAsString().strip());
+                    }
+                    if (o.has("speakModel")) {
+                        settings.speakModels.put(p, o.get("speakModel").getAsString().strip());
                     }
                 }
             }
@@ -115,11 +173,17 @@ public final class AiSettings {
         JsonObject json = new JsonObject();
         json.addProperty("provider", provider.key());
         json.addProperty("bubbles", bubbles);
+        json.addProperty("speech", speech);
+        json.addProperty("voice", voice);
         for (AiProvider p : AiProvider.values()) {
             JsonObject o = new JsonObject();
             o.addProperty("key", key(p));
             o.addProperty("model", models.getOrDefault(p, ""));
             o.addProperty("base", bases.getOrDefault(p, ""));
+            if (p != AiProvider.ANTHROPIC) {
+                o.addProperty("listenModel", listenModel(p));
+                o.addProperty("speakModel", speakModel(p));
+            }
             json.add(p.key(), o);
         }
         try {

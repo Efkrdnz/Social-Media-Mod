@@ -32,7 +32,7 @@ public final class AiClient {
     /** Lets a Claude reply that a safety check stops be finished by another model instead. */
     static final String ANTHROPIC_FALLBACK_BETA = "server-side-fallback-2026-07-01";
 
-    private static final HttpClient HTTP = HttpClient.newBuilder()
+    static final HttpClient HTTP = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(15))
             .proxy(ProxySelector.getDefault())
             .followRedirects(HttpClient.Redirect.NORMAL)
@@ -248,7 +248,7 @@ public final class AiClient {
 
     // ---- Answers -----------------------------------------------------------------------
 
-    private CompletableFuture<JsonObject> send(HttpRequest request) {
+    static CompletableFuture<JsonObject> send(HttpRequest request) {
         return HTTP.sendAsync(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8))
                 .handle((response, error) -> {
                     if (error != null) {
@@ -279,7 +279,7 @@ public final class AiClient {
                 });
     }
 
-    private static String errorMessage(JsonObject json, String body) {
+    static String errorMessage(JsonObject json, String body) {
         try {
             JsonElement error = json.get("error");
             if (error != null && error.isJsonObject() && error.getAsJsonObject().has("message")) {

@@ -218,4 +218,9 @@ public class MaidMessageScreen extends SocialScreen {
     public void demoCall() {
         call(true);
     }
+
+    /** For the demo: a call without video. */
+    public void demoVoiceCall() {
+        call(false);
+    }
 }

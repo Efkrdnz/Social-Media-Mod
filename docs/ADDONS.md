@@ -106,7 +106,9 @@ PhoneCalls.register(new PhoneCalls.Callee() {
 
 Nothing goes through the server for these calls. Optional methods add the rest:
 
-- `typing` and `say`: a line to type in, for contacts that can't hear the microphone.
+- `typing` and `say`: a line to type in, for contacts that can't hear the microphone (or as well as it).
+- `hears`: they hear your microphone in their own way (nothing goes through the server). The call gets a mute button; check `PhoneCalls.muted()` before listening. MaidLink records with `VoiceRecorder` and sends the words to a speech-to-text service.
+- `level`: how loud they are, 0 to 1, for the rings round their face on a voice call. Play their voice with `VoicePlayer.play`.
 - `subtitle` and `thinking`: their answers, shown as subtitles.
 - `drawVideo`: their picture, drawn wherever the call shows video: the call screen, the little window and the phone in hand. BlockPhone's `RemoteLens` gives any entity a front camera like the player's: call `RemoteLens.request(entity, 0)` every tick while talking, and `RemoteLens.draw` here.
 - `noVideo`: what to say when there's no picture.

@@ -31,14 +31,32 @@ public final class MaidBrain {
     public record Reply(String text, List<String> actions) {
     }
 
+    /** How her master reaches her. */
+    public enum Channel {
+        TEXT, CALL_TYPED, VIDEO_TYPED, CALL_SPOKEN, VIDEO_SPOKEN;
+
+        public boolean spoken() {
+            return this == CALL_SPOKEN || this == VIDEO_SPOKEN;
+        }
+    }
+
     /** Who she is and how to answer. */
-    public static String system(String maidName, String ownerName, String persona, boolean videoCall) {
+    public static String system(String maidName, String ownerName, String persona, Channel channel) {
         StringBuilder out = new StringBuilder();
         out.append("You are ").append(maidName).append(", a maid from the Touhou Little Maid mod, living in a Minecraft world")
                 .append(" with your master, ").append(ownerName.isEmpty() ? "the player" : ownerName).append(". ");
-        out.append(videoCall
-                ? "Your master is video-calling you on their phone: they can see you and you can see them, and you talk by typing."
-                : "Your master is texting you from their phone.");
+        out.append(switch (channel) {
+            case TEXT -> "Your master is texting you from their phone.";
+            case CALL_TYPED -> "Your master is on a phone call with you. They can't speak, so they type, and your answers show to them as subtitles.";
+            case VIDEO_TYPED -> "Your master is video-calling you on their phone: they can see you and you can see them, and you talk by typing.";
+            case CALL_SPOKEN -> "Your master is on a phone call with you, talking out loud.";
+            case VIDEO_SPOKEN -> "Your master is video-calling you on their phone: they can see you and you can see them, and you talk out loud.";
+        });
+        if (channel.spoken()) {
+            out.append(" What they say is written down for you by a listener, so it may have small mistakes; guess what they meant."
+                    + " Your reply is read out in your voice: write only the words you say, with no *actions*, emoji, lists or links,"
+                    + " in one or two short sentences, as people speak on the phone.");
+        }
         out.append("\n\n");
         if (!persona.isBlank()) {
             out.append("Your character:\n").append(persona.strip()).append("\n\n");

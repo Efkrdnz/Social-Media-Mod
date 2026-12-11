@@ -9,6 +9,7 @@ import io.github.efkrdnz.maidlink.ai.AiSettings;
 import io.github.efkrdnz.blocksocial.client.call.CallScreen;
 import io.github.efkrdnz.blocksocial.client.call.Calls;
 import io.github.efkrdnz.maidlink.client.messages.MaidMessageScreen;
+import io.github.efkrdnz.maidlink.client.messages.MaidVoice;
 import io.github.efkrdnz.blocksocial.client.messages.MessagesScreen;
 import io.github.efkrdnz.blocksocial.client.messages.PlayerPickerScreen;
 import io.github.efkrdnz.maidlink.client.MaidEntry;
@@ -93,6 +94,8 @@ public class MaidDemo implements ClientModInitializer {
         switch (tick) {
             case 30 -> {
                 client.player.getInventory().selectedSlot = 1;
+                // No microphone here: the recorder makes up a voice instead.
+                System.setProperty("blockphone.video.fakeMic", "true");
                 client.getTutorialManager().setStep(net.minecraft.client.tutorial.TutorialStep.NONE);
                 try {
                     AiSettings settings = AiSettings.get();
@@ -154,7 +157,30 @@ public class MaidDemo implements ClientModInitializer {
                 ((MaidMessageScreen) client.currentScreen).demoCall();
             }
             case 905 -> shot(client, "13_no_video");
-            case 910 -> {
+            // A voice call: she hears you and answers out loud.
+            case 906 -> {
+                Calls.hangUp();
+                client.setScreen(new MaidMessageScreen(new MessagesScreen(null), entries.get("Mia")));
+                ((MaidMessageScreen) client.currentScreen).demoVoiceCall();
+            }
+            case 1000 -> shot(client, "15_voice_call");
+            case 1005 -> {
+                short[] pcm = new short[16_000 * 2];
+                for (int i = 0; i < pcm.length; i++) {
+                    pcm[i] = (short) (6000 * Math.sin(i * 2 * Math.PI * 180 / 16_000));
+                }
+                MaidVoice.demoSaid(pcm);
+            }
+            // Muted: she stops listening (the made-up voice never pauses), so her answer stays up.
+            case 1006 -> Calls.toggleMute();
+            case 1012 -> shot(client, "16_voice_hearing");
+            case 1080 -> shot(client, "17_voice_reply");
+            case 1090 -> {
+                Calls.hangUp();
+                client.setScreen(new MaidMessageScreen(new MessagesScreen(null), entries.get("Mia")));
+            }
+            case 1105 -> shot(client, "18_voice_chat");
+            case 1110 -> {
                 Calls.hangUp();
                 client.setScreen(null);
                 AiSettings settings = AiSettings.get();
@@ -162,8 +188,8 @@ public class MaidDemo implements ClientModInitializer {
                 settings.setKey(AiProvider.ANTHROPIC, "sk-ant-demo-key-not-real-7f3a");
                 client.setScreen(new MaidSettingsScreen(null));
             }
-            case 935 -> shot(client, "14_settings");
-            case 945 -> {
+            case 1135 -> shot(client, "14_settings");
+            case 1145 -> {
                 client.setScreen(null);
                 AiSettings settings = AiSettings.get();
                 settings.setKey(AiProvider.ANTHROPIC, "");

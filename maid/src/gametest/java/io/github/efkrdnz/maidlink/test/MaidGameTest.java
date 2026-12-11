@@ -12,6 +12,8 @@ import io.github.efkrdnz.maidlink.ai.AiClient;
 import io.github.efkrdnz.maidlink.ai.AiException;
 import io.github.efkrdnz.maidlink.ai.AiProvider;
 import io.github.efkrdnz.maidlink.ai.MaidBrain;
+import io.github.efkrdnz.maidlink.ai.SpeechClient;
+import io.github.efkrdnz.maidlink.ai.SpeechGate;
 import io.github.efkrdnz.maidlink.server.MaidServer;
 import java.io.IOException;
 import java.io.OutputStream;
@@ -178,6 +180,10 @@ public class MaidGameTest implements FabricGameTest {
     }
 
     private static Fake fake(int status, String reply) throws IOException {
+        return fake(status, reply.getBytes(StandardCharsets.UTF_8), "application/json");
+    }
+
+    private static Fake fake(int status, byte[] reply, String type) throws IOException {
         HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         AtomicReference<String> body = new AtomicReference<>("");
         AtomicReference<String> path = new AtomicReference<>("");
@@ -189,8 +195,8 @@ public class MaidGameTest implements FabricGameTest {
             if (k == null) k = exchange.getRequestHeaders().getFirst("x-goog-api-key");
             if (k == null) k = exchange.getRequestHeaders().getFirst("authorization");
             key.set(k == null ? "" : k);
-            byte[] bytes = reply.getBytes(StandardCharsets.UTF_8);
-            exchange.getResponseHeaders().add("content-type", "application/json");
+            byte[] bytes = reply;
+            exchange.getResponseHeaders().add("content-type", type);
             exchange.sendResponseHeaders(status, bytes.length);
             try (OutputStream out = exchange.getResponseBody()) {
                 out.write(bytes);
@@ -280,6 +286,173 @@ public class MaidGameTest implements FabricGameTest {
                 "Picked the wrong model");
         ctx.assertTrue(AiClient.pick(AiProvider.ANTHROPIC, List.of("claude-haiku-5-5", "claude-opus-5-5")).equals("claude-opus-5-5"),
                 "Picked the wrong Claude");
+        ctx.complete();
+    }
+
+    // ---- Talking out loud: speech to text and text to speech ----------------------
+
+    /** A short tone, as 16 kHz sound. */
+    private static short[] tone(int samples) {
+        short[] pcm = new short[samples];
+        for (int i = 0; i < samples; i++) {
+            pcm[i] = (short) (8000 * Math.sin(i * 2 * Math.PI * 440 / 16000));
+        }
+        return pcm;
+    }
+
+    @GameTest(templateName = EMPTY_STRUCTURE)
+    public void geminiSpeech(TestContext ctx) throws Exception {
+        // Listening: the recording goes as a WAV inside the request, and the words come back as text.
+        Fake ears = fake(200, "{\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"Where are you?\"}]}}]}");
+        String heard;
+        try {
+            heard = new SpeechClient(AiProvider.GEMINI, "test-key", ears.base(), "gemini-flash-latest", "", "")
+                    .transcribe(tone(8000)).get(10, TimeUnit.SECONDS);
+        } finally {
+            ears.server().stop(0);
+        }
+        ctx.assertTrue(heard.equals("Where are you?"), "Heard: " + heard);
+        ctx.assertTrue(ears.lastPath().get().endsWith("/models/gemini-flash-latest:generateContent"), "Path was " + ears.lastPath().get());
+        JsonObject body = JsonParser.parseString(ears.lastBody().get()).getAsJsonObject();
+        JsonObject inline = body.getAsJsonArray("contents").get(0).getAsJsonObject().getAsJsonArray("parts").get(1)
+                .getAsJsonObject().getAsJsonObject("inlineData");
+        ctx.assertTrue(inline.get("mimeType").getAsString().equals("audio/wav"), "Not sent as WAV");
+        byte[] wav = java.util.Base64.getDecoder().decode(inline.get("data").getAsString());
+        ctx.assertTrue(wav.length == 44 + 16000 && new String(wav, 0, 4, StandardCharsets.US_ASCII).equals("RIFF"),
+                "Bad WAV: " + wav.length + " bytes");
+
+        // Speaking: 24 kHz sound in base64 comes back as 16 kHz.
+        byte[] raw = new byte[2400 * 2];
+        for (int i = 0; i < 2400; i++) {
+            short v = (short) (i * 10);
+            raw[i * 2] = (byte) v;
+            raw[i * 2 + 1] = (byte) (v >> 8);
+        }
+        Fake voice = fake(200, "{\"candidates\":[{\"content\":{\"parts\":[{\"inlineData\":{\"mimeType\":"
+                + "\"audio/L16;codec=pcm;rate=24000\",\"data\":\"" + java.util.Base64.getEncoder().encodeToString(raw) + "\"}}]}}]}");
+        short[] said;
+        try {
+            said = new SpeechClient(AiProvider.GEMINI, "test-key", voice.base(), "", "gemini-2.5-flash-preview-tts", "")
+                    .speak("Right here, Master!", "Leda").get(10, TimeUnit.SECONDS);
+        } finally {
+            voice.server().stop(0);
+        }
+        ctx.assertTrue(said.length == 1600, "Expected 1600 samples at 16 kHz, got " + said.length);
+        ctx.assertTrue(Math.abs(said[800] - 12000) <= 20, "Resampled wrong: " + said[800]);
+        JsonObject asked = JsonParser.parseString(voice.lastBody().get()).getAsJsonObject().getAsJsonObject("generationConfig");
+        ctx.assertTrue(asked.getAsJsonArray("responseModalities").get(0).getAsString().equals("AUDIO"), "Audio not asked for");
+        ctx.assertTrue(asked.getAsJsonObject("speechConfig").getAsJsonObject("voiceConfig").getAsJsonObject("prebuiltVoiceConfig")
+                .get("voiceName").getAsString().equals("Leda"), "Voice missing");
+        ctx.assertTrue(voice.lastBody().get().contains("Right here, Master!"), "Line to say missing");
+        ctx.complete();
+    }
+
+    @GameTest(templateName = EMPTY_STRUCTURE)
+    public void openAiSpeech(TestContext ctx) throws Exception {
+        Fake ears = fake(200, "{\"text\":\" Sit down, please. \"}");
+        String heard;
+        try {
+            heard = new SpeechClient(AiProvider.OPENAI, "test-key", ears.base(), "gpt-4o-mini-transcribe", "", "")
+                    .transcribe(tone(4000)).get(10, TimeUnit.SECONDS);
+        } finally {
+            ears.server().stop(0);
+        }
+        ctx.assertTrue(heard.equals("Sit down, please."), "Heard: " + heard);
+        ctx.assertTrue(ears.lastPath().get().endsWith("/audio/transcriptions"), "Path was " + ears.lastPath().get());
+        ctx.assertTrue(ears.lastKey().get().equals("Bearer test-key"), "Bearer missing");
+        String form = ears.lastBody().get();
+        ctx.assertTrue(form.contains("name=\"model\"\r\n\r\ngpt-4o-mini-transcribe") && form.contains("filename=\"speech.wav\""),
+                "Form was wrong");
+
+        Fake voice = fake(200, new byte[4800], "application/octet-stream");
+        short[] said;
+        try {
+            said = new SpeechClient(AiProvider.OPENAI, "test-key", voice.base(), "", "gpt-4o-mini-tts", "")
+                    .speak("Yes, Master.", "nova").get(10, TimeUnit.SECONDS);
+        } finally {
+            voice.server().stop(0);
+        }
+        ctx.assertTrue(said.length == 1600, "Expected 1600 samples, got " + said.length);
+        JsonObject body = JsonParser.parseString(voice.lastBody().get()).getAsJsonObject();
+        ctx.assertTrue(voice.lastPath().get().endsWith("/audio/speech"), "Path was " + voice.lastPath().get());
+        ctx.assertTrue(body.get("response_format").getAsString().equals("pcm") && body.get("voice").getAsString().equals("nova")
+                && body.has("instructions"), "Speech request was " + body);
+
+        String code;
+        try {
+            Fake broke = fake(401, "{\"error\":{\"message\":\"Incorrect API key\"}}");
+            try {
+                new SpeechClient(AiProvider.OPENAI, "bad", broke.base(), "", "tts-1", "").speak("Hi", "nova").get(10, TimeUnit.SECONDS);
+                code = "none";
+            } finally {
+                broke.server().stop(0);
+            }
+        } catch (Exception e) {
+            code = AiException.of(e).code;
+        }
+        ctx.assertTrue(code.equals("bad_key"), "401 code was " + code);
+        ctx.complete();
+    }
+
+    @GameTest(templateName = EMPTY_STRUCTURE)
+    public void speechModelsAndText(TestContext ctx) {
+        List<String> gemini = List.of("gemini-2.5-flash", "gemini-2.5-flash-preview-tts", "gemini-2.5-pro-preview-tts",
+                "gemini-2.5-flash-lite", "gemini-2.5-flash-native-audio-dialog", "text-embedding-004");
+        ctx.assertTrue(SpeechClient.pick(AiProvider.GEMINI, true, gemini).equals("gemini-2.5-flash-preview-tts"), "Gemini voice model");
+        ctx.assertTrue(SpeechClient.pick(AiProvider.GEMINI, false, gemini).equals("gemini-2.5-flash"), "Gemini ears model");
+        List<String> openai = List.of("gpt-5-mini", "whisper-1", "gpt-4o-mini-transcribe", "tts-1", "gpt-4o-mini-tts");
+        ctx.assertTrue(SpeechClient.pick(AiProvider.OPENAI, true, openai).equals("gpt-4o-mini-tts"), "OpenAI voice model");
+        ctx.assertTrue(SpeechClient.pick(AiProvider.OPENAI, false, openai).equals("gpt-4o-mini-transcribe"), "OpenAI ears model");
+        ctx.assertTrue(SpeechClient.pick(AiProvider.OPENAI, true, List.of("llama-3")).isEmpty(), "No voice model to pick");
+
+        ctx.assertTrue(SpeechClient.sayable("*bows* Welcome home, Master! ♡").equals("Welcome home, Master!"),
+                "Sayable: " + SpeechClient.sayable("*bows* Welcome home, Master! ♡"));
+        ctx.assertTrue(SpeechClient.sayable("*giggles*").isEmpty(), "Only an action: nothing to say");
+        ctx.assertTrue(SpeechClient.cleanTranscript("[silence]").isEmpty(), "Silence kept");
+        ctx.assertTrue(SpeechClient.cleanTranscript("\"Hello there\"").equals("Hello there"), "Quotes kept");
+
+        SpeechClient voices = new SpeechClient(AiProvider.GEMINI, "k", "", "", "", "");
+        ctx.assertTrue(voices.voiceFor("abc").equals(voices.voiceFor("abc")) && SpeechClient.GEMINI_VOICES.contains(voices.voiceFor("abc")),
+                "Each maid keeps her voice");
+        ctx.assertTrue(new SpeechClient(AiProvider.OPENAI, "k", "", "", "", "shimmer").voiceFor("abc").equals("shimmer"), "Chosen voice");
+        ctx.complete();
+    }
+
+    @GameTest(templateName = EMPTY_STRUCTURE)
+    public void speechGateTakesTurns(TestContext ctx) {
+        SpeechGate gate = new SpeechGate();
+        // Room noise: nothing.
+        for (int t = 0; t < 3000; t += 50) {
+            ctx.assertTrue(gate.feed(0.02F, t) == SpeechGate.Event.NONE, "Noise started speech at " + t);
+        }
+        // A click: loud for one moment only.
+        ctx.assertTrue(gate.feed(0.5F, 3000) == SpeechGate.Event.NONE, "A click is not speech");
+        gate.feed(0.02F, 3050);
+        // Two seconds of talking, with a short breath in the middle, then quiet.
+        SpeechGate.Event started = SpeechGate.Event.NONE;
+        SpeechGate.Event ended = SpeechGate.Event.NONE;
+        int endedAt = -1;
+        for (int t = 4000; t < 8000; t += 50) {
+            float level = t < 5000 ? 0.3F : t < 5400 ? 0.01F : t < 6000 ? 0.25F : 0.01F;
+            SpeechGate.Event e = gate.feed(level, t);
+            if (e == SpeechGate.Event.STARTED) started = e;
+            if (e == SpeechGate.Event.ENDED && endedAt < 0) {
+                ended = e;
+                endedAt = t;
+            }
+        }
+        ctx.assertTrue(started == SpeechGate.Event.STARTED, "Speech never started");
+        ctx.assertTrue(ended == SpeechGate.Event.ENDED, "Speech never ended");
+        ctx.assertTrue(endedAt >= 6800 && endedAt <= 7000, "Ended at " + endedAt + ", the breath must not end it");
+        ctx.assertTrue(gate.from() == 3700 && gate.to() >= 5900 && gate.to() <= 6300, "Kept " + gate.from() + " to " + gate.to());
+
+        // Half a second of "um": too short, dropped.
+        SpeechGate.Event last = SpeechGate.Event.NONE;
+        for (int t = 9000; t < 11000; t += 50) {
+            SpeechGate.Event e = gate.feed(t < 9300 ? 0.3F : 0.01F, t);
+            if (e != SpeechGate.Event.NONE && e != SpeechGate.Event.STARTED) last = e;
+        }
+        ctx.assertTrue(last == SpeechGate.Event.DROPPED, "Short sound was " + last);
         ctx.complete();
     }
 }
