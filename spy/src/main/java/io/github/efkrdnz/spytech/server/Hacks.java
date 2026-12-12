@@ -152,7 +152,9 @@ public final class Hacks {
         started.addProperty("action", action);
         started.addProperty("ticks", ticks);
         started.addProperty("firewall", firewall);
+        started.addProperty("via", via != null);
         send(hacker, "hack_start", started);
+        showAim(hacker, job, target);
         if (kind.equals(Targets.PLAYER)) {
             // The phone notices something is wrong; with a firewall it also sees who.
             ServerPlayerEntity victim = SpyServer.player(server, target.owner());
@@ -219,7 +221,14 @@ public final class Hacks {
                     jobs.put(job.hacker(), job.later(1));
                 } else if (now - job.started() >= job.ticks()) {
                     jobs.remove(job.hacker());
+                    hideAim(server, job);
                     finish(server, job);
+                } else if ((now - job.started()) % AIM_EVERY == 0) {
+                    ServerPlayerEntity hacker = SpyServer.player(server, job.hacker());
+                    Targets.Target target = Targets.find(server, job.kind(), job.target());
+                    if (hacker != null && target != null) {
+                        showAim(hacker, job, target);
+                    }
                 }
             }
         }
@@ -276,7 +285,47 @@ public final class Hacks {
         endIntrusion(server, job);
     }
 
+    /** How often (ticks) players nearby are told where a hacker points their phone. */
+    private static final int AIM_EVERY = 10;
+    /** How far away a hacker can be seen pointing their phone. */
+    private static final double AIM_SEEN = 64;
+
+    /**
+     * Tells players nearby that {@code hacker} is pointing their phone at the target, so they
+     * see the arm and the data stream. Not when the hack goes through a hijacked camera.
+     */
+    private static void showAim(ServerPlayerEntity hacker, Job job, Targets.Target target) {
+        if (job.via() != null || target.world() != hacker.getServerWorld()) {
+            return;
+        }
+        JsonObject aim = new JsonObject();
+        aim.addProperty("e", hacker.getId());
+        aim.addProperty("x", target.point().x);
+        aim.addProperty("y", target.point().y);
+        aim.addProperty("z", target.point().z);
+        for (ServerPlayerEntity other : hacker.getServerWorld().getPlayers()) {
+            if (other != hacker && other.squaredDistanceTo(hacker) < AIM_SEEN * AIM_SEEN) {
+                send(other, "aim", aim);
+            }
+        }
+    }
+
+    private static void hideAim(MinecraftServer server, Job job) {
+        ServerPlayerEntity hacker = SpyServer.player(server, job.hacker());
+        if (hacker == null || job.via() != null) {
+            return;
+        }
+        JsonObject end = new JsonObject();
+        end.addProperty("e", hacker.getId());
+        for (ServerPlayerEntity other : hacker.getServerWorld().getPlayers()) {
+            if (other != hacker && other.squaredDistanceTo(hacker) < AIM_SEEN * AIM_SEEN * 2) {
+                send(other, "aim_end", end);
+            }
+        }
+    }
+
     private static void endIntrusion(MinecraftServer server, Job job) {
+        hideAim(server, job);
         if (job.kind().equals(Targets.PLAYER)) {
             send(SpyServer.player(server, UUID.fromString(job.target())), "intrusion_end", new JsonObject());
         }

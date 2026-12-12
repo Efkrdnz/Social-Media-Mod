@@ -453,9 +453,21 @@ public final class HandheldPhone {
         return screen;
     }
 
+    /** True while an add-on paints the phone's screen because you're pointing it at something. */
+    private static boolean aimPainted;
+
+    static boolean aimPainted() {
+        return aimPainted;
+    }
+
     private static void paint(DrawContext ctx) {
         int w = HandheldScreenTexture.WIDTH;
         int h = HandheldScreenTexture.HEIGHT;
+        MinecraftClient client = MinecraftClient.getInstance();
+        aimPainted = client.player != null && io.github.efkrdnz.blockphone.client.api.PhoneAim.paintScreen(client.player, ctx, w, h);
+        if (aimPainted) {
+            return;
+        }
         if (view != null && view.screenImage() != null) {
             ctx.fill(0, 0, w, h, 0xFF000000);
             return; // Drawn straight onto the phone, at its own resolution.

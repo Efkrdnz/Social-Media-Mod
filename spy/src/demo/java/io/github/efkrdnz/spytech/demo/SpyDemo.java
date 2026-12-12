@@ -123,9 +123,17 @@ public class SpyDemo implements ClientModInitializer {
             case 110 -> shot(client, "1_world");
             case 115 -> HackMode.toggle();
             case 150 -> shot(client, "2_hack_mode");
+            // Phone in hand for the hack: you point it at her.
+            case 151 -> client.player.getInventory().selectedSlot = 0;
             case 155 -> act(client, "player", "bug");
-            case 195 -> shot(client, "3_breaching");
+            case 185 -> shot(client, "3_breaching");
+            case 188 -> client.options.setPerspective(net.minecraft.client.option.Perspective.THIRD_PERSON_BACK);
+            case 200 -> shot(client, "3b_breaching_third_person");
+            case 202 -> client.options.setPerspective(net.minecraft.client.option.Perspective.THIRD_PERSON_FRONT);
+            case 208 -> shot(client, "3c_breaching_front");
+            case 212 -> client.options.setPerspective(net.minecraft.client.option.Perspective.FIRST_PERSON);
             case 238 -> shot(client, "4_access_granted");
+            case 242 -> client.player.getInventory().selectedSlot = 1;
             // The camera on Alex's wall.
             case 270 -> server.execute(() -> look(server, self, Vec3d.ofCenter(cameraPos)));
             case 300 -> shot(client, "5_camera_menu");

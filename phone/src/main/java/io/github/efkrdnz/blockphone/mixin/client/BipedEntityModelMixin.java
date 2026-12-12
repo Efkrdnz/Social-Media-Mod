@@ -17,8 +17,11 @@ public abstract class BipedEntityModelMixin {
                                       float headYaw, float headPitch, CallbackInfo ci) {
         if (SelfieCamera.isSelfieTaker(entity)) {
             SelfieCamera.pose((BipedEntityModel<?>) (Object) this, entity);
-        } else if (OtherPhones.isUp(entity)) {
+            return;
+        }
+        if (OtherPhones.isUp(entity)) {
             OtherPhones.pose((BipedEntityModel<?>) (Object) this, entity);
         }
+        OtherPhones.aim((BipedEntityModel<?>) (Object) this, entity);
     }
 }

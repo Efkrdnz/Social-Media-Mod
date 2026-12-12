@@ -48,6 +48,11 @@ public final class HackMode {
     private static long jobStartedAt;
     private static int jobTicks;
     private static boolean jobFirewall;
+    /** The hack goes through a hijacked camera: you aren't pointing your phone at anything. */
+    private static boolean jobVia;
+    /** The target of the hack being run, as last seen. */
+    @Nullable
+    private static SpyTarget jobTarget;
     /** The target is fighting back: the hack stands still at {@link #heldAt}. */
     private static boolean jobHeld;
     private static float heldAt;
@@ -111,6 +116,23 @@ public final class HackMode {
 
     public static boolean jobHeld() {
         return jobHeld;
+    }
+
+    public static boolean jobVia() {
+        return jobVia;
+    }
+
+    /** The target of the hack being run, or null. Kept up to date while it's in the scan. */
+    @Nullable
+    public static SpyTarget jobTarget() {
+        if (jobId == null) {
+            return null;
+        }
+        SpyTarget now = target(jobId);
+        if (now != null) {
+            jobTarget = now;
+        }
+        return jobTarget;
     }
 
     /** The target started (or stopped) fighting back. */
@@ -291,6 +313,7 @@ public final class HackMode {
     public static void act(SpyTarget target, Action action, @Nullable String via) {
         MinecraftClient client = MinecraftClient.getInstance();
         if (action.hack()) {
+            jobTarget = target;
             JsonObject args = new JsonObject();
             args.addProperty("kind", target.kind());
             args.addProperty("id", target.id());
@@ -351,7 +374,9 @@ public final class HackMode {
         jobAction = json.get("action").getAsString();
         jobTicks = json.get("ticks").getAsInt();
         jobFirewall = json.get("firewall").getAsBoolean();
+        jobVia = json.has("via") && json.get("via").getAsBoolean();
         jobStartedAt = System.currentTimeMillis();
+        HackFx.started();
         jobHeld = false;
         MinecraftClient.getInstance().getSoundManager().play(
                 PositionedSoundInstance.master(SoundEvents.BLOCK_NOTE_BLOCK_BIT.value(), 0.8f, 0.5f));
@@ -359,6 +384,7 @@ public final class HackMode {
 
     static void done(JsonObject json) {
         jobId = null;
+        HackFx.ended(true);
         jobHeld = false;
         String action = json.get("action").getAsString();
         SpyTarget target = SpyTarget.of(json.getAsJsonObject("target"));
@@ -389,6 +415,7 @@ public final class HackMode {
 
     static void failed(JsonObject json) {
         jobId = null;
+        HackFx.ended(false);
         jobHeld = false;
         String reason = json.get("reason").getAsString();
         MinecraftClient.getInstance().getSoundManager().play(

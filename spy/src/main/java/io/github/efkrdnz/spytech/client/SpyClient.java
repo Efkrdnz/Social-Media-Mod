@@ -212,6 +212,8 @@ public final class SpyClient {
             case "hack_done" -> HackMode.done(json);
             case "hack_failed" -> HackMode.failed(json);
             case "hack_hold" -> HackMode.held(json.get("held").getAsBoolean());
+            case "aim" -> HackFx.othersAim(json);
+            case "aim_end" -> HackFx.othersStop(json.get("e").getAsInt());
             case "duel_end" -> {
                 if (client.currentScreen instanceof FirewallFight screen && screen.live()) {
                     screen.serverEnded(json.get("won").getAsBoolean(), json.get("reason").getAsString());

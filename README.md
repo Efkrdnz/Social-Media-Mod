@@ -215,6 +215,8 @@ After the jailbreak, the chips and the uplink work as long as they're anywhere i
 
 **Hack mode.** With a jailbroken phone, carry a GhostNet Chip and press **G**. The edges of the screen darken and GhostNet puts a small round marker over everything within 32 blocks that it can hack: other players' phones, security cameras, printers, and MinePros on pets. Look at one to pick it. A card next to it lists what you can do, and **1** to **4** choose an action. In hack mode the number keys don't change your hotbar slot. A hack takes a few seconds and fills a ring around the marker while it connects. It only works while you keep the target in sight and in range: walk away, or let a wall get in between, and the connection is lost.
 
+While a hack runs, green code rains down the edges of your view (amber through a firewall, red while the target fights back), leaving the middle clear to aim. If you hold your phone, you lower it and point it at the target. Its screen becomes a terminal with the hack's progress, and a stream of green specks runs from the phone to the target. Players nearby see it too: your arm reaches out with the phone towards what you're hacking, with the same green stream. When the hack ends, the rain flares up green if it worked and red if it didn't. A hack through a hijacked camera has no gesture, since you aren't pointing at anything.
+
 | Target | Hack | Then |
 | --- | --- | --- |
 | A player's phone | **Plant bug** (4 s) | **Eyes**: watch live through their eyes, and **R** films it. **Ring**: their phone rings out loud for everyone nearby to hear. **Track**: a marker shows where they are, through walls, and points the way when they're off screen. **Self-destruct** (5 s): the phone overheats. Its owner gets a 4-second warning to throw it away (**Q**). If it's still in their pocket, it blows up on them; if they dropped it, it blows up where it landed; if they stashed it in a chest, it dies quietly. A blown-up phone loses every bug in it. **Remove bug** is in the app. |
@@ -241,7 +243,8 @@ Win, and the hacker is thrown out ("Blocked") and nobody can hack your phone for
 Server settings are in `config/spytech.json`: range, how long each hack takes, how long hijacks and jams last, the firewall slowdown, the scan cooldown, and `hackPlayers` (set to false to protect players' phones while still allowing device hacks). For strikes: `satelliteStrikes` (turn them off), `strikeBreaksBlocks` (false keeps the damage but leaves the world alone), `strikeRange`, `strikeMinRadius`, `strikeMaxRadius`, `strikeWarningSeconds`, `strikeCooldownMinutes` and `strikeDamage`. For self-destruct: `selfDestruct` and `overloadPhones` (turn them off), `overloadSeconds`, `fuseSeconds`, `phoneFuseSeconds`, `overloadPower`, `phoneBlastPower`, `mineProPower`, `overloadBreaksBlocks` and `stormPages`. For fighting back: `firewallGames` (turn the mini-games off), `firewallLockoutSeconds`, and `firewallArcade` (also deal the three older arcade mini-games, Brick it up, Squash and Honeypot, which are kept but off by default).
 
 ![Hack mode](docs/images/spytech/hack_mode.png)
-![Planting a bug](docs/images/spytech/breaching.png)
+![Planting a bug: the phone points at her, code rains down the edges](docs/images/spytech/breaching.png)
+![What others see: the arm reaching out with the phone](docs/images/spytech/hacker_seen.png)
 ![Access granted](docs/images/spytech/access_granted.png)
 ![A hijacked camera: hack what it sees](docs/images/spytech/hijacked_camera.png)
 ![Eyes: through a bugged player's eyes](docs/images/spytech/eyes.png)

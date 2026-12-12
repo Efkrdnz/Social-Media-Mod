@@ -10,6 +10,10 @@ import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.util.Arm;
 import net.minecraft.util.Hand;
+import net.minecraft.util.math.MathHelper;
+import net.minecraft.util.math.Vec3d;
+import net.minecraft.client.MinecraftClient;
+import io.github.efkrdnz.blockphone.client.api.PhoneAim;
 
 /** Other players with their phone up at the face: drawn with the arm holding it raised. */
 public final class OtherPhones {
@@ -43,6 +47,31 @@ public final class OtherPhones {
     public static boolean isUp(LivingEntity entity) {
         return entity instanceof PlayerEntity player && UP.contains(player.getId())
                 && (player.getMainHandStack().isOf(PhoneItems.PHONE) || player.getOffHandStack().isOf(PhoneItems.PHONE));
+    }
+
+    /**
+     * Points the arm holding the phone at what {@link PhoneAim} says they point it at: reaching
+     * out straight towards it, from wherever the arm was.
+     */
+    public static void aim(BipedEntityModel<?> model, LivingEntity entity) {
+        if (!(entity instanceof PlayerEntity player)) {
+            return;
+        }
+        float tickDelta = MinecraftClient.getInstance().getRenderTickCounter().getTickDelta(true);
+        float amount = PhoneAim.amount(player, tickDelta);
+        Vec3d point = amount > 0 ? PhoneAim.point(player) : null;
+        if (point == null) {
+            return;
+        }
+        float[] rel = PhoneAim.relative(player, point, tickDelta, true);
+        float yaw = MathHelper.clamp(rel[0], -60.0F, 60.0F) * MathHelper.RADIANS_PER_DEGREE;
+        float pitch = MathHelper.clamp(rel[1], -50.0F, 60.0F) * MathHelper.RADIANS_PER_DEGREE;
+        Arm arm = HandheldPhone.activeHand(player) == Hand.MAIN_HAND ? player.getMainArm() : player.getMainArm().getOpposite();
+        var part = arm == Arm.RIGHT ? model.rightArm : model.leftArm;
+        // Straight out is a quarter turn up from hanging; then up or down, left or right, to the point.
+        part.pitch = MathHelper.lerp(amount, part.pitch, -MathHelper.HALF_PI + pitch);
+        part.yaw = MathHelper.lerp(amount, part.yaw, yaw);
+        part.roll = MathHelper.lerp(amount, part.roll, 0.0F);
     }
 
     /** Raises the arm holding the phone in front of the chest, and tilts the head down to look at it. */

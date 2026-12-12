@@ -30,6 +30,7 @@ public class BlockPhoneClient implements ClientModInitializer {
         Flashlight.init();
         HandheldPhone.init();
         io.github.efkrdnz.blockphone.client.handheld.OtherPhones.init();
+        io.github.efkrdnz.blockphone.client.api.PhoneAim.init();
         ClientChunkEvents.CHUNK_LOAD.register((world, chunk) -> MapTerrain.chunkLoaded(world, chunk.getPos()));
         ClientTickEvents.END_CLIENT_TICK.register(MapTerrain::tick);
         ClientTickEvents.END_CLIENT_TICK.register(client -> io.github.efkrdnz.blockphone.client.api.PhoneRingtones.tick());

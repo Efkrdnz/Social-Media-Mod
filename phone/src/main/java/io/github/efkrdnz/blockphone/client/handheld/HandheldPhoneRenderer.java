@@ -18,6 +18,8 @@ import net.minecraft.util.Arm;
 import net.minecraft.util.Hand;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.MathHelper;
+import net.minecraft.util.math.Vec3d;
+import io.github.efkrdnz.blockphone.client.api.PhoneAim;
 import net.minecraft.util.math.RotationAxis;
 import org.joml.Matrix4f;
 
@@ -79,6 +81,26 @@ public final class HandheldPhoneRenderer {
         float pitch = MathHelper.lerp(raise, -28.0F, -4.0F) + swing * -30.0F;
         float yaw = side * MathHelper.lerp(turn, MathHelper.lerp(raise, -12.0F, -14.0F), -6.0F);
         float roll = side * MathHelper.lerp(turn, MathHelper.lerp(raise, -6.0F, -2.0F), 0.0F);
+        // Pointing it at something: the arm reaches out and down, the phone's top towards the point.
+        float aim = active ? PhoneAim.amount(player, tickDelta) * keep * (1 - turn) : 0.0F;
+        Vec3d aimPoint = aim > 0 ? PhoneAim.point(player) : null;
+        if (aimPoint != null) {
+            float[] rel = PhoneAim.relative(player, aimPoint, tickDelta, false);
+            float relYaw = MathHelper.clamp(rel[0], -35.0F, 35.0F) * MathHelper.RADIANS_PER_DEGREE;
+            float relPitch = MathHelper.clamp(rel[1], -30.0F, 30.0F) * MathHelper.RADIANS_PER_DEGREE;
+            // Busy thumbs: a small, quick tremble while it works.
+            float time = (player.age + tickDelta) * 0.9F;
+            float tap = MathHelper.sin(time * 2.3F) * MathHelper.sin(time * 0.7F) * 0.004F;
+            float ax = side * 0.3F + MathHelper.sin(relYaw) * 0.35F;
+            float ay = -0.3F - MathHelper.sin(relPitch) * 0.3F + tap;
+            float az = -0.78F;
+            x = MathHelper.lerp(aim, x, ax);
+            y = MathHelper.lerp(aim, y, ay);
+            z = MathHelper.lerp(aim, z, az);
+            pitch = MathHelper.lerp(aim, pitch, -48.0F + relPitch * MathHelper.DEGREES_PER_RADIAN * 0.5F);
+            yaw = MathHelper.lerp(aim, yaw, -relYaw * MathHelper.DEGREES_PER_RADIAN * 0.8F);
+            roll = MathHelper.lerp(aim, roll, side * -4.0F);
+        }
         if (lift > 0) {
             float[] up = liftedCenter();
             x = MathHelper.lerp(lift, x, up[0]);
@@ -107,7 +129,7 @@ public final class HandheldPhoneRenderer {
 
         drawBody(matrices, consumers.getBuffer(RenderLayer.getEntityCutoutNoCull(BODY)), light, bodyW, bodyH);
         drawScreen(matrices, consumers.getBuffer(RenderLayer.getText(HandheldScreenTexture.ID)));
-        ScreenImage image = active ? HandheldPhone.screenImage() : null;
+        ScreenImage image = active && !HandheldPhone.aimPainted() ? HandheldPhone.screenImage() : null;
         if (image != null) {
             VertexConsumer vc = consumers.getBuffer(RenderLayer.getText(image.texture()));
             if (HandheldPhone.isLandscape()) {

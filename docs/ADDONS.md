@@ -112,3 +112,17 @@ Nothing goes through the server for these calls. Optional methods add the rest:
 - `subtitle` and `thinking`: their answers, shown as subtitles.
 - `drawVideo`: their picture, drawn wherever the call shows video: the call screen, the little window and the phone in hand. BlockPhone's `RemoteLens` gives any entity a front camera like the player's: call `RemoteLens.request(entity, 0)` every tick while talking, and `RemoteLens.draw` here.
 - `noVideo`: what to say when there's no picture.
+
+## Pointing the phone at something
+
+`PhoneAim` (BlockPhone, client) makes a player point the phone in their hand at a spot in the world: in first person the phone is held out low towards it, and on the player model the arm reaches out to it, for anyone watching. Register an aimer that says who points where; the pose eases in and out by itself. It can also paint the screen of the phone in your hand while you point:
+
+```java
+PhoneAim.register(new PhoneAim.Aimer() {
+    public Vec3d aim(PlayerEntity player) { return pointingAt(player); }   // null: not pointing
+    public boolean paintScreen(DrawContext ctx, int w, int h) { ... return true; } // optional
+});
+```
+
+Only players holding a phone point it. For other players, the aimer runs on each watcher's game, so send them what they need (Spy Tech sends where a hacker is pointing every half second).
+

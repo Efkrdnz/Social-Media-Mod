@@ -12,6 +12,7 @@ public class SpyTechClient implements ClientModInitializer {
         Projection.register();
         HackMode.register();
         HackOverlay.register();
+        HackFx.register();
         // GhostNet joins the phone's home screen through Minephone's app API.
         PhoneApps.builder(SpyClient.APP, Text.translatable("app.spytech.ghostnet"),
                         SpyTech.id("textures/gui/app/ghostnet.png"))

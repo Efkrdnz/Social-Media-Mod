@@ -43,6 +43,9 @@ public final class HackOverlay {
         if (clear && HackMode.on()) {
             Hud.vignette(ctx, Hud.VIGNETTE_DARK, w, h, 0xB0FFFFFF);
         }
+        if (clear) {
+            HackFx.drawRain(ctx, client.textRenderer, w, h);
+        }
         // While fighting back, the game says it all.
         if (!(client.currentScreen instanceof FirewallFight)) {
             drawIntrusion(ctx, client, w, h);
