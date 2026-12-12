@@ -271,5 +271,9 @@
   "spytech.firewall.sweep.closed": "CLOSED :%s",
   "spytech.firewall.sweep.exploited": "BREACH :%s",
   "spytech.firewall.won_line.practice": "[space] again   [esc] exit",
-  "spytech.firewall.lost_line.practice": "[space] again   [esc] exit"
+  "spytech.firewall.lost_line.practice": "[space] again   [esc] exit",
+  "command.spytech.dummy.spawned": "%s appeared with a phone. Hack them!",
+  "command.spytech.dummy.removed": "Removed %s dummies.",
+  "command.spytech.dummy.given": "%s now belongs to Dummy: you can hack it.",
+  "command.spytech.dummy.nothing": "Look at a camera, printer or pet with a MinePro (within 8 blocks)."
 }

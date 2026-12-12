@@ -226,6 +226,12 @@ While a hack runs, green code rains down the edges of your view (amber through a
 
 Owners get a notification and a log entry when one of their devices is blown up or flooded with junk.
 
+**Practising alone.** You can't hack your own phone, cameras, printers or pets. Operators (or anyone in a world with cheats on) can make targets with commands:
+
+- `/spytech dummy`: a made-up player called Dummy appears 3 blocks in front of you, holding a phone. Hack it like a real player. Run it again for Dummy2, Dummy3 and so on.
+- `/spytech dummy give`: look at one of your cameras or printers, or at a pet wearing a MinePro (within 8 blocks), and it now belongs to Dummy, so you can hack it.
+- `/spytech dummy remove`: the dummies go away. They also go when the server stops.
+
 **Being hacked.** The moment someone starts hacking your phone, a card at the top of your screen says someone is getting into your phone and shows how far along they are, while the screen edges glow red. Get out of range or behind a wall to cut them off. Without a Firewall Chip the source is "unknown"; with one, you see the hacker's name. Bugs are silent once planted. In Security (or GhostNet), **Scan for bugs** finds and removes every bug in your phone, and the hacker is told their bug was found. With a Firewall Chip the result also says who planted them. Owners get a notification when one of their cameras is hijacked or jammed, their printer is hacked or their pet's MinePro is tapped. **Your phone** keeps a log of all of it.
 
 **Fighting back.** With a Firewall Chip you don't have to just watch. When someone is hacking your phone, or your phone starts to overheat, press **G** to fight back. Your phone drops into a green-screen firewall console and deals you one of three drills at random. While you play, the hack (or the countdown) stands still: the hacker sees their progress freeze and "Their firewall is fighting back!" on their card.

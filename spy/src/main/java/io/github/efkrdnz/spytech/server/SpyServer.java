@@ -297,6 +297,10 @@ public final class SpyServer {
         testPlayers.put(player.getUuid(), player);
     }
 
+    public static void removeTestPlayer(ServerPlayerEntity player) {
+        testPlayers.remove(player.getUuid());
+    }
+
     /** Forgets when a player last did things, so the next request isn't refused as too quick. For tests. */
     public static void forgetCooldowns(UUID player) {
         lastAction.remove(player);

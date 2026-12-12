@@ -18,6 +18,7 @@ import io.github.efkrdnz.spytech.item.SpyItems;
 import io.github.efkrdnz.spytech.server.Firewall;
 import io.github.efkrdnz.spytech.server.Hacks;
 import io.github.efkrdnz.spytech.server.Jailbreak;
+import io.github.efkrdnz.spytech.server.SpyCommands;
 import io.github.efkrdnz.spytech.server.SpyConfig;
 import io.github.efkrdnz.spytech.server.SpyData;
 import io.github.efkrdnz.spytech.server.SpyServer;
@@ -28,6 +29,7 @@ import java.util.UUID;
 import net.fabricmc.fabric.api.entity.FakePlayer;
 import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
 import net.minecraft.block.Blocks;
+import net.minecraft.command.argument.EntityAnchorArgumentType;
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.ItemEntity;
 import net.minecraft.entity.passive.PigEntity;
@@ -660,5 +662,37 @@ public class SpyGameTest implements FabricGameTest {
                 ctx.complete();
             });
         });
+    }
+
+    /** Playing alone: /spytech dummy makes someone to hack, and dummy give hands your camera over. */
+    @GameTest(templateName = EMPTY_STRUCTURE)
+    public void dummiesGiveYouSomethingToHack(TestContext ctx) {
+        fastConfig();
+        FakePlayer hacker = player(ctx, "Hacker", new BlockPos(1, 1, 1));
+        give(hacker, SpyItems.GHOSTNET_CHIP);
+        var server = ctx.getWorld().getServer();
+        var source = hacker.getCommandSource().withLevel(2).withSilent();
+
+        server.getCommandManager().executeWithPrefix(source, "spytech dummy");
+        ServerPlayerEntity dummy = ctx.getWorld().getPlayers().stream()
+                .filter(p -> p.getGameProfile().getName().startsWith("Dummy")).findFirst().orElse(null);
+        ctx.assertTrue(dummy != null, "no dummy appeared");
+        ctx.assertTrue(dummy.getMainHandStack().isOf(PhoneItems.PHONE), "the dummy has no phone");
+        String bug = refusal(() -> hack(hacker, "player", dummy.getUuidAsString(), "bug"));
+        ctx.assertTrue(bug.equals("none"), "bugging the dummy was " + bug);
+
+        String camera = cameraId(ctx, new BlockPos(1, 2, 4), hacker);
+        String mine = refusal(() -> hack(hacker, "camera", camera, "jam"));
+        ctx.assertTrue(mine.equals("yours"), "hacking your own camera was " + mine);
+        hacker.lookAt(EntityAnchorArgumentType.EntityAnchor.EYES, Vec3d.ofCenter(ctx.getAbsolutePos(new BlockPos(1, 2, 4))));
+        server.getCommandManager().executeWithPrefix(source, "spytech dummy give");
+        TechData.Device device = TechData.get(server).find(camera);
+        ctx.assertTrue(device != null && device.owner.equals(SpyCommands.DUMMY_OWNER), "the camera wasn't given away");
+        String given = refusal(() -> hack(hacker, "camera", camera, "jam"));
+        ctx.assertTrue(given.equals("none"), "hacking the given camera was " + given);
+
+        server.getCommandManager().executeWithPrefix(source, "spytech dummy remove");
+        ctx.assertTrue(dummy.isRemoved(), "the dummy wasn't removed");
+        ctx.complete();
     }
 }
