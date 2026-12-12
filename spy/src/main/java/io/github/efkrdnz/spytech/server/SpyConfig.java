@@ -44,6 +44,14 @@ public final class SpyConfig {
     public boolean requireJailbreak = true;
     /** Whether players' phones can be hacked at all (cameras and printers always can). */
     public boolean hackPlayers = true;
+    /** Whether doors, trapdoors and fence gates (iron ones too) can be opened, closed and locked. */
+    public boolean hackDoors = true;
+    /** Seconds to open, close or unlock a door. */
+    public double doorSeconds = 1.5;
+    /** Seconds to lock a door. */
+    public double lockSeconds = 3;
+    /** Minutes a locked door stays as it is, whatever buttons, levers or hands do. */
+    public double lockMinutes = 2;
 
     /** Whether devices and phones can be made to self-destruct. */
     public boolean selfDestruct = true;

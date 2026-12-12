@@ -21,7 +21,7 @@ import org.lwjgl.glfw.GLFW;
 
 /**
  * Hack mode: press G (with a GhostNet Chip on you) and GhostNet marks every phone, camera,
- * printer and MinePro in reach. Look at one to pick it, then press 1 to 4 for what to do.
+ * printer, MinePro and door in reach. Look at one to pick it, then press 1 to 4 for what to do.
  * While hack mode is on the number keys don't change your hotbar slot.
  */
 public final class HackMode {
@@ -286,6 +286,8 @@ public final class HackMode {
                     ? List.of(new Action("watch", false), overload)
                     : List.of(new Action("tap", true), overload);
             case "printer" -> List.of(new Action("junk", true), new Action("storm", true), overload);
+            case "door" -> List.of(new Action(target.open() ? "close" : "open", true),
+                    new Action(target.locked() > 0 ? "unlock" : "lock", true));
             default -> List.of();
         };
     }

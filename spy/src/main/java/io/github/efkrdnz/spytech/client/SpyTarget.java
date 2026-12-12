@@ -15,7 +15,10 @@ public record SpyTarget(String kind, String id, String name, String owner, boole
         return new SpyTarget(
                 json.get("kind").getAsString(),
                 json.get("id").getAsString(),
-                json.get("name").getAsString(),
+                // A door's name is its block's, in your language.
+                json.get("kind").getAsString().equals("door")
+                        ? net.minecraft.client.resource.language.I18n.translate(json.get("name").getAsString())
+                        : json.get("name").getAsString(),
                 json.has("owner") ? json.get("owner").getAsString() : "",
                 json.has("mine") && json.get("mine").getAsBoolean(),
                 !json.has("sight") || json.get("sight").getAsBoolean(),
@@ -43,6 +46,20 @@ public record SpyTarget(String kind, String id, String name, String owner, boole
         return kind.equals("minepro");
     }
 
+    /** A door, trapdoor or fence gate. */
+    public boolean door() {
+        return kind.equals("door");
+    }
+
+    public boolean open() {
+        return json.has("open") && json.get("open").getAsBoolean();
+    }
+
+    /** Seconds left on a door's lock, or 0. */
+    public int locked() {
+        return json.has("locked") ? json.get("locked").getAsInt() : 0;
+    }
+
     /** The target's entity on this client (players and pets), if it is loaded. */
     @Nullable
     public Entity loadedEntity() {
@@ -62,6 +79,14 @@ public record SpyTarget(String kind, String id, String name, String owner, boole
             return new Vec3d[]{feet, feet.add(0, e.getHeight(), 0)};
         }
         Vec3d base = Vec3d.of(pos);
+        if (door()) {
+            String shape = json.has("shape") ? json.get("shape").getAsString() : "door";
+            return shape.equals("door")
+                    ? new Vec3d[]{base.add(0.5, 0, 0.5), base.add(0.5, 2, 0.5)}
+                    : shape.equals("trapdoor")
+                    ? new Vec3d[]{base.add(0.5, 0.2, 0.5), base.add(0.5, 0.8, 0.5)}
+                    : new Vec3d[]{base.add(0.5, 0, 0.5), base.add(0.5, 1.5, 0.5)};
+        }
         return camera()
                 ? new Vec3d[]{base.add(0.5, 0.15, 0.5), base.add(0.5, 0.85, 0.5)}
                 : new Vec3d[]{base.add(0.5, 0, 0.5), base.add(0.5, 1, 0.5)};

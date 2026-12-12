@@ -275,5 +275,22 @@
   "command.spytech.dummy.spawned": "%s appeared with a phone. Hack them!",
   "command.spytech.dummy.removed": "Removed %s dummies.",
   "command.spytech.dummy.given": "%s now belongs to Dummy: you can hack it.",
-  "command.spytech.dummy.nothing": "Look at a camera, printer or pet with a MinePro (within 8 blocks)."
+  "command.spytech.dummy.nothing": "Look at a camera, printer or pet with a MinePro (within 8 blocks).",
+  "spytech.kind.door": "Door",
+  "spytech.action.open": "Open",
+  "spytech.action.close": "Close",
+  "spytech.action.lock": "Lock",
+  "spytech.action.unlock": "Unlock",
+  "spytech.hud.open": "open",
+  "spytech.hud.shut": "shut",
+  "spytech.hud.locked": "locked %s",
+  "spytech.toast.done.open": "Opened",
+  "spytech.toast.done.close": "Closed",
+  "spytech.toast.done.lock": "Locked",
+  "spytech.toast.done.unlock": "Unlocked",
+  "spytech.toast.done_detail.open": "%s",
+  "spytech.toast.done_detail.close": "%s",
+  "spytech.toast.done_detail.lock": "%s stays as it is. Buttons and levers do nothing",
+  "spytech.toast.done_detail.unlock": "%s",
+  "spytech.error.doors_off": "Hacking doors is turned off on this server."
 }

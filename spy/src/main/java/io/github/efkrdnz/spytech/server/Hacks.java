@@ -79,6 +79,9 @@ public final class Hacks {
             case "camera/jam" -> config.jamSeconds;
             case "printer/junk", "printer/storm" -> config.junkSeconds;
             case "player/overload", "camera/overload", "printer/overload", "minepro/overload" -> config.overloadSeconds;
+            case "door/open", "door/close" -> config.doorSeconds;
+            case "door/lock" -> config.lockSeconds;
+            case "door/unlock" -> config.doorSeconds;
             default -> null;
         };
     }
@@ -105,6 +108,9 @@ public final class Hacks {
         }
         if (action.equals("overload") && Sabotage.armed(id)) {
             throw new SpyServer.Refused("already_armed");
+        }
+        if (kind.equals(Targets.DOOR) && !config.hackDoors) {
+            throw new SpyServer.Refused("doors_off");
         }
         if (action.equals("storm") && Sabotage.storming(id)) {
             throw new SpyServer.Refused("already_storming");
@@ -365,6 +371,9 @@ public final class Hacks {
                 logDevice(server, target, "storm");
             }
             case "player/overload", "camera/overload", "printer/overload", "minepro/overload" -> Sabotage.arm(server, target, job.hacker());
+            case "door/open", "door/close" -> Doors.set(target, job.action().equals("open"));
+            case "door/lock" -> Doors.lock(target, SpyConfig.get().lockMinutes);
+            case "door/unlock" -> Doors.unlock(job.target());
             default -> {
                 return;
             }

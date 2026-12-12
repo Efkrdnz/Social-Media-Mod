@@ -68,6 +68,7 @@ public class SpyDemo implements ClientModInitializer {
     private int tick = -1;
     private BlockPos origin;
     private BlockPos cameraPos;
+    private BlockPos doorPos;
     private BlockPos printerPos;
     private FakePlayer alex;
 
@@ -230,7 +231,16 @@ public class SpyDemo implements ClientModInitializer {
             case 2260 -> shot(client, "33_sweep_won");
             case 2270 -> client.setScreen(FirewallScreen.practice(null, "filter"));
             case 2370 -> shot(client, "34_lost");
-            case 2380 -> client.scheduleStop();
+            // Alex's iron door.
+            case 2375 -> {
+                client.setScreen(null);
+                server.execute(() -> look(server, self, Vec3d.ofCenter(doorPos.up()).add(0, -0.5, 0)));
+            }
+            case 2380 -> HackMode.toggle();
+            case 2420 -> shot(client, "35_door");
+            case 2425 -> act(client, "door", "open");
+            case 2470 -> shot(client, "36_door_open");
+            case 2480 -> client.scheduleStop();
             default -> {
             }
         }
@@ -276,6 +286,11 @@ public class SpyDemo implements ClientModInitializer {
                 world.setBlockState(o.add(x, y, 14), (y == 4 ? Blocks.STONE_BRICK_SLAB : Blocks.STONE_BRICKS).getDefaultState());
             }
         }
+        // An iron door in the wall, which only a button inside opens.
+        doorPos = o.add(-2, 0, 14);
+        world.setBlockState(doorPos, Blocks.IRON_DOOR.getDefaultState().with(net.minecraft.block.DoorBlock.FACING, Direction.NORTH));
+        world.setBlockState(doorPos.up(), Blocks.IRON_DOOR.getDefaultState().with(net.minecraft.block.DoorBlock.FACING, Direction.NORTH)
+                .with(net.minecraft.block.DoorBlock.HALF, net.minecraft.block.enums.DoubleBlockHalf.UPPER));
         Block[] flowers = {Blocks.POPPY, Blocks.DANDELION, Blocks.CORNFLOWER, Blocks.ALLIUM, Blocks.OXEYE_DAISY};
         for (int x = -6; x <= 6; x++) {
             world.setBlockState(o.add(x, 0, 13), flowers[Math.floorMod(x, flowers.length)].getDefaultState());

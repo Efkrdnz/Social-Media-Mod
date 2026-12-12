@@ -226,6 +226,8 @@ While a hack runs, green code rains down the edges of your view (amber through a
 
 Owners get a notification and a log entry when one of their devices is blown up or flooded with junk.
 
+**Doors.** Doors, trapdoors and fence gates show up in hack mode too, iron ones included, which normally only open with redstone. **Open** or **Close** (1.5 s) swings it from where you stand. **Lock** (3 s) holds it the way it is for 2 minutes: buttons, levers, pressure plates and hands do nothing, and it snaps back if anything moves it. **Unlock** ends a lock early. Doors belong to nobody, so you can hack your own too. Hack mode lists the 16 nearest. Server owners can turn this off with `hackDoors` in `config/spytech.json`, and change the times with `doorSeconds`, `lockSeconds` and `lockMinutes`.
+
 **Practising alone.** You can't hack your own phone, cameras, printers or pets. Operators (or anyone in a world with cheats on) can make targets with commands:
 
 - `/spytech dummy`: a made-up player called Dummy appears 3 blocks in front of you, holding a phone. Hack it like a real player. Run it again for Dummy2, Dummy3 and so on.

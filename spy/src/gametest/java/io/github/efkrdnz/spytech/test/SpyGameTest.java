@@ -18,6 +18,7 @@ import io.github.efkrdnz.spytech.item.SpyItems;
 import io.github.efkrdnz.spytech.server.Firewall;
 import io.github.efkrdnz.spytech.server.Hacks;
 import io.github.efkrdnz.spytech.server.Jailbreak;
+import io.github.efkrdnz.spytech.server.Doors;
 import io.github.efkrdnz.spytech.server.SpyCommands;
 import io.github.efkrdnz.spytech.server.SpyConfig;
 import io.github.efkrdnz.spytech.server.SpyData;
@@ -59,6 +60,8 @@ public class SpyGameTest implements FabricGameTest {
         config.fuseSeconds = 0.25;
         config.phoneFuseSeconds = 0.25;
         config.overloadBreaksBlocks = false;
+        config.doorSeconds = 0.25;
+        config.lockSeconds = 0.25;
         SpyConfig.set(config);
     }
 
@@ -694,5 +697,47 @@ public class SpyGameTest implements FabricGameTest {
         server.getCommandManager().executeWithPrefix(source, "spytech dummy remove");
         ctx.assertTrue(dummy.isRemoved(), "the dummy wasn't removed");
         ctx.complete();
+    }
+
+    /** Iron doors can't be opened by hand, but GhostNet opens them, and a lock holds them shut. */
+    @GameTest(templateName = EMPTY_STRUCTURE)
+    public void ironDoorsOpenAndLock(TestContext ctx) {
+        fastConfig();
+        FakePlayer hacker = player(ctx, "Hacker", new BlockPos(1, 1, 1));
+        give(hacker, SpyItems.GHOSTNET_CHIP);
+        BlockPos door = new BlockPos(1, 1, 5);
+        ctx.setBlockState(door, Blocks.IRON_DOOR.getDefaultState());
+        ctx.setBlockState(door.up(), Blocks.IRON_DOOR.getDefaultState()
+                .with(net.minecraft.block.DoorBlock.HALF, net.minecraft.block.enums.DoubleBlockHalf.UPPER));
+        BlockPos abs = ctx.getAbsolutePos(door);
+        String id = Doors.id(ctx.getWorld(), abs);
+
+        JsonObject scan = SpyServer.dispatch(hacker, "scan", new JsonObject());
+        boolean listed = false;
+        for (var t : scan.getAsJsonArray("targets")) {
+            listed |= t.getAsJsonObject().get("id").getAsString().equals(id);
+        }
+        ctx.assertTrue(listed, "the scan didn't find the iron door: " + scan);
+
+        int ticks = hack(hacker, "door", id, "open").get("ticks").getAsInt();
+        ctx.runAtTick(ticks + 3, () -> {
+            ctx.assertTrue(Doors.isOpen(ctx.getWorld().getBlockState(abs)), "the door didn't open");
+            int lockTicks = hack(hacker, "door", id, "close").get("ticks").getAsInt();
+            ctx.runAtTick(ticks + lockTicks + 6, () -> {
+                ctx.assertFalse(Doors.isOpen(ctx.getWorld().getBlockState(abs)), "the door didn't close");
+                int t3 = hack(hacker, "door", id, "lock").get("ticks").getAsInt();
+                ctx.runAtTick(ticks + lockTicks + t3 + 9, () -> {
+                    ctx.assertTrue(Doors.lockSeconds(id) > 0, "the door isn't locked");
+                    // Someone opens it anyway (a button, say): it slams shut again.
+                    var state = ctx.getWorld().getBlockState(abs);
+                    ((net.minecraft.block.DoorBlock) state.getBlock()).setOpen(null, ctx.getWorld(), state, abs, true);
+                    ctx.runAtTick(ticks + lockTicks + t3 + 13, () -> {
+                        ctx.assertFalse(Doors.isOpen(ctx.getWorld().getBlockState(abs)), "the lock didn't hold");
+                        Doors.unlock(id);
+                        ctx.complete();
+                    });
+                });
+            });
+        });
     }
 }

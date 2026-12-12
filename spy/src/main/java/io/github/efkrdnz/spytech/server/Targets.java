@@ -23,13 +23,15 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * Things that can be hacked: other players' phones, security cameras, printers and the
- * MinePros on pets. A target is looked up again from its kind and id each time it is used.
+ * MinePros on pets, and doors, trapdoors and fence gates. A target is looked up again from its kind and id each time it is used.
  */
 public final class Targets {
     public static final String PLAYER = "player";
     public static final String CAMERA = "camera";
     public static final String PRINTER = "printer";
     public static final String MINEPRO = "minepro";
+    /** Doors, trapdoors and fence gates: see {@link Doors}. */
+    public static final String DOOR = "door";
 
     private Targets() {
     }
@@ -93,6 +95,9 @@ public final class Targets {
                 }
                 return new Target(kind, id, world, entity.getEyePos(), null, cam.owner, cam.name, entity);
             }
+            case DOOR -> {
+                return Doors.find(server, id);
+            }
             default -> {
                 return null;
             }
@@ -137,6 +142,7 @@ public final class Targets {
                 RaycastContext.FluidHandling.NONE, ShapeContext.absent()));
         return hit.getType() == HitResult.Type.MISS
                 || (target.block() != null && hit.getBlockPos().equals(target.block()))
+                || (target.kind().equals(DOOR) && hit.getBlockPos().equals(target.block().up()))
                 || (origin.block() != null && hit.getBlockPos().equals(origin.block()));
     }
 
@@ -201,6 +207,15 @@ public final class Targets {
                 json.addProperty("entity", target.entity().getId());
                 json.addProperty("access", Hacks.accessSeconds(hacker.getUuid(), target.id()));
                 putPos(json, target.entity().getBlockPos());
+            }
+            case DOOR -> {
+                var state = target.world().getBlockState(target.block());
+                json.addProperty("type", "door");
+                json.addProperty("shape", Doors.shape(state));
+                json.addProperty("open", Doors.isOpen(state));
+                json.addProperty("locked", Doors.lockSeconds(target.id()));
+                json.addProperty("mine", false);
+                putPos(json, target.block());
             }
             default -> {
             }

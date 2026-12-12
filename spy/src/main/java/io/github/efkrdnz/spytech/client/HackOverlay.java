@@ -107,6 +107,7 @@ public final class HackOverlay {
             case "camera" -> "camera";
             case "printer" -> "printer";
             case "minepro" -> "paw";
+            case "door" -> "door";
             default -> "ghost";
         };
     }
@@ -118,7 +119,7 @@ public final class HackOverlay {
         if (target.bugged() || target.access() > 0) {
             return Hud.OWNED;
         }
-        return target.jammed() > 0 ? Hud.WARN : Hud.TEXT;
+        return target.jammed() > 0 || target.locked() > 0 ? Hud.WARN : Hud.TEXT;
     }
 
     /**
@@ -236,6 +237,10 @@ public final class HackOverlay {
         Text state;
         if (target.player()) {
             state = target.bugged() ? Text.translatable("spytech.hud.bugged") : null;
+        } else if (target.door()) {
+            state = target.locked() > 0
+                    ? Text.translatable("spytech.hud.locked", clock(target.locked()))
+                    : Text.translatable(target.open() ? "spytech.hud.open" : "spytech.hud.shut");
         } else if (target.mine()) {
             state = null;
         } else if (target.access() > 0) {
