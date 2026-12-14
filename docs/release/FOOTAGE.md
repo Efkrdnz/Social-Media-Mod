@@ -61,7 +61,7 @@ Installed: BlockPhone and BlockSocial. Two players, side by side.
 | S4 | Calling | Alice taps the call button. Bob is walking in the village with the phone put away; his ringing card appears. He presses Y to answer, and the green call bar stays at the top while he keeps walking. | 8 s |
 | S5 | BlockWeb | Create `bakery.block`, write a heading, a line of text and a list. Tap view: the finished page in its colour. | 8 s |
 | S6 | Profile | Tap Bob's name on a post, his profile with a bio and posts opens, tap Follow, switch to the Following tab. | 5 s |
-| W1 | Share a site | Alice shares her BlockWeb page to Bob in Messages and adds a web address; Bob taps the site link and it opens in BlockWeb, then taps the web address and it opens in the Browser. Two players (W1 is Alice's view, W1b Bob's). | 16 s |
+| W1 | Share a site | Alice shares her BlockWeb page to Bob in Messages and adds a web address; Bob taps the site link and it opens in BlockWeb, then taps the web address and it opens in the Browser, then taps the coordinates Alice sent and Maps opens with a pin there. Two players (W1 is Alice's view, W1b Bob's). | 16 s |
 | S7 | Video call | Alice video-calls Bob: she sees herself while it rings, then Bob answers and his face fills her phone with hers in the corner. She shrinks the call and walks on with it in the corner of the screen; Bob flips to his back camera. Two players. | 18 s |
 
 S1 also makes the best thumbnail for the whole family of mods.

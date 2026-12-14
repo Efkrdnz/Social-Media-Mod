@@ -28,7 +28,7 @@ The big phone and the phone in hand always show the same app. Right-click opens 
 
 Apps made for the mouse (Games, Paint, Blockgram and others) still open on the phone in hand: they show there small and live, just like on the big phone. Right-click or Enter lifts the phone to use them, and Escape puts the phone back down with the app still open in your hand.
 
-Open **Maps** in hand for a live minimap (↑/↓ to zoom) that stays on screen while you walk. On the big phone, **Maps** is a full map of everywhere you have explored (remembered between sessions): drag to look around, scroll to zoom, the target button follows you again. **+** saves where you stand (name and pin colour) and the list button shows your saved places with distance and direction; tap one to see it on the map.
+Open **Maps** in hand for a live minimap (↑/↓ to zoom) that stays on screen while you walk. On the big phone, **Maps** is a full map of everywhere you have explored (remembered between sessions): drag to look around, scroll to zoom, the target button follows you again. **+** saves where you stand (name and pin colour) and the list button shows your saved places with distance and direction; tap one to see it on the map. Tap the coordinates at the bottom to copy them.
 
 ## Camera
 
@@ -81,7 +81,7 @@ Open **Blockgram** on the phone and tap **+** to post a photo from your Gallery.
 
 Open **Messages** and tap **+** to write to anyone who has joined the world, online or not. New messages pop up as a notification and show as a badge on the app icon.
 
-**Links**: web addresses in messages, Blockgram captions and comments, and BlockWeb pages are underlined in blue; tap one to open it. A BlockWeb address such as `shop.block` or `shop.block/prices` opens in BlockWeb; anything else (`https://...`, `www....`) opens in a new tab of the Browser (with MCEF installed). On a BlockWeb page, the share button at the top sends the page's address to someone in Messages.
+**Links**: web addresses in messages, Blockgram captions and comments, and BlockWeb pages are underlined in blue; tap one to open it. A BlockWeb address such as `shop.block` or `shop.block/prices` opens in BlockWeb; anything else (`https://...`, `www....`) opens in a new tab of the Browser (with MCEF installed). Coordinates such as `100 64 -200`, `100, 64, -200` or `x 100 z -200` open **Maps** centred on that spot, with a red pin and how far and which way it is from you; **+** then saves it as a place. In Maps, tap the coordinates at the bottom to copy them, ready to paste into a message. On a BlockWeb page, the share button at the top sends the page's address to someone in Messages.
 
 **Voice messages**: with nothing typed, the send button in a chat is a microphone. Hold it and talk, then let go to send; slide left before letting go to cancel (Esc cancels too). A voice message can be up to a minute long and must be longer than half a second. Tap one to play it, and tap again to stop. They play at your Master volume times your Voice/Speech volume. Each conversation keeps the sound of its newest 50 voice messages; older ones show as "Voice expired". Server owners can turn voice messages off with `/gamerule blocksocialVoice false`.
 
@@ -146,6 +146,7 @@ Plain text
 [Our prices](prices)          a button to another page of your site
 [Bob's farm](bob.block)       a button to another site (or bob.block/page)
 [Our shop](https://...)       a button to the real web, opened in the Browser
+[Our base](100 64 -200)       a button that shows a spot in Maps
 ![Caption](img:...)           a picture: the editor's Photo button adds it from your Gallery
 ```
 

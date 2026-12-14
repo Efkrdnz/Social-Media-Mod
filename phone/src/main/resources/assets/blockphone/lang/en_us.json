@@ -81,6 +81,8 @@
   "photo.blockphone.camera.filter": "%s filter",
   "photo.blockphone.camera.zoom": "%s zoom",
   "maps.blockphone.cursor": "%s, %s",
+  "maps.blockphone.copied": "Copied: paste it in a message",
+  "maps.blockphone.target": "%s · %s m %s",
   "maps.blockphone.places": "Saved places",
   "maps.blockphone.save_here": "+ Save this spot",
   "maps.blockphone.no_places": "No saved places in this dimension yet. Save a spot to find your way back to it.",

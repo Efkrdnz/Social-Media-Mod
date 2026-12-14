@@ -48,7 +48,7 @@ Call a friend who has their phone on them. Their phone rings with their ringtone
 
 A small web inside your world. Pick an address like `shop.block`, a title and a colour, and write pages one line at a time: headings, text, lists, quotes, pictures from your Gallery and buttons that link to other pages and sites. Browse every site on the server by newest or most visited. Each player can have 3 sites with up to 10 pages each.
 
-Share a page with the button at the top and it lands in a chat as a link. Links work everywhere you type: in messages, Blockgram captions and comments, a `name.block` address opens the site in BlockWeb, and a normal web address opens in the phone's Browser.
+Share a page with the button at the top and it lands in a chat as a link. Links work everywhere you type: in messages, Blockgram captions and comments, a `name.block` address opens the site in BlockWeb, a normal web address opens in the phone's Browser, and coordinates like `100 64 -200` open Maps with a pin on that spot.
 
 ![Sharing a site: Alice sends her page to Bob](media/W1.gif)
 ![Bob taps the link and the site opens](media/W1b.gif)

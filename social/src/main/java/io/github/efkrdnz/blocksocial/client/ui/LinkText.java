@@ -1,6 +1,7 @@
 package io.github.efkrdnz.blocksocial.client.ui;
 
 import io.github.efkrdnz.blockphone.client.browser.BrowserApp;
+import io.github.efkrdnz.blockphone.client.maps.MapScreen;
 import io.github.efkrdnz.blocksocial.client.web.WebMarkup;
 import io.github.efkrdnz.blocksocial.client.web.WebPageScreen;
 import java.util.ArrayList;
@@ -15,7 +16,8 @@ import net.minecraft.text.Style;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Text that players typed, with its links underlined and tappable: a BlockWeb address such as
+ * Text that players typed, with its links underlined and tappable: coordinates such as
+ * {@code 100 64 -200} or {@code x 100 z -200} open Maps centred there, a BlockWeb address such as
  * {@code shop.block} or {@code shop.block/prices} opens in BlockWeb, and a web address
  * ({@code https://...}, {@code www....}) opens in the phone's Browser.
  */
@@ -23,6 +25,15 @@ public final class LinkText {
     public static final int LINK = 0xFF8EC8FF;
     private static final Pattern URL = Pattern.compile(
             "(?i)(?<![\\w.@/-])((?:https?://|www\\.)[^\\s<>\"]+|[a-z0-9][a-z0-9-]*\\.block(?:/[a-z0-9-]*)?)(?![\\w.-]*\\w)");
+
+    /** Coordinates with letters: {@code x 100 z -200}, {@code X: 100, Y: 64, Z: -200}. */
+    private static final Pattern LABELLED = Pattern.compile(
+            "(?i)(?<![\\w-])x\\s*[:=]?\\s*(-?\\d{1,8})[\\s,;]+(?:y\\s*[:=]?\\s*(-?\\d{1,4})[\\s,;]+)?z\\s*[:=]?\\s*(-?\\d{1,8})(?![\\w])");
+    /** Three numbers, as Minecraft writes a block: {@code 100 64 -200} or {@code 100, 64, -200}. */
+    private static final Pattern TRIPLE = Pattern.compile(
+            "(?<![\\w.:/-])(?<!\\d[\\s,]{1,3})(-?\\d{1,8})(?:\\s*,\\s*|\\s+)(-?\\d{1,4})(?:\\s*,\\s*|\\s+)(-?\\d{1,8})(?![\\w:/]|\\.\\d|\\s*,?\\s*-?\\d)");
+    /** How a coordinate link is stored: {@code coords:x,y,z}, y being "~" when not given. */
+    private static final String COORDS = "coords:";
 
     private LinkText() {
     }
@@ -60,10 +71,44 @@ public final class LinkText {
                 links.add(new Link(start, end, url));
             }
         }
+        // Coordinates: each becomes a link to that spot on the map.
+        for (Pattern pattern : new Pattern[] {LABELLED, TRIPLE}) {
+            Matcher c = pattern.matcher(text);
+            while (c.find()) {
+                if (overlaps(links, c.start(), c.end())) {
+                    continue;
+                }
+                String y = c.group(2);
+                if (y != null) {
+                    int height = Integer.parseInt(y);
+                    if (height < -64 || height > 320) {
+                        continue;
+                    }
+                }
+                links.add(new Link(c.start(), c.end(), COORDS + c.group(1) + "," + (y == null ? "~" : y) + "," + c.group(3)));
+            }
+        }
+        links.sort(java.util.Comparator.comparingInt(Link::start));
         return links;
     }
 
+    private static boolean overlaps(List<Link> links, int start, int end) {
+        for (Link l : links) {
+            if (start < l.end() && end > l.start()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public static boolean isCoords(String url) {
+        return url.startsWith(COORDS);
+    }
+
     public static boolean isBlockWeb(String url) {
+        if (isCoords(url)) {
+            return false;
+        }
         String host = url.toLowerCase(java.util.Locale.ROOT);
         int slash = host.indexOf('/');
         return (slash >= 0 ? host.substring(0, slash) : host).endsWith(".block");
@@ -145,9 +190,19 @@ public final class LinkText {
         return null;
     }
 
-    /** Opens a link: a BlockWeb page in BlockWeb, anything else in the Browser. */
+    /** Opens a link: coordinates on the map, a BlockWeb page in BlockWeb, anything else in the Browser. */
     public static void open(Screen parent, String url) {
         MinecraftClient client = MinecraftClient.getInstance();
+        if (isCoords(url)) {
+            String[] xyz = url.substring(COORDS.length()).split(",");
+            try {
+                int y = xyz[1].equals("~") ? Integer.MIN_VALUE : Integer.parseInt(xyz[1]);
+                client.setScreen(MapScreen.showing(parent, Integer.parseInt(xyz[0]), y, Integer.parseInt(xyz[2])));
+            } catch (NumberFormatException e) {
+                // Too big for a block position: not a place.
+            }
+            return;
+        }
         if (isBlockWeb(url)) {
             WebMarkup.Target target = blockTarget(url);
             if (target != null) {

@@ -35,6 +35,14 @@ public class SavePlaceScreen extends AppScreen {
         }
     }
 
+    /** Saving a spot that is not where you stand, such as one shared in a message. */
+    public SavePlaceScreen(Screen parent, int x, int y, int z) {
+        this(parent);
+        this.x = x;
+        this.y = y;
+        this.z = z;
+    }
+
     @Override
     protected void init() {
         super.init();

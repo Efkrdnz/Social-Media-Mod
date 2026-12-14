@@ -575,6 +575,16 @@ public class SocialFilm implements ClientModInitializer {
         Film.type("menu also at www.example.com", 1);
         Film.waitTicks(6);
         Film.key(GLFW.GLFW_KEY_ENTER);
+        Film.waitTicks(10);
+        // Where the bakery is: a spot up the street, as coordinates.
+        Film.run(() -> {
+            BlockPos at = Scenes.streetBlock.offset(Scenes.streetDir, 18).up();
+            ((net.minecraft.client.gui.widget.TextFieldWidget) Film.fieldOf(Film.fieldOf(
+                    MinecraftClient.getInstance().currentScreen, "input"), "field"))
+                    .setText("" + at.getX() + " " + at.getY() + " " + at.getZ());
+        });
+        Film.waitTicks(15);
+        Film.key(GLFW.GLFW_KEY_ENTER);
         Film.waitTicks(30);
         Film.signal("sentLinks");
         Film.waitSignal("doneLinks", 2400);
@@ -595,16 +605,22 @@ public class SocialFilm implements ClientModInitializer {
                 new io.github.efkrdnz.blocksocial.client.messages.ChatScreen(null, aliceId, "Alice")));
         Film.waitTicks(30);
         pointerFrom(0.6, 0.8);
-        // The two links are the last tap areas of the conversation: the site, then the web address.
-        tapAt(c -> lastHit(c, 1), 10);
+        // The links are the last tap areas of the conversation: the site, the web address, the spot.
+        tapAt(c -> lastHit(c, 2), 10);
         Film.waitTicks(40);
         Film.run(() -> System.out.println("FILM LINKS bob opened " + MinecraftClient.getInstance().currentScreen.getClass().getSimpleName()
                 + " " + Film.fieldOf(MinecraftClient.getInstance().currentScreen, "address")));
         Film.key(GLFW.GLFW_KEY_ESCAPE);
         Film.waitTicks(15);
-        tapAt(c -> lastHit(c, 0), 10);
+        tapAt(c -> lastHit(c, 1), 10);
         Film.waitTicks(40);
         Film.run(() -> System.out.println("FILM LINKS bob opened " + MinecraftClient.getInstance().currentScreen.getClass().getSimpleName()));
+        Film.key(GLFW.GLFW_KEY_ESCAPE);
+        Film.waitTicks(15);
+        tapAt(c -> lastHit(c, 0), 10);
+        Film.waitTicks(50);
+        Film.run(() -> System.out.println("FILM LINKS bob opened " + MinecraftClient.getInstance().currentScreen.getClass().getSimpleName()
+                + " target " + java.util.Arrays.toString((int[]) Film.fieldOf(MinecraftClient.getInstance().currentScreen, "target"))));
         Film.showPointer(false);
         Film.signal("doneLinks");
         Film.stopRecording();
