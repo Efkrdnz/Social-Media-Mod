@@ -5,6 +5,7 @@
   "compatibilityLevel": "JAVA_21",
   "client": [
     "client.BipedEntityModelMixin",
+    "client.CameraClickMixin",
     "client.CameraMixin",
     "client.GameRendererAccessor",
     "client.GameRendererMixin",

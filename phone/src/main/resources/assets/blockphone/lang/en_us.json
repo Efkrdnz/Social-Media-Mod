@@ -361,5 +361,5 @@
   "key.blockphone.camera.rotate": "Camera: Upright / Sideways",
   "camera.blockphone.tab.photo": "PHOTO",
   "camera.blockphone.tab.video": "VIDEO",
-  "camera.blockphone.hand_hint": "Enter: shoot   Up/Down: zoom   Right-click: settings"
+  "camera.blockphone.hand_hint": "Click: shoot   Up/Down: zoom   Right-click: settings"
 }

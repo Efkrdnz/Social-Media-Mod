@@ -36,8 +36,8 @@ The Camera works like a real phone's. Open it on the phone in hand and the phone
 
 | Key (phone in hand) | Action |
 |---|---|
-| Enter | Take a photo, or start and stop filming |
-| ↑ / ↓ | Zoom in and out |
+| Left-click or Enter | Take a photo, or start and stop filming (left-click when the phone is in your main hand; it does not hit or break blocks while the camera is up) |
+| ↑ / ↓ | Zoom in and out, smoothly for as long as you hold the key |
 | ← / → or B | Photo or video |
 | O | Upright (9:16) or sideways (16:9); the phone turns in your hand |
 | R | Front or back camera (selfie) |
@@ -48,7 +48,7 @@ The Camera works like a real phone's. Open it on the phone in hand and the phone
 | Backspace | Close the camera |
 | Right-click | The big camera, with a button for every setting |
 
-The phone in hand and the big camera show the same screen: the viewfinder with buttons along the top for the flash, the filter, the shape (9:16 or 16:9) and the video sound, zoom buttons (1x, 2x, 4x, or scroll), **PHOTO / VIDEO**, the shutter, the last shot (tap it for the Gallery) and the button that flips to the front camera. On the big camera every button can be clicked; Space or Enter takes the picture, and the keys above work there too. Esc goes back to the game, with the camera still up in your hand.
+The phone in hand and the big camera show the same screen: the viewfinder with buttons along the top for the flash, the filter, the shape (9:16 or 16:9) and the video sound, zoom buttons (1x, 2x, 4x, or scroll), **PHOTO / VIDEO**, the shutter, the last shot (tap it for the Gallery) and the button that flips to the front camera. On the big camera every button can be clicked; click the picture (or press Space or Enter) to take the photo, drag on it to aim (right-drag only aims), scroll or hold ↑/↓ to zoom, and the keys above work there too. Zoom glides to each new setting rather than jumping. Esc goes back to the game, with the camera still up in your hand.
 
 The **front camera** is a wide lens (like a phone's 0.5x) held out at arm's length: you see yourself head to feet with the place behind you, whatever your other hand holds. Turn your head to swing the phone around you. It draws the world a second time from the phone, so it costs some frames per second while it is on.
 

@@ -27,6 +27,7 @@ public class PhoneFilm implements ClientModInitializer {
             case "P11" -> p11();
             case "P13" -> p13();
             case "SYNC" -> sync();
+            case "FAR" -> far();
             case "P5" -> p5();
             case "P7" -> p7();
             case "P8" -> p8();
@@ -298,6 +299,77 @@ public class PhoneFilm implements ClientModInitializer {
     }
 
     /** Checks that the big phone and the phone in hand show the same app, through every way between them. */
+    /** The camera looking far away, from high up: left-click photos, held zoom, a video, then the big phone. */
+    private static void far() {
+        streetScene(6000L, server -> {
+            var player = server.getPlayerManager().getPlayerList().get(0);
+            player.changeGameMode(net.minecraft.world.GameMode.CREATIVE);
+            player.getAbilities().flying = true;
+            player.sendAbilitiesUpdate();
+            player.networkHandler.requestTeleport(player.getX(), player.getY() + 30, player.getZ(), player.getYaw(), 0);
+        });
+        Film.run(() -> MinecraftClient.getInstance().options.getViewDistance().setValue(12));
+        Film.waitTicks(200);
+        Film.record("FAR");
+        openCamera();
+        Film.waitTicks(30);
+        farState("open");
+        Film.tap();
+        Film.waitTicks(20);
+        farState("left-click photo");
+        Film.run(() -> io.github.efkrdnz.blockphone.client.handheld.HandheldPhone.key(
+                io.github.efkrdnz.blockphone.client.api.PhoneNav.UP).setPressed(true));
+        Film.waitTicks(24);
+        Film.run(() -> io.github.efkrdnz.blockphone.client.handheld.HandheldPhone.key(
+                io.github.efkrdnz.blockphone.client.api.PhoneNav.UP).setPressed(false));
+        Film.waitTicks(15);
+        farState("held up");
+        Film.tap();
+        Film.waitTicks(20);
+        farState("zoomed photo");
+        Film.key(GLFW.GLFW_KEY_B);
+        Film.waitTicks(10);
+        Film.tap();
+        Film.look(() -> Scenes.streetDir.asRotation() + 60, 2, 60);
+        Film.tap();
+        Film.waitTicks(40);
+        farState("video");
+        Film.key(GLFW.GLFW_KEY_B);
+        Film.waitTicks(10);
+        // The big phone: drag on the picture to aim, tap it to shoot.
+        Film.run(io.github.efkrdnz.blockphone.client.BlockPhoneClient::openPhone);
+        Film.waitUntil(() -> MinecraftClient.getInstance().currentScreen
+                instanceof io.github.efkrdnz.blockphone.client.camera.CameraScreen, 60);
+        Film.waitTicks(15);
+        Film.moveTo(c -> {
+            var f = PhoneSteps.frame(c);
+            return new double[] {f.screenLeft() + f.screenWidth() / 2.0, (f.contentTop() + f.screenBottom()) / 2.0};
+        }, 0);
+        Film.showPointer(true);
+        farState("big phone");
+        Film.drag(-60, 0, 30);
+        Film.waitTicks(10);
+        farState("dragged");
+        Film.tap();
+        Film.waitTicks(20);
+        farState("tapped picture");
+        Film.showPointer(false);
+        Film.waitTicks(10);
+        Film.stopRecording();
+        Film.quit();
+    }
+
+    private static void farState(String step) {
+        Film.run(() -> {
+            var p = MinecraftClient.getInstance().player;
+            int photos = io.github.efkrdnz.blockphone.client.photo.PhotoStorage.list(
+                    io.github.efkrdnz.blockphone.client.photo.PhotoStorage.photosDir()).size();
+            System.out.println("FILM FAR " + step + ": photos=" + photos + " zoom=" + io.github.efkrdnz.blockphone.client.api.PhoneLens.zoom()
+                    + " yaw=" + Math.round(p.getYaw()) + " screen=" + (MinecraftClient.getInstance().currentScreen == null ? "-"
+                    : MinecraftClient.getInstance().currentScreen.getClass().getSimpleName()));
+        });
+    }
+
     private static void sync() {
         streetScene(6000L, server -> { });
         Film.record("SYNC");

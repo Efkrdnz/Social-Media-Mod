@@ -60,6 +60,11 @@ public final class PhoneLens {
     private static boolean selfie;
     private static boolean wide;
     private static float zoom = 1.0F;
+    /** The zoom shown, easing towards {@link #zoom} each frame so zooming is smooth. */
+    private static float shownZoom = 1.0F;
+    private static long lastFrameAt;
+    /** How quickly the shown zoom catches up: about two thirds of the way in this many ms. */
+    private static final float ZOOM_EASE_MS = 70F;
     private static boolean everyFrame;
 
     @Nullable
@@ -91,6 +96,9 @@ public final class PhoneLens {
             PhoneLens.priority = priority;
             PhoneLens.selfie = selfie;
             PhoneLens.zoom = MathHelper.clamp(zoom, 1.0F, MAX_ZOOM);
+            if (!active()) {
+                shownZoom = PhoneLens.zoom; // Turning on: no zooming in from before.
+            }
             PhoneLens.wide = wide;
             PhoneLens.everyFrame = false;
             requestedAt = now;
@@ -156,6 +164,14 @@ public final class PhoneLens {
             return;
         }
         lastActiveAt = now;
+        // Zoom eases towards what was asked, in steps that look the same at every zoom.
+        float dt = Math.min(200, now - lastFrameAt);
+        lastFrameAt = now;
+        float k = 1 - (float) Math.exp(-dt / ZOOM_EASE_MS);
+        shownZoom = (float) Math.exp(MathHelper.lerp(k, Math.log(shownZoom), Math.log(zoom)));
+        if (Math.abs(shownZoom - zoom) < 0.002F) {
+            shownZoom = zoom;
+        }
         if (!selfie) {
             return;
         }
@@ -240,17 +256,25 @@ public final class PhoneLens {
             view = new SimpleFramebuffer(vw, vh, false, MinecraftClient.IS_SYSTEM_MAC);
             view.setTexFilter(GL11.GL_LINEAR);
         }
-        int zw = Math.max(2, Math.round(cropW / zoom));
-        int zh = Math.max(2, Math.round(cropH / zoom));
+        int zw = Math.max(2, Math.round(cropW / shownZoom));
+        int zh = Math.max(2, Math.round(cropH / shownZoom));
         int x0 = (sw - zw) / 2;
         int y0 = (sh - zh) / 2;
         GlStateManager._glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, source.fbo);
         GlStateManager._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, view.fbo);
         GlStateManager._glBlitFrameBuffer(x0, y0, x0 + zw, y0 + zh, 0, 0, vw, vh, GL11.GL_COLOR_BUFFER_BIT, GL11.GL_LINEAR);
+        // The world leaves see-through pixels in its frame buffer (far terrain, in fog), which
+        // the screen of the phone in hand, drawn see-through, would show as black: make it solid.
+        GlStateManager._glBindFramebuffer(GL30.GL_FRAMEBUFFER, view.fbo);
+        RenderSystem.colorMask(false, false, false, true);
+        RenderSystem.clearColor(0, 0, 0, 1);
+        RenderSystem.clear(GL11.GL_COLOR_BUFFER_BIT, MinecraftClient.IS_SYSTEM_MAC);
+        RenderSystem.colorMask(true, true, true, true);
         GlStateManager._glBindFramebuffer(GL30.GL_FRAMEBUFFER, previous);
     }
 
     private static void free() {
+        shownZoom = zoom;
         if (selfieWorld != null) {
             selfieWorld.delete();
             selfieWorld = null;

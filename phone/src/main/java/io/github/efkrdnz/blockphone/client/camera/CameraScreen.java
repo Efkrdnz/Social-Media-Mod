@@ -24,6 +24,11 @@ public class CameraScreen extends PhoneScreen {
     private float originX;
     private float originY;
     private int pressedTicks;
+    /** A press on the viewfinder: a tap takes the photo, a drag turns to aim. */
+    private boolean pressingView;
+    private boolean draggedView;
+    private double pressX;
+    private double pressY;
 
     public CameraScreen(Screen parent) {
         super(Text.translatable("app.blockphone.camera"), parent);
@@ -92,16 +97,56 @@ public class CameraScreen extends PhoneScreen {
                 }
             }
         }
+        if ((button == 0 || button == 1) && onViewfinder(mouseX, mouseY)) {
+            pressingView = true;
+            draggedView = button == 1; // Right-drag only turns.
+            pressX = mouseX;
+            pressY = mouseY;
+            return true;
+        }
         return super.mouseClicked(mouseX, mouseY, button);
+    }
+
+    private boolean onViewfinder(double mouseX, double mouseY) {
+        return mouseX >= frame.screenLeft() && mouseX < frame.screenRight()
+                && mouseY >= frame.contentTop() && mouseY < frame.screenBottom();
+    }
+
+    /** Dragging on the viewfinder turns the player, as moving the phone would, at the mouse's speed. */
+    @Override
+    public boolean mouseDragged(double mouseX, double mouseY, int button, double deltaX, double deltaY) {
+        if (pressingView && client != null && client.player != null) {
+            if (!draggedView && Math.hypot(mouseX - pressX, mouseY - pressY) > 3) {
+                draggedView = true;
+            }
+            if (draggedView) {
+                double sensitivity = client.options.getMouseSensitivity().getValue() * 0.6 + 0.2;
+                double speed = sensitivity * sensitivity * sensitivity * 8.0 * client.getWindow().getScaleFactor()
+                        / CameraMode.zoom();
+                // As in the Cameras app: dragging right turns right.
+                client.player.changeLookDirection(deltaX * speed, deltaY * speed);
+            }
+            return true;
+        }
+        return super.mouseDragged(mouseX, mouseY, button, deltaX, deltaY);
+    }
+
+    @Override
+    public boolean mouseReleased(double mouseX, double mouseY, int button) {
+        if (pressingView) {
+            pressingView = false;
+            if (!draggedView && button == 0) {
+                shoot();
+            }
+            return true;
+        }
+        return super.mouseReleased(mouseX, mouseY, button);
     }
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double horizontal, double vertical) {
-        if (vertical > 0) {
-            CameraMode.zoomIn();
-        } else if (vertical < 0) {
-            CameraMode.zoomOut();
-        }
+        // Smooth for touchpads (small amounts) and wheels alike.
+        CameraMode.zoomBy((float) Math.pow(1.2, vertical));
         return true;
     }
 
@@ -109,6 +154,15 @@ public class CameraScreen extends PhoneScreen {
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
         if (keyCode == GLFW.GLFW_KEY_SPACE || keyCode == GLFW.GLFW_KEY_ENTER) {
             shoot();
+            return true;
+        }
+        // Held arrows repeat, zooming smoothly.
+        if (keyCode == GLFW.GLFW_KEY_UP) {
+            CameraMode.zoomBy(1.12F);
+            return true;
+        }
+        if (keyCode == GLFW.GLFW_KEY_DOWN) {
+            CameraMode.zoomBy(1 / 1.12F);
             return true;
         }
         if (CameraMode.selfieKey.matchesKey(keyCode, scanCode)) {

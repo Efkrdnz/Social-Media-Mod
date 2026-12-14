@@ -197,6 +197,11 @@ public final class CameraMode {
         zoom = Math.max(MIN_ZOOM, zoom / ZOOM_STEP);
     }
 
+    /** Zooms by {@code factor} (above 1 in, below 1 out), as while a zoom key is held. */
+    static void zoomBy(float factor) {
+        zoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, zoom * factor));
+    }
+
     static void setZoom(float value) {
         zoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, value));
     }
@@ -247,6 +252,29 @@ public final class CameraMode {
             VideoSettings.setSound(VideoSettings.sound().next());
             notice(Text.translatable("camera.blockphone.sound." + VideoSettings.sound().key), 1500L);
         }
+    }
+
+    /**
+     * Left-click while the camera is up on the phone in hand (held in the main hand): the
+     * shutter, instead of hitting or breaking. True when the click was used.
+     */
+    public static boolean leftClickInHand(MinecraftClient client) {
+        if (client.currentScreen != null || client.player == null || !isActive()
+                || !(HandheldPhone.view() instanceof CameraHandheldView view)
+                || HandheldPhone.activeHand(client.player) != net.minecraft.util.Hand.MAIN_HAND
+                || !HandheldPhone.isHolding(client.player)) {
+            return false;
+        }
+        view.pressShutter();
+        return true;
+    }
+
+    /** Whether left-click is the shutter now, so holding it must not break blocks. */
+    public static boolean leftClickIsShutter(MinecraftClient client) {
+        return client.currentScreen == null && client.player != null && isActive()
+                && HandheldPhone.view() instanceof CameraHandheldView
+                && HandheldPhone.isHolding(client.player)
+                && HandheldPhone.activeHand(client.player) == net.minecraft.util.Hand.MAIN_HAND;
     }
 
     static void openGallery(MinecraftClient client) {
