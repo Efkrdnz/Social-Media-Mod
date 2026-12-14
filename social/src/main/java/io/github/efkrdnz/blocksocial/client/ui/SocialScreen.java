@@ -124,6 +124,21 @@ public abstract class SocialScreen extends AppScreen {
     }
 
     /** Draws wrapped text and returns the height used. */
+    /** Like {@link #drawWrapped}, for text players typed: its links are underlined and open when tapped. */
+    protected int drawLinked(DrawContext ctx, String text, int x, int y, int width, int color) {
+        return LinkText.draw(ctx, textRenderer, text, x, y, width, color, new LinkText.Area() {
+            @Override
+            public void hit(int hx, int hy, int w, int h, Runnable action) {
+                SocialScreen.this.hit(hx, hy, w, h, action);
+            }
+
+            @Override
+            public boolean visible(int vy, int h) {
+                return SocialScreen.this.visible(vy, h);
+            }
+        }, this);
+    }
+
     protected int drawWrapped(DrawContext ctx, Text text, int x, int y, int width, int color) {
         int height = 0;
         for (OrderedText line : textRenderer.wrapLines(text, width)) {

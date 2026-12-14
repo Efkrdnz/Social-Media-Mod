@@ -16,9 +16,17 @@ import net.minecraft.text.Text;
 public class PlayerPickerScreen extends SocialScreen {
     private static final int ROW = 14;
     private final List<JsonObject> players = new ArrayList<>();
+    /** Text to start the new message with, such as a shared link; empty for none. */
+    private final String draft;
 
     public PlayerPickerScreen(Screen parent) {
-        super(Text.translatable("messages.blocksocial.new"), parent, MessagesScreen.ACCENT);
+        this(parent, "");
+    }
+
+    /** Picking who to send {@code draft} to, as when sharing a BlockWeb page. */
+    public PlayerPickerScreen(Screen parent, String draft) {
+        super(Text.translatable(draft.isEmpty() ? "messages.blocksocial.new" : "messages.blocksocial.send_to"), parent, MessagesScreen.ACCENT);
+        this.draft = draft;
         if (SocialClient.available()) {
             status = Text.translatable("social.blocksocial.loading");
             SocialClient.request("players", new JsonObject()).whenComplete((json, error) -> {
@@ -51,7 +59,7 @@ public class PlayerPickerScreen extends SocialScreen {
                 ctx.drawText(textRenderer, name, left + 10, y + 3, online ? TEXT : MUTED, false);
             }
             // Back to the conversation list afterwards, not to this picker.
-            hit(left, y, width, ROW, () -> client.setScreen(new ChatScreen(parent, id, name)));
+            hit(left, y, width, ROW, () -> client.setScreen(new ChatScreen(parent, id, name, draft)));
             y += ROW;
         }
         return y - top;

@@ -8,6 +8,7 @@ import io.github.efkrdnz.blockphone.client.screen.PixelButton;
 import io.github.efkrdnz.blocksocial.client.net.SocialClient;
 import io.github.efkrdnz.blocksocial.client.net.SocialException;
 import io.github.efkrdnz.blocksocial.client.net.SocialImages;
+import io.github.efkrdnz.blocksocial.client.ui.LinkText;
 import io.github.efkrdnz.blocksocial.client.ui.SocialIcons;
 import io.github.efkrdnz.blocksocial.client.ui.SocialScreen;
 import io.github.efkrdnz.blocksocial.client.ui.SocialTime;
@@ -37,6 +38,7 @@ public class WebPageScreen extends SocialScreen {
     private String markup = "";
     private final List<String> pages = new ArrayList<>();
     private boolean canEdit;
+    private boolean shareAdded;
     private boolean buttonsAdded;
 
     public WebPageScreen(Screen parent, String address, String page) {
@@ -106,6 +108,11 @@ public class WebPageScreen extends SocialScreen {
         }
         canEdit = json.get("canEdit").getAsBoolean();
         status = null;
+        if (!shareAdded) {
+            shareAdded = true;
+            addTitleButton(SocialIcons.SHARE, () -> client.setScreen(
+                    new io.github.efkrdnz.blocksocial.client.messages.PlayerPickerScreen(this, WebMarkup.url(address, page))));
+        }
         if (canEdit && !buttonsAdded) {
             buttonsAdded = true;
             addTitleButton(SocialIcons.GEAR, () -> client.setScreen(new SiteSettingsScreen(this)));
@@ -225,13 +232,13 @@ public class WebPageScreen extends SocialScreen {
                 return drawWrapped(ctx, Text.literal(block.text()).formatted(Formatting.BOLD), x, y + 2, width, TEXT) + 4;
             }
             case PARAGRAPH -> {
-                return drawWrapped(ctx, Text.literal(block.text()), x, y, width, 0xFFD0D0D8) + 2;
+                return drawLinked(ctx, block.text(), x, y, width, 0xFFD0D0D8) + 2;
             }
             case BULLET -> {
                 if (visible(y, 9)) {
                     ctx.fill(x + 2, y + 3, x + 5, y + 6, color);
                 }
-                return drawWrapped(ctx, Text.literal(block.text()), x + 9, y, width - 9, 0xFFD0D0D8) + 2;
+                return drawLinked(ctx, block.text(), x + 9, y, width - 9, 0xFFD0D0D8) + 2;
             }
             case QUOTE -> {
                 int h = drawWrapped(ctx, Text.literal(block.text()).formatted(Formatting.ITALIC), x + 7, y + 2, width - 7, 0xFFB0B0BC);
@@ -260,6 +267,11 @@ public class WebPageScreen extends SocialScreen {
 
     private int drawLink(DrawContext ctx, WebMarkup.Block block, int x, int y, int width, int color, int mouseX, int mouseY) {
         WebMarkup.Target target = WebMarkup.resolve(address, block.target());
+        String web = target == null ? webAddress(block.target()) : null;
+        if (web != null) {
+            // A button to the real web: the site's own button, opening in the Browser.
+            target = new WebMarkup.Target("", web);
+        }
         List<OrderedText> lines = textRenderer.wrapLines(Text.literal(block.text()), width - 14);
         int h = Math.max(13, lines.size() * 9 + 4);
         boolean hover = target != null && mouseX >= x && mouseX < x + width && mouseY >= y + 1 && mouseY < y + 1 + h;
@@ -278,9 +290,23 @@ public class WebPageScreen extends SocialScreen {
             }
         }
         if (target != null) {
-            hit(x, y + 1, width, h, () -> follow(target));
+            WebMarkup.Target to = target;
+            hit(x, y + 1, width, h, () -> {
+                if (to.address().isEmpty()) {
+                    LinkText.open(this, to.page());
+                } else {
+                    follow(to);
+                }
+            });
         }
         return h + 3;
+    }
+
+    /** {@code target} if it is an address on the real web ({@code https://...} or {@code www....}), else null. */
+    private static @Nullable String webAddress(String target) {
+        String t = target.strip();
+        List<LinkText.Link> links = LinkText.find(t);
+        return links.size() == 1 && links.get(0).start() == 0 && links.get(0).end() == t.length() && !LinkText.isBlockWeb(t) ? t : null;
     }
 
     private void follow(WebMarkup.Target target) {

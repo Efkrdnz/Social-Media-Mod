@@ -81,6 +81,8 @@ Open **Blockgram** on the phone and tap **+** to post a photo from your Gallery.
 
 Open **Messages** and tap **+** to write to anyone who has joined the world, online or not. New messages pop up as a notification and show as a badge on the app icon.
 
+**Links**: web addresses in messages, Blockgram captions and comments, and BlockWeb pages are underlined in blue; tap one to open it. A BlockWeb address such as `shop.block` or `shop.block/prices` opens in BlockWeb; anything else (`https://...`, `www....`) opens in a new tab of the Browser (with MCEF installed). On a BlockWeb page, the share button at the top sends the page's address to someone in Messages.
+
 **Voice messages**: with nothing typed, the send button in a chat is a microphone. Hold it and talk, then let go to send; slide left before letting go to cancel (Esc cancels too). A voice message can be up to a minute long and must be longer than half a second. Tap one to play it, and tap again to stop. They play at your Master volume times your Voice/Speech volume. Each conversation keeps the sound of its newest 50 voice messages; older ones show as "Voice expired". Server owners can turn voice messages off with `/gamerule blocksocialVoice false`.
 
 **Photos**: tap the picture button left of the text box to pick a photo or screenshot from your Gallery. Anything you typed goes with it as a caption. Tap a photo in a chat to see it big, and **Save to Gallery** to keep a copy in your own Photos. Private photos only go to the two people in the conversation. Each conversation keeps its newest 30 photos; older ones show as "Photo no longer available".
@@ -143,8 +145,11 @@ Plain text
 ---
 [Our prices](prices)          a button to another page of your site
 [Bob's farm](bob.block)       a button to another site (or bob.block/page)
+[Our shop](https://...)       a button to the real web, opened in the Browser
 ![Caption](img:...)           a picture: the editor's Photo button adds it from your Gallery
 ```
+
+Addresses typed in plain text (`bob.block`, `www.example.com`) become links too. The share button at the top of a page sends its address to someone in Messages, where they can tap it to open the page.
 
 Type an address in the bar at the top of BlockWeb to go straight to a site, or browse every site in the world by newest or most visited. Sites are saved in the world; the owner and operators can edit them.
 

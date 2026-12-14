@@ -44,6 +44,7 @@
   "blockgram.blocksocial.delete": "Delete post",
   "blockgram.blocksocial.delete.confirm": "Delete this post for everyone? This can't be undone.",
   "messages.blocksocial.empty": "No messages yet. Tap + to write to someone on this world.",
+  "messages.blocksocial.send_to": "Send to...",
   "messages.blocksocial.new": "New message",
   "messages.blocksocial.no_players": "Nobody else has joined this world yet.",
   "messages.blocksocial.say_hi": "Say hi!",

@@ -51,6 +51,18 @@ public final class BrowserApp {
         return engineInstalled() ? BrowserEngine.share(parent, file, target) : null;
     }
 
+    /**
+     * Opens {@code url} in a new tab of the Browser, as when a link is tapped in another app. Without
+     * MCEF this is the screen saying how to get the Browser working.
+     */
+    public static Screen open(Screen parent, String url) {
+        if (engineInstalled()) {
+            return BrowserEngine.open(parent, url);
+        }
+        return new PlaceholderAppScreen(Text.translatable("app.blockphone.browser"), BlockPhone.id("textures/gui/app/browser.png"),
+                Text.translatable("browser.blockphone.no_engine"), parent, 0xFF3A6FC4);
+    }
+
     /** The phone in hand without MCEF. */
     private static final class NoEngineView implements HandheldView {
         @Override

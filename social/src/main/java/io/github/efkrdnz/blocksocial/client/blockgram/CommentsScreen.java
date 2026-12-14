@@ -75,9 +75,11 @@ public class CommentsScreen extends SocialScreen {
         int y = top + 3;
         String caption = post.get("caption").getAsString();
         if (!caption.isEmpty()) {
-            Text line = Text.empty().append(Text.literal(post.get("name").getAsString()).formatted(Formatting.BOLD))
-                    .append(" " + caption);
-            y += drawWrapped(ctx, line, x, y, inner, 0xFFD8D8E0) + 3;
+            if (visible(y, 9)) {
+                ctx.drawText(textRenderer, Text.literal(post.get("name").getAsString()).formatted(Formatting.BOLD), x, y, TEXT, false);
+            }
+            y += 10;
+            y += drawLinked(ctx, caption, x, y, inner, 0xFFD8D8E0) + 3;
             ctx.fill(left, y, left + width, y + 1, 0x20FFFFFF);
             y += 4;
         }
@@ -92,7 +94,7 @@ public class CommentsScreen extends SocialScreen {
             String authorName = comment.get("name").getAsString();
             hit(x, y - 1, textRenderer.getWidth(name) + 2, 10, () -> client.setScreen(new ProfileScreen(this, author, authorName)));
             y += 10;
-            y += drawWrapped(ctx, Text.literal(comment.get("text").getAsString()), x, y, inner, 0xFFD8D8E0) + 4;
+            y += drawLinked(ctx, comment.get("text").getAsString(), x, y, inner, 0xFFD8D8E0) + 4;
         }
         return y - top;
     }

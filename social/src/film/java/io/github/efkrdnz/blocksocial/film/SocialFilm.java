@@ -35,6 +35,8 @@ public class SocialFilm implements ClientModInitializer {
     private static final boolean VIDEO = "video".equals(System.getenv("FILM_PART"));
     /** FILM_PART=lift: Bob watches Alice lift her phone up to her face (other players see the arm up). */
     private static final boolean LIFT = "lift".equals(System.getenv("FILM_PART"));
+    /** FILM_PART=links: Alice makes a site and sends its link to Bob, who taps it (and a web link). */
+    private static final boolean LINKS = "links".equals(System.getenv("FILM_PART"));
 
     @Override
     public void onInitializeClient() {
@@ -128,6 +130,10 @@ public class SocialFilm implements ClientModInitializer {
             liftAlice();
             return;
         }
+        if (LINKS) {
+            linksAlice();
+            return;
+        }
         if (LATE) {
             s5Alice();
             s6Alice();
@@ -198,6 +204,10 @@ public class SocialFilm implements ClientModInitializer {
         }
         if (LIFT) {
             liftBob();
+            return;
+        }
+        if (LINKS) {
+            linksBob();
             return;
         }
         if (LATE) {
@@ -522,6 +532,101 @@ public class SocialFilm implements ClientModInitializer {
         Film.quit();
     }
 
+    // ---- Links: Alice shares her BlockWeb page with Bob; Bob taps it, then a web link ----
+
+    private static void linksAlice() {
+        Film.run(() -> bobId = MinecraftClient.getInstance().getServer().getPlayerManager()
+                .getPlayer("Bob").getUuidAsString());
+        // The site, made straight away (S5 films making one by hand).
+        Film.run(() -> {
+            com.google.gson.JsonObject args = new com.google.gson.JsonObject();
+            args.addProperty("address", "bakery");
+            args.addProperty("title", "Alice's Bakery");
+            args.addProperty("color", 2);
+            io.github.efkrdnz.blocksocial.client.net.SocialClient.request("web_create", args).thenRun(() -> {
+                com.google.gson.JsonObject page = new com.google.gson.JsonObject();
+                page.addProperty("address", "bakery");
+                page.addProperty("page", "home");
+                page.addProperty("markup", "# Alice's Bakery\nFresh bread every morning by the well.\n## Menu\n- Bread: 2 emeralds\n- Cake: 5 emeralds");
+                io.github.efkrdnz.blocksocial.client.net.SocialClient.request("web_save_page", page);
+            });
+        });
+        Film.waitTicks(20);
+        Film.run(io.github.efkrdnz.blockphone.client.BlockPhoneClient::openPhone);
+        Film.waitTicks(15);
+        Film.run(() -> MinecraftClient.getInstance().setScreen(
+                new io.github.efkrdnz.blocksocial.client.web.WebPageScreen(MinecraftClient.getInstance().currentScreen, "bakery", "home")));
+        Film.waitTicks(20);
+        startClip("W1", false, "goLinks");
+        Film.waitTicks(15);
+        pointerFrom(0.6, 0.8);
+        // Share: the first button of the title bar.
+        tapAt(c -> hitAt(c, false, 0), 10);
+        Film.waitTicks(25);
+        Film.run(() -> System.out.println("FILM LINKS picker " + MinecraftClient.getInstance().currentScreen.getClass().getSimpleName()));
+        tapAt(c -> hitAt(c, true, 0), 10);
+        Film.waitTicks(12);
+        Film.run(() -> System.out.println("FILM LINKS chat " + MinecraftClient.getInstance().currentScreen.getClass().getSimpleName()));
+        Film.showPointer(false);
+        Film.type(" come visit!", 2);
+        Film.waitTicks(6);
+        Film.key(GLFW.GLFW_KEY_ENTER);
+        Film.waitTicks(10);
+        Film.type("menu also at www.example.com", 1);
+        Film.waitTicks(6);
+        Film.key(GLFW.GLFW_KEY_ENTER);
+        Film.waitTicks(30);
+        Film.signal("sentLinks");
+        Film.waitSignal("doneLinks", 2400);
+        Film.stopRecording();
+        Film.quit();
+    }
+
+    private static void linksBob() {
+        Film.run(() -> {
+            MinecraftClient c = MinecraftClient.getInstance();
+            aliceId = c.getNetworkHandler().getPlayerListEntry("Alice").getProfile().getId().toString();
+            c.setScreen(null);
+        });
+        startClip("W1", true, "goLinks");
+        Film.waitSignal("sentLinks", 2400);
+        Film.waitTicks(10);
+        Film.run(() -> MinecraftClient.getInstance().setScreen(
+                new io.github.efkrdnz.blocksocial.client.messages.ChatScreen(null, aliceId, "Alice")));
+        Film.waitTicks(30);
+        pointerFrom(0.6, 0.8);
+        // The two links are the last tap areas of the conversation: the site, then the web address.
+        tapAt(c -> lastHit(c, 1), 10);
+        Film.waitTicks(40);
+        Film.run(() -> System.out.println("FILM LINKS bob opened " + MinecraftClient.getInstance().currentScreen.getClass().getSimpleName()
+                + " " + Film.fieldOf(MinecraftClient.getInstance().currentScreen, "address")));
+        Film.key(GLFW.GLFW_KEY_ESCAPE);
+        Film.waitTicks(15);
+        tapAt(c -> lastHit(c, 0), 10);
+        Film.waitTicks(40);
+        Film.run(() -> System.out.println("FILM LINKS bob opened " + MinecraftClient.getInstance().currentScreen.getClass().getSimpleName()));
+        Film.showPointer(false);
+        Film.signal("doneLinks");
+        Film.stopRecording();
+        Film.quit();
+    }
+
+    /** The middle of the n-th last tap area that scrolls. */
+    private static double[] lastHit(MinecraftClient client, int fromEnd) {
+        List<Object> scrolled = new java.util.ArrayList<>();
+        for (Object hit : (List<?>) Film.fieldOf(client.currentScreen, "hits")) {
+            if ((boolean) Film.fieldOf(hit, "scrolled")) {
+                scrolled.add(hit);
+            }
+        }
+        Object hit = scrolled.get(scrolled.size() - 1 - fromEnd);
+        int x = (int) Film.fieldOf(hit, "x");
+        int y = (int) Film.fieldOf(hit, "y");
+        int w = (int) Film.fieldOf(hit, "w");
+        int h = (int) Film.fieldOf(hit, "h");
+        return new double[] {x + w / 2.0, y + h / 2.0};
+    }
+
     /** The middle of the n-th tap area (in drawing order) that scrolls, or that stays put. */
     private static double[] hitAt(MinecraftClient client, boolean scrolled, int n) {
         int seen = 0;
@@ -568,7 +673,9 @@ public class SocialFilm implements ClientModInitializer {
         Film.waitTicks(10);
         Film.run(() -> MinecraftClient.getInstance().setScreen(
                 new io.github.efkrdnz.blocksocial.client.web.WebHomeScreen(null)));
-        Film.waitUntil(() -> (boolean) Film.fieldOf(MinecraftClient.getInstance().currentScreen, "loaded"), 200);
+        // The phone lifts to the face first, so the screen shows a few ticks later.
+        Film.waitUntil(() -> MinecraftClient.getInstance().currentScreen != null
+                && (boolean) Film.fieldOf(MinecraftClient.getInstance().currentScreen, "loaded"), 200);
         Film.waitTicks(15);
         pointerFrom(0.6, 0.8);
         tapAt(c -> hitAt(c, true, 0), 10);
@@ -589,8 +696,8 @@ public class SocialFilm implements ClientModInitializer {
         Film.waitUntil(() -> MinecraftClient.getInstance().currentScreen
                 instanceof io.github.efkrdnz.blocksocial.client.web.WebPageScreen, 200);
         Film.waitTicks(15);
-        // The pencil: edit the home page.
-        tapAt(c -> hitAt(c, false, 1), 10);
+        // The pencil: edit the home page (after the share and gear buttons).
+        tapAt(c -> hitAt(c, false, 2), 10);
         Film.waitTicks(8);
         Film.showPointer(false);
         // Clear the starter text and write the page.

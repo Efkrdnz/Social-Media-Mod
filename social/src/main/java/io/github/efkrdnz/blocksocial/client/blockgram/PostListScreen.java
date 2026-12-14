@@ -100,7 +100,7 @@ public abstract class PostListScreen extends SocialScreen {
         // Caption.
         String caption = post.get("caption").getAsString();
         if (!caption.isEmpty()) {
-            y += drawWrapped(ctx, Text.literal(caption), x, y, inner, 0xFFD8D8E0) + 1;
+            y += drawLinked(ctx, caption, x, y, inner, 0xFFD8D8E0) + 1;
         }
         y += PAD;
         ctx.fill(left, y, left + width, y + 1, 0x20FFFFFF);

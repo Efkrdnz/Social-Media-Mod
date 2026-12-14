@@ -22,6 +22,16 @@ public final class SocialIcons {
             "..o.o..",
             "...o...",
     };
+    /** An arrow leaving a box: share. */
+    public static final String[] SHARE = {
+            "...o...",
+            "..ooo..",
+            ".o.o.o.",
+            "...o...",
+            "o..o..o",
+            "o.....o",
+            "ooooooo",
+    };
     public static final String[] BUBBLE = {
             ".ooooo.",
             "o.....o",

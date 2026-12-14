@@ -19,6 +19,7 @@ import net.minecraft.util.Util;
 import org.jetbrains.annotations.Nullable;
 import io.github.efkrdnz.blocksocial.client.profile.ProfileScreen;
 import io.github.efkrdnz.blocksocial.client.net.SocialException;
+import io.github.efkrdnz.blocksocial.client.ui.LinkText;
 import io.github.efkrdnz.blocksocial.client.ui.InputBar;
 import io.github.efkrdnz.blocksocial.client.ui.SocialScreen;
 import io.github.efkrdnz.blocksocial.client.ui.SocialTime;
@@ -63,7 +64,13 @@ public class ChatScreen extends SocialScreen {
     };
 
     public ChatScreen(Screen parent, String peer, String name) {
+        this(parent, peer, name, "");
+    }
+
+    /** A conversation with {@code draft} already typed, ready to send. */
+    public ChatScreen(Screen parent, String peer, String name, String draft) {
         super(Text.literal(name), parent, MessagesScreen.ACCENT);
+        this.draft = draft;
         this.peer = peer;
         load();
         if (SocialClient.callsAllowed()) {
@@ -174,24 +181,18 @@ public class ChatScreen extends SocialScreen {
                 y += drawPhoto(ctx, message, mine, left, y, width, maxBubble) + 3;
                 continue;
             }
-            List<OrderedText> lines = textRenderer.wrapLines(Text.literal(message.get("text").getAsString()), maxBubble - 8);
-            int textWidth = 0;
-            for (OrderedText line : lines) {
-                textWidth = Math.max(textWidth, textRenderer.getWidth(line));
-            }
-            int bubbleWidth = textWidth + 8;
+            String body = message.get("text").getAsString();
+            List<LinkText.Line> lines = LinkText.wrap(textRenderer, body, maxBubble - 8);
+            int bubbleWidth = LinkText.width(textRenderer, body, lines) + 8;
             int bubbleHeight = lines.size() * 9 + 5;
             int x = mine ? left + width - 4 - bubbleWidth : left + 4;
             if (visible(y, bubbleHeight)) {
                 int color = mine ? MINE : THEIRS;
                 ctx.fill(x + 1, y, x + bubbleWidth - 1, y + bubbleHeight, color);
                 ctx.fill(x, y + 1, x + bubbleWidth, y + bubbleHeight - 1, color);
-                int ty = y + 3;
-                for (OrderedText line : lines) {
-                    ctx.drawText(textRenderer, line, x + 4, ty, TEXT, false);
-                    ty += 9;
-                }
             }
+            // Drawn (and its links made tappable) even when only partly visible: each line checks itself.
+            drawLinked(ctx, body, x + 4, y + 3, maxBubble - 8, TEXT);
             y += bubbleHeight + 3;
         }
         return y - top;

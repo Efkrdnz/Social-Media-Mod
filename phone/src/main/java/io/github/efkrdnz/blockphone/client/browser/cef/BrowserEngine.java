@@ -29,6 +29,12 @@ public final class BrowserEngine {
         return new BrowserScreen(parent);
     }
 
+    /** Opens the Browser on {@code url} in a new tab. */
+    public static Screen open(Screen parent, String url) {
+        PhoneBrowser.newTab().load(url);
+        return new BrowserScreen(parent);
+    }
+
     public static HandheldView handheld() {
         return new BrowserHandheldView();
     }
